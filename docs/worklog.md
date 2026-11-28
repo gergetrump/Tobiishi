@@ -14,10 +14,13 @@ Owner: Codex
 Owner: Codex
 
 - PR #6 merged into `main`; its automatic `pull_request_target` cleanup could not assume the preview role. Confirmed the live IAM trust still accepts only the immutable `refs/heads/main` subject and that `previews/pr-6.tfstate` remains intact. Did not widen trust to `:pull_request`.
-- Split the read-only PR build from the privileged `workflow_run` deployment and cleanup. A metadata-only `pull_request_target` close job provides reliable cleanup even when a merged PR has an empty `pull_request` payload; it makes no AWS calls or PR checkout. The trusted workflow resolves the associated PR through GitHub's commit API, checks its current state, uses Terraform only from `main`, and verifies the OIDC subject before requesting AWS credentials. Added a trusted manual cleanup retry for a closed PR.
+- Split the read-only PR build from the privileged `workflow_run` deployment and cleanup. A metadata-only `pull_request_target` close job provides reliable cleanup even when a merged PR has an empty `pull_request` payload; it makes no AWS calls or PR checkout. The trusted workflow resolves the associated PR through GitHub's PR API, checks its exact branch/repository/head commit and current state, uses Terraform only from `main`, and verifies the OIDC subject before requesting AWS credentials. Added a trusted manual cleanup retry for a closed PR.
 - Files: `.github/workflows/preview-build.yml`, `.github/workflows/preview.yml`, `infra/terraform/preview/README.md`, `docs/worklog.md`.
-- Checks: `actionlint`, YAML parsing, and Git whitespace checks passed. Live subject check, PR #6 cleanup, and automatic disposable PR deployment/URL/cleanup verification remain pending.
-- Open: complete the live checks and remove any temporary diagnostic workflow.
+- Checks: `actionlint`, YAML parsing, and Git whitespace checks passed. The PR #7 close signal logged only the decoded OIDC subject: `repo:gergetrump@135437968/Tobiishi@1475613083:pull_request`. The downstream `workflow_run` logged and used the exact trusted `refs/heads/main` subject; its AWS assumption and no-state cleanup succeeded. PR #8 deployed automatically with zero pending approvals; GitHub published its URL and independent HTML, health revision, and readiness checks passed.
+- PR #8's first automatic close run exposed an API edge case: GitHub's commit-to-PR association returned an empty list for the closed, unmerged head. Replaced that lookup with a branch-filtered PR query and exact head SHA/repository/base validation; the same API query returns PR #8. Its state remains intact for the corrected automatic cleanup check.
+- Enabled and read back an active repository Actions event policy limited to `.github/workflows/preview-build.yml` and the `pull_request`/`pull_request_target` events, so GitHub's December 2 default block will not interrupt the close signal. The IAM trust was not widened.
+- Follow-up PR removes the one-time close-job OIDC diagnostic, fixes closed-PR resolution, and records final live results. Its files are both preview workflows, `infra/terraform/preview/README.md`, and this log.
+- Open: finish PR #6 destruction and verify the corrected automatic cleanup of PR #8.
 
 ## 2026-11-28 — Make feature previews automatic
 

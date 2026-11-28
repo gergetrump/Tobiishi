@@ -153,7 +153,8 @@
       "Action": [
         "iam:CreateRole", "iam:GetRole", "iam:DeleteRole", "iam:TagRole", "iam:UntagRole",
         "iam:PutRolePolicy", "iam:GetRolePolicy", "iam:DeleteRolePolicy",
-        "iam:ListRolePolicies", "iam:ListAttachedRolePolicies"
+        "iam:ListRolePolicies", "iam:ListAttachedRolePolicies",
+        "iam:ListInstanceProfilesForRole"
       ],
       "Resource": "arn:aws:iam::216740421823:role/team15-tobiishi-pr-*"
     },
@@ -209,6 +210,12 @@
       "Effect": "Allow",
       "Action": ["cloudfront:CreateDistribution", "cloudfront:CreateDistributionWithTags", "cloudfront:CreateOriginAccessControl"],
       "Resource": "*"
+    },
+    {
+      "Sid": "ReadPreviewCloudFrontDistributionState",
+      "Effect": "Allow",
+      "Action": ["cloudfront:GetDistribution", "cloudfront:GetDistributionConfig", "cloudfront:ListTagsForResource"],
+      "Resource": "arn:aws:cloudfront::216740421823:distribution/*"
     },
     {
       "Sid": "ManageTaggedPreviewCloudFront",
