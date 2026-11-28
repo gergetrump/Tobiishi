@@ -9,6 +9,9 @@ resource "aws_security_group" "app" {
   name        = "${local.prefix}-app"
   description = "Testing Lambda network access"
   vpc_id      = aws_vpc.preview.id
+
+  # Keep Lambda's ENI cleanup permission attached until this group can be deleted.
+  depends_on = [aws_iam_role_policy_attachment.vpc]
 }
 
 resource "aws_security_group" "database" {

@@ -41,18 +41,22 @@ jobs:
                .repository.id == $repo_id and .workflow_run.head_repository.id == $repo_id' \
               "$GITHUB_EVENT_PATH" > /dev/null
             sha="$(jq -r '.workflow_run.head_sha' "$GITHUB_EVENT_PATH")"
+            branch="$(jq -r '.workflow_run.head_branch' "$GITHUB_EVENT_PATH")"
             [[ "$sha" =~ ^[0-9a-f]{40}$ ]]
-            gh api "repos/$GITHUB_REPOSITORY/commits/$sha/pulls" > "$RUNNER_TEMP/pulls.json"
-            jq --arg repo "$GITHUB_REPOSITORY" --arg sha "$sha" \
+            test -n "$branch"
+            gh api -X GET "repos/$GITHUB_REPOSITORY/pulls" \
+              -f state=all -f base=main -f head="${GITHUB_REPOSITORY%%/*}:$branch" \
+              > "$RUNNER_TEMP/pulls.json"
+            jq --arg repo "$GITHUB_REPOSITORY" --arg sha "$sha" --arg branch "$branch" \
               '[.[] | select(.base.ref == "main" and .head.repo.full_name == $repo and
-                (.head.sha == $sha or .merge_commit_sha == $sha))]' \
+                .head.ref == $branch and .head.sha == $sha)]' \
               "$RUNNER_TEMP/pulls.json" > "$RUNNER_TEMP/candidates.json"
             test "$(jq length "$RUNNER_TEMP/candidates.json")" = 1
             number="$(jq -r '.[0].number' "$RUNNER_TEMP/candidates.json")"
             gh api "repos/$GITHUB_REPOSITORY/pulls/$number" > "$RUNNER_TEMP/pr.json"
-            jq -e --arg repo "$GITHUB_REPOSITORY" --arg sha "$sha" \
+            jq -e --arg repo "$GITHUB_REPOSITORY" --arg sha "$sha" --arg branch "$branch" \
               '.base.ref == "main" and .head.repo.full_name == $repo and
-               (.head.sha == $sha or .merge_commit_sha == $sha)' "$RUNNER_TEMP/pr.json" > /dev/null
+               .head.ref == $branch and .head.sha == $sha' "$RUNNER_TEMP/pr.json" > /dev/null
             if [ "$(jq -r '.workflow_run.event' "$GITHUB_EVENT_PATH")" = pull_request_target ]; then
               jq -e '.state == "closed"' "$RUNNER_TEMP/pr.json" > /dev/null
             fi

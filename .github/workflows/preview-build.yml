@@ -53,15 +53,5 @@ jobs:
   closed:
     if: github.event_name == 'pull_request_target' && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
-    permissions:
-      id-token: write
     steps:
-      - name: Print only the decoded OIDC subject for the closed PR
-        run: |
-          curl -fsS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
-            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=sts.amazonaws.com" \
-            | python3 -c 'import base64,json,sys
-          token=json.load(sys.stdin)["value"]
-          payload=token.split(".")[1]
-          claims=json.loads(base64.urlsafe_b64decode(payload + "=" * (-len(payload) % 4)))
-          print("OIDC subject:", claims["sub"])'
+      - run: echo 'The trusted workflow will destroy this PR preview.'
