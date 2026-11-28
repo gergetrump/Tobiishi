@@ -10,7 +10,7 @@ const CSS = `
 .sm-chip[data-state=locked]{opacity:.7;color:#6c6258}
 .sm-chip[data-on=false]{opacity:0}
 .sm-chip[data-hover=true]{z-index:2;max-width:260px}
-.sm-card{position:absolute;left:16px;bottom:16px;width:min(340px,calc(100vw - 32px));max-height:min(60vh,420px);overflow-y:auto;pointer-events:auto;padding:14px 16px;border-radius:14px;
+.sm-card{position:absolute;left:16px;bottom:68px;width:min(340px,calc(100vw - 32px));max-height:min(55vh,420px);overflow-y:auto;pointer-events:auto;padding:14px 16px;border-radius:14px;
   background:#fbf4e6;box-shadow:0 8px 28px rgba(15,25,55,.35);overflow-wrap:anywhere}
 .sm-card[hidden]{display:none}
 .sm-card h2{margin:0 0 2px;font-size:17px;line-height:1.25}

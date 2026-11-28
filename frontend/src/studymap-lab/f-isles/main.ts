@@ -12,14 +12,16 @@ import { Grass } from "./world/Grass";
 
 function buildHud(ctx: Ctx) {
   const box = document.createElement("div");
+  // Temporary debug bar: day-time slider along the bottom edge
   box.style.cssText =
-    "position:fixed;left:12px;top:12px;width:220px;padding:8px 10px;box-sizing:border-box;" +
-    "font:12px/1.4 system-ui,sans-serif;color:#e8e8ea;background:rgba(20,22,26,.72);border-radius:8px;" +
-    "display:grid;gap:6px;user-select:none";
+    "position:fixed;left:50%;bottom:12px;transform:translateX(-50%);width:min(560px,calc(100vw - 24px));padding:8px 14px;box-sizing:border-box;" +
+    "font:12px/1.4 system-ui,sans-serif;color:#e8e8ea;background:rgba(20,22,26,.72);border-radius:12px;" +
+    "display:flex;align-items:center;gap:12px;user-select:none;z-index:5";
   box.innerHTML =
-    '<div style="display:flex;justify-content:space-between;white-space:nowrap"><span>day time <b data-t>0.00</b></span><span data-fps>-- fps</span></div>' +
-    '<input data-slider type="range" min="0" max="1" step="0.001" value="0" style="width:100%;margin:0" />' +
-    '<label style="white-space:nowrap"><input data-auto type="checkbox" checked /> auto</label>';
+    '<span style="white-space:nowrap">&#9728; <b data-t style="display:inline-block;min-width:3ch">0.00</b></span>' +
+    '<input data-slider type="range" min="0" max="1" step="0.001" value="0" style="flex:1;min-width:0;margin:0" aria-label="Time of day" />' +
+    '<label style="white-space:nowrap"><input data-auto type="checkbox" checked /> auto</label>' +
+    '<span data-fps style="white-space:nowrap;min-width:6ch;text-align:right">-- fps</span>';
   document.body.append(box);
 
   const slider = box.querySelector<HTMLInputElement>("[data-slider]")!;
