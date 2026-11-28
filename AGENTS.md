@@ -10,9 +10,9 @@ Implement only the work the user explicitly requests. Choose the simplest approa
 
 ## Git workflow
 
-- Fetch the latest remote branches and start every feature or fix from `origin/testing` on a dedicated `feature/<short-name>` branch. Use a separate worktree if the current checkout has unrelated changes.
-- Keep commits on the feature branch while developing. Run the relevant checks, then push the branch and merge it into `testing` through a pull request when available. Use a normal merge and push if PR tooling is unavailable and the user has authorized the merge.
-- Verify the testing deployment after merging. Promote `testing` to `main` only for a milestone the user approves. Open a promotion pull request when available and verify the production deployment after merging.
+- Fetch the latest remote branches and start every feature or fix from `origin/main` on a dedicated `feature/<short-name>` branch. Use a separate worktree if the current checkout has unrelated changes.
+- Keep commits on the feature branch while developing. Run the relevant checks, then open a pull request to `main`. Use the pull request's isolated preview for review once the preview pipeline is configured.
+- Merge reviewed changes to `main`. The `testing` branch remains in the repository but is no longer part of the development flow.
 - Preserve branch history and concurrent changes. Use a force push only at the user's explicit request, with an explicit lease against the expected remote commit.
 
 ## Work log

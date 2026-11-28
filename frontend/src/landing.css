@@ -157,3 +157,31 @@ body {
   gap: 0.5rem;
   margin: 0.5rem 0;
 }
+
+.graph-legend {
+  display: flex;
+  gap: 1.5rem;
+  font-size: 0.9rem;
+}
+
+.graph-viewport {
+  max-height: 34rem;
+  overflow: auto;
+  border: 1px solid #d3d9ce;
+  border-radius: 0.65rem;
+  background: #fff;
+}
+
+.graph-viewport svg {
+  display: block;
+  width: max(100%, 46rem);
+  height: auto;
+}
+
+.graph-node {
+  cursor: pointer;
+}
+
+.graph-node:focus-visible {
+  outline: 3px solid #142b1e;
+}

@@ -6,7 +6,7 @@ from fastapi import APIRouter, Query
 
 from app.db import connect
 from app.routes.groups import Identity
-from app.services.queries import get_item, get_source, hybrid_search, neighbors, require_course
+from app.services.queries import graph_snapshot, get_item, get_source, hybrid_search, neighbors, require_course
 
 router = APIRouter(prefix='/api/groups/{group_id}/courses/{course_id}')
 
@@ -15,6 +15,13 @@ router = APIRouter(prefix='/api/groups/{group_id}/courses/{course_id}')
 def search(group_id: UUID, course_id: UUID, claims: Identity,
            q: str = Query(min_length=1, max_length=1000), limit: int = Query(default=10, ge=1, le=40)):
     return {'items': hybrid_search(group_id, course_id, claims['sub'], q, limit=limit)}
+
+
+@router.get('/knowledge/graph')
+def graph(group_id: UUID, course_id: UUID, claims: Identity):
+    with connect() as conn:
+        course = require_course(conn, group_id, course_id, claims['sub'])
+        return {'revision': course['graph_revision'], **graph_snapshot(conn, group_id, course_id)}
 
 
 @router.get('/knowledge/{item_id}')

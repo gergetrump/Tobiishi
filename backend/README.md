@@ -95,6 +95,7 @@ All paths below have prefix `/api/groups/{group_id}/courses/{course_id}` and req
 | `POST /batches/{id}/publish` | Send `{"revision": n}`. Publish all accepted changes in one transaction, preserving published IDs and citations. Repeated publication returns its original graph revision. Stale batch, item or graph revisions return 409. Refresh the graph, consolidate duplicate targets and explicitly rebase with PUT. |
 | `POST /batches/{id}/reject` | Send `{"revision": n}`; any member can reject the complete reviewed batch. |
 | `GET /knowledge/search?q=...` | Published items only; independent full-text and exact cosine pgvector candidates merged with reciprocal-rank fusion. `limit` 1–40. Actual Titan embeddings are required. |
+| `GET /knowledge/graph` | Bounded course-scoped snapshot of published item titles/kinds and links for the preview graph. Returns the graph revision and truncation flags; unpublished proposals are excluded. |
 | `GET /knowledge/{id}` | Stable-ID item with revision, source citations, conflicts and incoming/outgoing links. `links_truncated` reports a bounded neighbor list. |
 | `GET /knowledge/{id}/neighbors` | Filter `type=requires|related_to`, `direction=incoming|outgoing|both`, `limit` 1–80. Prerequisite links precede related links; `truncated` reports omitted results. |
 | `GET /sources/search?q=...`, `GET /sources/{id}` | Hybrid search or exact retrieval of original uploaded page passages, document/page/official-supplementary provenance and extraction notices. No arbitrary source URL fetching. |

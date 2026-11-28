@@ -1,5 +1,69 @@
 # Work log
 
+## 2026-11-28 — Make feature previews automatic
+
+Owner: Codex
+
+- Replaced the per-run `preview` reviewer gate with a trusted `main` workflow. A read-only build job may execute feature-branch code; the AWS deployment and cleanup jobs use Terraform from `main` and treat the build outputs only as files. The preview URL remains attached to the PR through a GitHub deployment. Cleanup runs automatically when the PR closes.
+- Files: `.github/workflows/preview.yml`, `infra/terraform/preview/oidc-trust-policy.json`, `infra/terraform/preview/README.md`, `docs/worklog.md`.
+- Checks: `actionlint`, YAML parse, IAM trust JSON parse, and Git whitespace checks passed. Read back the live AWS role trust and confirmed its exact immutable-subject restriction is now `refs/heads/main`. Reviewed the workflow split and artifact handling against GitHub's `pull_request_target` security guidance. The documentation reflects the new automatic flow.
+- Open: merge PR #6 to activate the trusted workflow, then verify an automatic feature PR deployment and close cleanup. Existing PR #6 preview remains live during the transition; merging it will delete its sandbox data after cleanup.
+
+## 2026-11-28 — Add a visible published graph
+
+Owner: Codex
+
+- Confirmed the live preview had upload, review, and search but no graph view. Added a bounded, course-scoped published graph read and a visible graph panel. Members can inspect typed relationships, select items, and see citations; unpublished proposals stay out of the graph.
+- Files: `backend/app/routes/knowledge.py`, `backend/app/services/queries.py`, `backend/tests/test_knowledge_retrieval.py`, `backend/README.md`, `frontend/src/features/knowledge/GraphPreview.tsx`, `frontend/src/features/knowledge/PublishedGraph.tsx`, `frontend/src/features/groups/Groups.tsx`, `frontend/src/landing.css`, `infra/terraform/preview/README.md`, `docs/worklog.md`.
+- Checks: four database-backed knowledge retrieval tests passed against disposable PostgreSQL with pgvector. Normal and preview-mode Vite builds passed; the preview bundle contains the graph panel. Python compile, React component review, and Git whitespace checks passed. Reviewed the two documentation edits for the new endpoint and panel. GitHub backend tests, Terraform validation, and preview deployment all passed at `92e417d`. Independent live requests returned that revision from `/api/healthz`, a 401 for the unsigned graph endpoint, and a served JS bundle containing the new graph labels.
+- Open: a signed-in visual check with published sample nodes remains for a group member, because this workspace has no disposable Cognito test account or available browser host. The graph stays empty until a review batch is published.
+
+## 2026-11-28 — Prepare live preview access
+
+Owner: Codex
+
+- Verified `ai-campus` reaches AWS account `216740421823`. Created the private, encrypted, versioned `team15-tobiishi-preview-state-216740421823` bucket and the exact-subject GitHub OIDC role `team15-tobiishi-preview-deploy`; attached the reviewed preview permission policy. Set the four nonsecret repository variables for state, Cognito, and role. The `preview` GitHub environment requires a reviewer before credentials are issued.
+- Files: `docs/worklog.md`; AWS bucket/role and GitHub repository configuration outside the repository.
+- Checks: AWS STS identity, S3 public-access/encryption/versioning readback, IAM trust and role-policy readback, GitHub variable/environment readback. Nova Pro profile and Titan embeddings report ACTIVE; RDS account quota currently has one instance in use out of 40.
+- First reviewed deployment built the app, assumed the scoped role, initialized the remote state, and began applying PR #6. It stopped on missing VPC child-resource, S3 bucket ACL, EventBridge tag-read, and API Gateway tag permissions after creating some resources. Updated the checked-in permission policy and the role for a retry against the same state key.
+- The second reviewed run advanced network/API creation and stopped only on an additional S3 bucket metadata read (`GetBucketWebsite`). Broadened read-only access to preview buckets while retaining bucket-name scoping; updated the role for another retry. The same Terraform state continues to track partial resources.
+- The third reviewed run created the CloudFront distribution and more network/API resources. It exposed multi-resource IAM checks for security group rules, VPC endpoints, an RDS subnet group, and API stage tagging. Updated the role policy for those exact dependent resources; the preview stack remains incomplete.
+- The fourth reviewed run advanced to RDS creation and security group rules. AWS requires tag-on-create permission for the generated rule resources and KMS/Secrets Manager access for the managed RDS master password. Added those scoped permissions after checking the AWS RDS documentation; retry and verification remain open.
+- The fifth reviewed run created the RDS instance and three Lambda functions, then stopped because Terraform lacked `lambda:PutFunctionConcurrency`. Confirmed all three functions are tracked in the remote state; added the scoped concurrency permissions needed for apply and destroy. The first creation took about 11 minutes; updates to this PR should reuse those resources.
+- The sixth reviewed run reused those resources but stopped during Terraform refresh on the function-version read API. Added `lambda:ListVersionsByFunction` for preview-prefixed functions; no resources were recreated in that run.
+- The seventh reviewed run exposed a second Lambda refresh API (`GetFunctionCodeSigningConfig`). Audited the resources still absent from state: API integration/routes and permissions, EventBridge target, S3 notification, and Lambda event-invoke config. Their write actions are already in the scoped policy. Broadened only read APIs (`lambda:Get*`, `lambda:List*`) on preview-prefixed Lambda functions so future Terraform refresh calls do not require one approval per read operation. Simulated the expected actions; live apply and runtime checks remain open.
+- The eighth reviewed run completed Terraform apply, migration revision 8, site publication, and the workflow's HTML/API checks. GitHub marked the preview deployment successful at `https://d303po4tqjruyw.cloudfront.net/`. Independent `curl` checks returned HTTP 200 HTML, `/api/healthz` with the deployed commit, and `/api/readyz` as ready. Cognito and hosting validation checks passed. Documentation and IAM JSON checks passed; a browser visual check was unavailable because the browser host could not open, and a synthetic signed-in PDF flow remains untested because this AWS user lacks Cognito test-user administration rights.
+- Open: verify a synthetic PDF and graph review flow using a disposable signed-in account, and approve the protected cleanup run when PR #6 closes. The live preview incurs AWS charges until cleanup succeeds.
+
+## 2026-11-28 — Pull request preview pipeline
+
+Owner: Codex preview agent
+
+- Added a per-PR AWS Terraform stack and GitHub workflow so same-repository feature PRs to `main` can deploy an isolated site, API, worker, PostgreSQL database, and PDF bucket, then remove them on close. Used a distinct locked remote state key per PR and account checks to avoid accidental deployment into a local or wrong-account state.
+- Added a small preview-only course-knowledge interface for synthetic lecture upload, processing status, proposal review/publication, and item search with citations. Updated `AGENTS.md` to start feature work from `main` and documented one-time state/OIDC setup, cost, and cleanup recovery.
+- Files: `.github/workflows/preview.yml`, `infra/terraform/preview/`, `frontend/src/features/knowledge/GraphPreview.tsx`, `frontend/src/features/groups/Groups.tsx`, `AGENTS.md`, `docs/worklog.md`.
+- Checks: Normal and preview Vite builds passed. Terraform formatting and YAML parsing passed. Terraform validation passed in a temporary mirror-backed directory with an empty archive placeholder; regular provider download did not finish locally. No AWS apply or live preview because the team account credentials, preview state bucket, and deploy role are unavailable in this workspace.
+- Open: provision the state bucket and scoped OIDC role; confirm Bedrock access, preview account quotas, and first live synthetic PDF. Each open preview uses its own RDS instance, VPC endpoints, and CloudFront distribution, so keep concurrent previews low.
+
+## 2026-11-28 — Protect preview deployment credentials
+
+Owner: Codex preview agent
+
+- Configured the GitHub `preview` environment to require an explicit approval by the repository owner and disallow administrator bypass. Added a workflow guard that verifies this protection and the exact PR head before AWS credentials are requested; cleanup checks the same protection. This keeps PR-controlled Terraform behind a per-run approval gate.
+- Files: `.github/workflows/preview.yml`, `infra/terraform/preview/README.md`, `docs/worklog.md`.
+- Checks: read back the GitHub environment API and confirmed `required_reviewers` includes `gergetrump` and `can_admins_bypass` is false. Workflow YAML parsing, trust-policy JSON parsing, guard query, and Git whitespace checks passed.
+- Added a checked-in trust policy for the preview role. The repository owner created the private, encrypted, versioned state bucket and configured repository variables for that bucket and the preview Cognito pool/client outside this branch. The scoped permission policy and role remain to be reviewed and provisioned. No AWS resources were created by this agent.
+- Open: the scoped AWS OIDC role and live preview are still unconfigured.
+
+## 2026-11-28 — Draft preview deployment permissions
+
+Owner: Codex preview agent
+
+- Added a concrete IAM permission policy for the preview role, covering the remote state bucket, prefixed S3/RDS/Lambda/IAM/EventBridge/Logs resources, tagged EC2/CloudFront resources, and API Gateway resources. Added default tags to preview Terraform so tag conditions can apply. Kept the policy as a reviewable draft; no AWS role or policy was created.
+- Files: `infra/terraform/preview/main.tf`, `infra/terraform/preview/oidc-permissions-policy.json`, `infra/terraform/preview/README.md`, `docs/worklog.md`.
+- Checks: permission-policy JSON parsed, Terraform formatting passed, Terraform validated against the locally mirrored provider in a temporary directory, and Git whitespace checks passed. No IAM policy simulation or live AWS apply was possible with this workspace's credentials.
+- Open: review AWS service-specific permission behavior and the first live plan, then adjust any narrowly scoped action denied by AWS. API Gateway child resources and CloudFront origin access controls have generated IDs that limit prefix scoping.
+
 ## 2026-11-28 — Agent guidance
 
 Owner: Codex
