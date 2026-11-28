@@ -40,7 +40,7 @@ export class Tiles {
       return p;
     })();
 
-    const material = new DefaultMaterial(ctx, { vertexColors: true, instanceColors: true });
+    const material = new DefaultMaterial(ctx, { vertexColors: true, instanceColors: true, mistAmount: 0.45 });
     material.positionNode = position;
     material.castShadowPositionNode = position;
 

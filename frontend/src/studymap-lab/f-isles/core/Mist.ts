@@ -1,5 +1,5 @@
 import * as THREE from "three/webgpu";
-import { float, mix, positionWorld, texture, uniform, vec2, vec3 } from "three/tsl";
+import { float, max, mix, positionWorld, texture, uniform, vec2, vec3 } from "three/tsl";
 import type { Ctx } from "../context";
 
 /** A circular patch of the map that is not generated yet (hidden in mist). */
@@ -7,6 +7,10 @@ export interface MistZone {
   x: number;
   z: number;
   radius: number;
+  /** Densest the mist gets inside the zone, 0..1 (default 1). */
+  peak?: number;
+  /** Fraction of the radius that stays at full density before it thins out (default 0.5). */
+  core?: number;
 }
 
 const SIZE = 256;
@@ -26,11 +30,12 @@ export class Mist {
   strength = uniform(1);
   private origin = uniform(vec2(0, 0));
   private extent = uniform(1);
-  private data = new Uint8Array(SIZE * SIZE);
+  /** Two channels: R = border mist, G = mist over ungenerated zones. */
+  private data = new Uint8Array(SIZE * SIZE * 2);
   readonly texture: THREE.DataTexture;
 
   constructor(private ctx: Ctx) {
-    this.texture = new THREE.DataTexture(this.data, SIZE, SIZE, THREE.RedFormat, THREE.UnsignedByteType);
+    this.texture = new THREE.DataTexture(this.data, SIZE, SIZE, THREE.RGFormat, THREE.UnsignedByteType);
     this.texture.magFilter = this.texture.minFilter = THREE.LinearFilter;
     this.texture.wrapS = this.texture.wrapT = THREE.ClampToEdgeWrapping;
     this.texture.generateMipmaps = false;
@@ -62,6 +67,7 @@ export class Mist {
     this.extent.value = extent;
 
     const raw = new Float32Array(SIZE * SIZE);
+    const rawZones = new Float32Array(SIZE * SIZE);
     for (let j = 0; j < SIZE; j++) {
       for (let i = 0; i < SIZE; i++) {
         const x = originX + ((i + 0.5) / SIZE) * extent;
@@ -69,23 +75,32 @@ export class Mist {
         let far = -Infinity;
         for (const n of normals) far = Math.max(far, (x - cx) * n.x + (z - cz) * n.z);
         const outside = far - apothem; // > 0 beyond the hexagon's border
-        let m = smoothstep(CLEAR_BEYOND, CLEAR_BEYOND + BORDER_WIDTH, outside);
+        raw[j * SIZE + i] = smoothstep(CLEAR_BEYOND, CLEAR_BEYOND + BORDER_WIDTH, outside);
+        let zoneMist = 0;
         for (const zone of zones) {
           const d = Math.hypot(x - zone.x, z - zone.z);
-          m = Math.max(m, 1 - smoothstep(zone.radius * 0.6, zone.radius, d));
+          zoneMist = Math.max(zoneMist, (1 - smoothstep((zone.core ?? 0.5) * zone.radius, zone.radius, d)) * (zone.peak ?? 1));
         }
-        raw[j * SIZE + i] = m;
+        rawZones[j * SIZE + i] = zoneMist;
       }
     }
     const soft = boxBlur(boxBlur(raw, SIZE, 2), SIZE, 2);
-    for (let o = 0; o < raw.length; o++) this.data[o] = Math.round(Math.min(1, soft[o]) * 255);
+    const softZones = boxBlur(boxBlur(rawZones, SIZE, 3), SIZE, 3);
+    for (let o = 0; o < raw.length; o++) {
+      this.data[o * 2] = Math.round(Math.min(1, soft[o]) * 255);
+      this.data[o * 2 + 1] = Math.round(Math.min(1, softZones[o]) * 255);
+    }
     this.texture.needsUpdate = true;
   }
 
-  /** TSL: mist density (0..1) at a world x/z vec2 node, with slowly drifting wisps. */
-  density(worldXZ: any) {
+  /**
+   * TSL: mist density (0..1) at a world x/z vec2 node, with slowly drifting wisps. `zoneAmount` scales the mist over
+   * ungenerated zones (ground can stay more visible than buildings and trees); the map border is always full.
+   */
+  density(worldXZ: any, zoneAmount: any = 1) {
     const { ctx } = this;
-    const base = texture(this.texture, worldXZ.sub(this.origin).div(this.extent)).r;
+    const sample = texture(this.texture, worldXZ.sub(this.origin).div(this.extent));
+    const base = max(sample.r, sample.g.mul(zoneAmount));
     const drift = ctx.wind.direction.mul(ctx.wind.localTime.mul(0.6));
     const wisp = texture(ctx.noises.perlin, worldXZ.mul(0.035).add(drift)).r;
     // the thick middle stays solid, the thin edges get wispy
@@ -94,10 +109,10 @@ export class Mist {
   }
 
   /** TSL: blend a colour node into the mist colour (the sky) by the density at the fragment. */
-  apply(colorNode: any) {
+  apply(colorNode: any, zoneAmount: any = 1) {
     const sky = this.ctx.fog.color;
     const haze = mix(sky, vec3(1), 0.3);
-    return mix(colorNode, haze, this.density(positionWorld.xz));
+    return mix(colorNode, haze, this.density(positionWorld.xz, zoneAmount));
   }
 }
 

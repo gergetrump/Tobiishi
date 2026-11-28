@@ -52,6 +52,7 @@ export class Water {
       hasCoreShadows: false,
       hasDropShadows: true,
       hasFog: true,
+      mistAmount: 0.5,
     });
     const base = surface.outputNode as any;
 

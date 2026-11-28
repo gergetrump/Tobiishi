@@ -76,7 +76,7 @@ export interface MapData {
   roads: RoadPath[];
   ships: ShipNote[];
   /** Parts of the map that are not generated yet; they are drawn in mist. */
-  fogZones: { x: number; z: number; radius: number }[];
+  fogZones: { x: number; z: number; radius: number; peak?: number; core?: number }[];
   /** World-space bounds of land, with margin. */
   bounds: { minX: number; maxX: number; minZ: number; maxZ: number };
 }

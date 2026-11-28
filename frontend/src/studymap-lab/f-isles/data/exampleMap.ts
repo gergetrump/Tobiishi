@@ -189,8 +189,18 @@ export function buildExampleMap(): MapData {
     const land = tiles.filter((t) => t.landmass === lm);
     const cx = land.reduce((s, t) => s + t.x, 0) / land.length;
     const cz = land.reduce((s, t) => s + t.z, 0) / land.length;
-    const r = Math.max(...land.map((t) => Math.hypot(t.x - cx, t.z - cz))) + 6;
-    fogZones.push({ x: cx, z: cz, radius: r });
+    const r = Math.max(...land.map((t) => Math.hypot(t.x - cx, t.z - cz))) + 9;
+    fogZones.push({ x: cx, z: cz, radius: r, peak: 0.95, core: 0.35 });
+  }
+
+  // Half of an island is still being generated: thick mist over its eastern half, thinner over the ground
+  const half = tiles.filter((t) => t.landmass === 1);
+  if (half.length) {
+    const xs = half.map((t) => t.x), zs = half.map((t) => t.z);
+    const halfWidth = (Math.max(...xs) - Math.min(...xs)) / 2;
+    const cx = (Math.max(...xs) + Math.min(...xs)) / 2;
+    const cz = (Math.max(...zs) + Math.min(...zs)) / 2;
+    fogZones.push({ x: cx + halfWidth * 0.55, z: cz, radius: Math.max(halfWidth * 1.05, 9), peak: 0.9, core: 0.3 });
   }
 
   return {

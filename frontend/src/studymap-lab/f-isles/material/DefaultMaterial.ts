@@ -42,6 +42,8 @@ export interface DefaultMaterialOptions {
   hasCoreShadows?: boolean;
   hasDropShadows?: boolean;
   hasFog?: boolean;
+  /** How much of the zone mist covers this surface (ground stays more visible than objects). Default 1. */
+  mistAmount?: number;
   hasReveal?: boolean;
   /** Foam line and underwater tint at the waterline (default true). */
   hasWater?: boolean;
@@ -84,6 +86,7 @@ export class DefaultMaterial extends THREE.MeshLambertNodeMaterial {
     this.hasCoreShadows = options.hasCoreShadows ?? true;
     this.hasDropShadows = options.hasDropShadows ?? true;
     this.hasFog = options.hasFog ?? true;
+    const mistAmount = options.mistAmount ?? 1;
     this.hasReveal = options.hasReveal ?? true;
 
     let baseNode = options.colorNode ?? color(0xffffff);
@@ -152,7 +155,7 @@ export class DefaultMaterial extends THREE.MeshLambertNodeMaterial {
       // Fog
       if (this.hasFog) {
         outputColor.assign(fog.strength.mix(outputColor, fog.color));
-        outputColor.assign(ctx.mist.apply(outputColor));
+        outputColor.assign(ctx.mist.apply(outputColor, mistAmount));
       }
 
       // Alpha test

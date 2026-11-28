@@ -49,7 +49,7 @@ export class Roads {
       for (const g of geos) for (const name of Object.keys(g.attributes)) if (!["position", "normal", "uv", "color", "tileA", "tileB", "span"].includes(name)) g.deleteAttribute(name);
       const merged = mergeGeometries(geos, false);
       if (!merged) return;
-      const material = new DefaultMaterial(ctx, { vertexColors: true });
+      const material = new DefaultMaterial(ctx, { vertexColors: true, mistAmount: 0.55 });
       material.polygonOffset = true;
       material.polygonOffsetFactor = -2;
       material.polygonOffsetUnits = -2;
