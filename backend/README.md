@@ -80,3 +80,10 @@ The hosting stack's ignored `backend.auto.tfvars` sets `testing_api_origin` to t
 Members can read `GET /api/groups/{group_id}/configuration`. Owners can replace the name, description and ordered topic list with `PUT` at the same path. Send the most recent revision and preserve the UUID of each retained topic. The server assigns the next revision and returns HTTP 409 if another editor has saved since the client read it.
 
 A future AI editor can read the snapshot and propose changes keyed by topic UUID for owner review. This endpoint enforces owner writes, including when a reviewed proposal is submitted. AI access and the review interface are future work.
+
+### Group materials explorer
+
+- `GET /api/groups/{group_id}/materials` lists active files and reports the category, filename, job status and whether the current member can delete each file.
+- For uploads, set `X-Material-Type` to `lecture`, `exercise`, or `exam`, and send the original filename as a URL-encoded `X-Filename` header. Legacy uploads default to lecture.
+- `DELETE /api/groups/{group_id}/materials/{material_id}` requires the uploader to remain a group member. It deletes the private object, removes it from the explorer, and cancels a queued job. Deleting it again is safe.
+- New S3 uploads invoke the worker and select the category-specific pipeline placeholder. The durable processing job stays queued for future extraction.

@@ -85,3 +85,12 @@ Owner: Codex
 - Confirmed the API uses Cognito for user identity and PostgreSQL for study groups, invitations and permissions. Removed the legacy Cognito group label from the account screen and updated the backend, Cognito and deployment docs.
 - The existing AWS demo group was retained to preserve its assignments. No backend or Terraform changes were required.
 - Checks: reviewed group authorization and token consumers. The frontend build and Git whitespace checks passed.
+
+## 2026-11-28 — Group materials explorer
+
+Owner: Codex
+
+- Added the study group Materials view, configured topic list, categorized PDF uploads, shared file explorer, signed downloads, and uploader-only deletion.
+- Updated material metadata and job state using PostgreSQL migration 006. Scoped S3 delete access to the API role and materials prefix. Route new object notifications through the existing worker by category, with processing placeholders.
+- Checks: nine backend tests, Vite build, Terraform validation, Git whitespace, and a simulated explorer upload and delete passed. Reviewed the testing Terraform plan before applying.
+- Testing deployed backend revision `c1da338` and migration 006. Live synthetic accounts verified all three categories, cross-account listing and byte-for-byte downloads, outsider and non-uploader denial, S3 deletion, idempotent retries, and invalidation of issued download URLs after deletion. CloudWatch recorded an S3-triggered worker event for each category.

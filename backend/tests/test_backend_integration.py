@@ -145,3 +145,37 @@ class BackendIntegrationTests(TestCase):
         self.assertEqual(self.client.put(path + "/configuration", json=updated.json()).status_code, 404)
         self.sub = str(uuid4())
         self.assertEqual(self.client.get(path + "/configuration").status_code, 404)
+
+    def test_categorized_file_list_download_and_uploader_deletion(self):
+        group = self.client.post("/api/groups", json={"name": "Explorer test"}).json()["id"]
+        base = f"/api/groups/{group}"
+        path = base + "/materials"
+        uploader, member, outsider = self.sub, str(uuid4()), str(uuid4())
+        self.assertEqual(self.client.post(base + "/invites", json={"user_sub": member}).status_code, 204)
+        s3 = Mock()
+        s3.generate_presigned_url.return_value = "https://example.invalid/synthetic.pdf"
+        headers = {"Idempotency-Key": str(uuid4()), "Content-Type": "application/pdf",
+                   "X-Material-Type": "lecture", "X-Filename": "Lecture%201.pdf"}
+        with patch("app.routes.materials.aws_client", return_value=s3):
+            uploaded = self.client.post(path, headers=headers, content=b"%PDF-1.4 test")
+            self.assertEqual(uploaded.status_code, 201)
+            self.assertEqual(uploaded.json()["filename"], "Lecture 1.pdf")
+            resource = path + "/" + uploaded.json()["id"]
+            self.sub = outsider
+            self.assertEqual(self.client.get(path).status_code, 404)
+            self.sub = member
+            self.assertEqual(self.client.post(base + "/invites/accept").status_code, 204)
+            entry = self.client.get(path).json()[0]
+            self.assertEqual(entry["kind"], "lecture")
+            self.assertFalse(entry["can_delete"])
+            self.assertEqual(self.client.get(resource).status_code, 200)
+            self.assertEqual(self.client.delete(resource).status_code, 404)
+            s3.delete_object.assert_not_called()
+            self.sub = uploader
+            self.assertEqual(self.client.delete(resource).status_code, 204)
+            self.assertEqual(self.client.delete(resource).status_code, 204)
+            self.assertEqual(self.client.post(path, headers=headers, content=b"%PDF-1.4 test").status_code, 409)
+            s3.delete_object.assert_called_once()
+            self.sub = member
+            self.assertEqual(self.client.get(path).json(), [])
+            self.assertEqual(self.client.get(resource).status_code, 404)

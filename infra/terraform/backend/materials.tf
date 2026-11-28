@@ -17,7 +17,7 @@ resource "aws_iam_role_policy" "material_objects" {
     Version = "2012-10-17"
     Statement = [{
       Effect   = "Allow"
-      Action   = ["s3:PutObject", "s3:GetObject"]
+      Action   = ["s3:PutObject", "s3:GetObject", "s3:DeleteObject"]
       Resource = "${aws_s3_bucket.materials.arn}/materials/*"
     }]
   })
@@ -44,7 +44,7 @@ resource "aws_vpc_endpoint" "s3" {
     Statement = [{
       Effect    = "Allow"
       Principal = "*"
-      Action    = ["s3:PutObject", "s3:GetObject"]
+      Action    = ["s3:PutObject", "s3:GetObject", "s3:DeleteObject"]
       Resource  = "${aws_s3_bucket.materials.arn}/materials/*"
       Condition = { ArnEquals = { "aws:PrincipalArn" = aws_iam_role.function["api"].arn } }
       }, {
@@ -56,4 +56,26 @@ resource "aws_vpc_endpoint" "s3" {
     }]
   })
   tags = { Name = "${local.prefix}-s3" }
+}
+
+resource "aws_lambda_permission" "material_created" {
+  statement_id   = "team15-material-created"
+  action         = "lambda:InvokeFunction"
+  function_name  = aws_lambda_function.function["pipeline"].function_name
+  principal      = "s3.amazonaws.com"
+  source_arn     = aws_s3_bucket.materials.arn
+  source_account = "216740421823"
+}
+
+resource "aws_s3_bucket_notification" "materials" {
+  bucket = aws_s3_bucket.materials.id
+
+  lambda_function {
+    lambda_function_arn = aws_lambda_function.function["pipeline"].arn
+    events              = ["s3:ObjectCreated:Put"]
+    filter_prefix       = "materials/"
+    filter_suffix       = ".pdf"
+  }
+
+  depends_on = [aws_lambda_permission.material_created]
 }

@@ -38,3 +38,5 @@ To test invitations with two accounts:
 3. Expand **Members** under the group on either account. Expect to see the other account's saved display name and profile picture. Use **Refresh members** after changing a profile or membership.
 
 Choose **Study groups** to switch away from your profile. Owners can open **Configure group**, update the name and description, and add, rename, or remove course topics. Members use **Group details** to read the saved configuration.
+
+Open a study group's **Materials** view to see its configured course topics and files. Choose **Lecture**, **Exercises and solutions**, or **Exam**, then upload a PDF up to 3 MiB. Another member can use **Refresh files** and download it. The uploader can delete the file from the explorer.
