@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 900" role="img" aria-label="Growth rates">
+<rect width="1200" height="900" fill="#fbfcfa"/><rect x="0" y="0" width="1200" height="14" fill="#1d4e89"/>
+<text x="60" y="110" font-family="Georgia,serif" font-size="54" fill="#1a1e23">Growth rates</text>
+<text x="60" y="852" font-family="monospace" font-size="24" fill="#6f7680">Sample slide (placeholder artwork)</text>
+<path d="M140 220V740H1100" stroke="#424951" stroke-width="3" fill="none"/>
+<polyline points="200,738 260,736 320,734 380,732 440,730 500,728 560,726 620,724 680,722 740,720 800,718 860,716 920,714 980,712 1040,710 1100,708" fill="none" stroke="#2e6a4b" stroke-width="6"/>
+<polyline points="200,740 260,736 320,730 380,724 440,716 500,708 560,700 620,691 680,682 740,673 800,663 860,653 920,642 980,632 1040,621 1100,610" fill="none" stroke="#1d4e89" stroke-width="6"/>
+<polyline points="200,738 260,732 320,722 380,708 440,689 500,667 560,640 620,610 680,575 740,537 800,494 860,448 920,397 980,342 1040,283 1100,220" fill="none" stroke="#b57a1e" stroke-width="6"/>
+<text x="180" y="260" font-family="Georgia,serif" font-size="32" fill="#2e6a4b">n</text>
+<text x="180" y="304" font-family="Georgia,serif" font-size="32" fill="#1d4e89">n log n</text>
+<text x="180" y="348" font-family="Georgia,serif" font-size="32" fill="#b57a1e">n²</text></svg>

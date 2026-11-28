@@ -40,3 +40,7 @@ To test invitations with two accounts:
 Choose **Study groups** to switch away from your profile. Owners can open **Configure group**, update the name and description, and add, rename, or remove course topics. Members use **Group details** to read the saved configuration.
 
 Open a study group's **Materials** view to see its configured course topics and files. Choose **Lecture**, **Exercises and solutions**, or **Exam**, then upload a PDF up to 50 MiB. The form shows transfer progress and a separate verification step. It reports the size limit as soon as an oversized file is selected. Another member can use **Refresh files** and download it. The uploader can delete the file from the explorer.
+
+## Study prototype
+
+`/prototype.html` and `/prototype-lesson.html` are standalone pages with dummy data behind an API adapter, for designing the course map and lesson view independently of the backend. See [src/prototype/README.md](src/prototype/README.md).

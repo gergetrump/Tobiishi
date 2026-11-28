@@ -1,0 +1,161 @@
+/* top bar, sidebar outline + rail */
+/* ===== Top bar ===== */
+.top{position:sticky;top:0;z-index:40;height:var(--top-h);display:flex;align-items:center;gap:var(--s-2);padding:0 var(--s-4) 0 var(--s-2);background:var(--paper);border-bottom:1px solid var(--rule-2)}
+.top .crumb{min-width:0;flex:1;display:flex;align-items:baseline;gap:var(--s-2);white-space:nowrap;overflow:hidden}
+.crumb b{font-weight:500;font-size:16px;overflow:hidden;text-overflow:ellipsis}
+.crumb span{color:var(--ink-3);font-size:var(--fs-ui);font-family:var(--f-mono);overflow:hidden;text-overflow:ellipsis}
+.tbtn{height:34px;min-width:34px;display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:0 10px;border-radius:var(--r-ctl);color:var(--ink-2);font-family:var(--f-mono);font-size:var(--fs-ui);line-height:1;white-space:nowrap;transition:background-color var(--d-color) var(--ease),color var(--d-color) var(--ease)}
+.tbtn:hover{background:var(--paper-2);color:var(--ink)}
+.tbtn svg{width:17px;height:17px;flex:none;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.tbtn.icon{padding:0;width:34px}
+.count{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 5px;border-radius:var(--r-chip);background:var(--paper-2);color:var(--ink-2);font-size:11px;line-height:1}
+.count.on{background:var(--accent);color:var(--on-accent)}
+.clock{display:inline-flex;align-items:center;gap:2px;opacity:.45;transition:opacity var(--d-color) var(--ease)}
+.clock:hover,.clock:focus-within,.clock.attn{opacity:1}
+.clock-t{font-variant-numeric:tabular-nums}
+.resume{position:fixed;z-index:60;top:calc(var(--top-h) + 6px);right:var(--s-4);display:flex;align-items:center;gap:var(--s-2);padding:6px 6px 6px 12px;border-radius:var(--r-card);background:var(--paper-3);box-shadow:var(--shadow);font-family:var(--f-mono);font-size:var(--fs-ui);color:var(--ink-2);opacity:0;transform:translateY(-6px);pointer-events:none;transition:opacity var(--d-ui) var(--ease),transform var(--d-ui) var(--ease)}
+.resume.show{opacity:1;transform:none;pointer-events:auto}
+@media (max-width:760px){.lab-wide{display:none}.crumb span{display:none}}
+
+/* ===== Shell / sidebar ===== */
+.shell{display:grid;grid-template-columns:var(--rail-w) minmax(0,1fr);min-height:calc(100vh - var(--top-h))}
+body.wide-open .shell{grid-template-columns:var(--side-w) minmax(0,1fr)}
+.side{position:sticky;top:var(--top-h);height:calc(100vh - var(--top-h));z-index:35}
+.rail{height:100%;display:flex;flex-direction:column;align-items:center;gap:2px;padding:var(--s-3) 0;border-right:1px solid var(--rule-2);overflow-y:auto;scrollbar-width:none}
+body.wide-open .rail{display:none}
+.rnum{position:relative;width:40px;height:34px;display:grid;place-items:center;border-radius:var(--r-ctl);font-family:var(--f-mono);font-size:13px;font-variant-numeric:tabular-nums;transition:background-color var(--d-color) var(--ease)}
+.rnum:hover,.rnum:focus-visible,.rnum.hot{background:var(--paper-2)}
+.rnum .lbl{line-height:1}
+.panel{position:fixed;top:var(--top-h);left:0;bottom:0;width:var(--side-w);background:var(--paper);border-right:1px solid var(--rule-2);overflow-y:auto;overscroll-behavior:contain;padding:var(--s-4) var(--s-4) var(--s-7) var(--s-4);transform:translateX(-102%);visibility:hidden;transition:transform var(--d-open) var(--ease),visibility 0s linear var(--d-open);z-index:36}
+body.overlay-open .panel{transform:none;visibility:visible;box-shadow:var(--shadow);transition:transform var(--d-open) var(--ease),visibility 0s}
+body.wide-open .panel{position:static;transform:none;visibility:visible;height:100%;transition:none}
+.scrim{position:fixed;inset:var(--top-h) 0 0 0;background:var(--scrim);opacity:0;pointer-events:none;transition:opacity var(--d-open) var(--ease);z-index:34}
+body.overlay-open .scrim{opacity:1;pointer-events:auto}
+.pn-head{display:flex;align-items:center;justify-content:space-between;gap:var(--s-2);margin-bottom:var(--s-3)}
+.pn-head p{margin:0;font-family:var(--f-mono);font-size:var(--fs-ui);color:var(--ink-3)}
+.outline{list-style:none;margin:0;padding:0;position:relative}
+.ch{margin:0 0 2px}
+.ch-a{display:grid;grid-template-columns:30px minmax(0,1fr) auto;gap:6px;align-items:baseline;width:100%;text-align:left;padding:5px 6px;border-radius:var(--r-ctl);text-decoration:none;color:inherit;transition:background-color var(--d-color) var(--ease)}
+.ch-a:hover{background:var(--paper-2)}
+.ch-n{font-family:var(--f-mono);font-size:12px;color:var(--ink-3);font-variant-numeric:tabular-nums}
+.ch-t{font-size:16px;line-height:1.3;overflow-wrap:anywhere}
+.ch-m{font-family:var(--f-mono);font-size:11px;color:var(--ink-4);white-space:nowrap}
+/* completion = text colour / weight */
+.st-later{color:var(--ink-4)}
+.st-done{color:var(--accent);font-weight:400}
+.st-skipped{color:var(--ink-3);text-decoration:underline dashed 1px;text-underline-offset:4px;text-decoration-color:var(--ink-4)}
+/* in progress: whole words in ink, a thin bar under the title shows the share of required questions done (no letter clipping) */
+.st-current{color:var(--ink)}
+.concepts{list-style:none;margin:2px 0 8px 28px;padding:0 0 0 10px;position:relative;border-left:1px solid var(--rule)}
+.cp a{display:block;padding:3px 6px;font-size:15px;line-height:1.35;color:inherit;text-decoration:none;border-radius:6px;overflow-wrap:anywhere}
+.cp a:hover{background:var(--paper-2)}
+.cp a .sub{display:block;font-family:var(--f-mono);font-size:11px;color:var(--ink-4);-webkit-text-fill-color:var(--ink-4)}
+.railcard{position:fixed;z-index:50;width:min(340px,calc(100vw - 80px));padding:var(--s-4);border-radius:var(--r-card);background:var(--paper-3);box-shadow:var(--shadow);opacity:0;transform:translateX(-6px);pointer-events:none;transition:opacity var(--d-ui) var(--ease),transform var(--d-ui) var(--ease)}
+.railcard.show{opacity:1;transform:none;pointer-events:auto}
+.railcard h4{margin:0 0 6px;font-size:18px;font-weight:500;line-height:1.3}
+.railcard .rc-meta{font-family:var(--f-mono);font-size:var(--fs-ui);color:var(--ink-3);margin-bottom:var(--s-3)}
+.railcard .rc-f{padding:6px 0;border-top:1px solid var(--rule-2);overflow-x:auto}
+.railcard ul{margin:var(--s-2) 0 0;padding-left:18px;font-size:15px;color:var(--ink-2)}
+.rc-bar{height:3px;border-radius:2px;background:var(--rule);margin:var(--s-2) 0 0;overflow:hidden}
+.rc-bar i{display:block;height:100%;background:var(--accent);transform-origin:0 0}
+@media (max-width:760px){
+  .shell{grid-template-columns:minmax(0,1fr)!important}
+  .side{position:static;height:0}
+  .rail{display:none}
+  .panel{width:min(320px,88vw)}
+}
+
+/* ===== goal label, outline question dots ===== */
+.goal{font-family:var(--f-mono);font-size:var(--fs-ui);color:var(--ink-3);opacity:.7;white-space:nowrap}
+@media (max-width:1000px){.goal{display:none}}
+.ch .concepts{display:none}
+.ch.open .concepts{display:block}
+.cp .dots{display:flex;flex-wrap:wrap;gap:3px;margin-top:3px}
+.cp .dots i{width:7px;height:7px;border-radius:50%;background:var(--rule);-webkit-text-fill-color:initial}
+.cp .dots i.s-correct1{background:var(--ok)} .cp .dots i.s-correcth{background:var(--help)} .cp .dots i.s-wrong,.cp .dots i.s-missed{background:var(--bad)} .cp .dots i.s-skipped{background:var(--ink-4)}
+.cp .dots i.s-todo{background:transparent;box-shadow:inset 0 0 0 1px var(--ink-4)}
+@media (max-width:1500px){.top .crumb span{display:none}}
+.clock-gap{margin-left:8px;color:var(--ink-3);white-space:nowrap}
+.clock-gap[data-m="behind"],.clock-gap[data-m="far"]{color:var(--pace-warm)}
+.clock-gap[data-m="ahead"]{color:var(--accent)}
+.clock-note{position:absolute;right:var(--s-4);top:calc(var(--top-h) + 4px);font-family:var(--f-mono);font-size:11px;color:var(--ink-3);opacity:0;transition:opacity var(--d-ui) var(--ease);pointer-events:none}
+.clock-note.show{opacity:1}
+@media (max-width:760px){.clock-gap{display:none}}
+.cp.here > a{background:var(--paper-2)}
+/* docked outline below 1500px when the learner picks "expanded": slim column */
+body.wide-open.slim-dock{--side-w:220px}
+body.slim-dock .ch-t{font-size:15px}
+body.slim-dock .cp a{font-size:14px}
+.railcard .rc-f{padding:8px 0}
+.railcard .rc-f .katex{font-size:1.28em}
+.railcard{width:min(400px,calc(100vw - 80px))}
+
+/* ===== --bar = the space the top bar reserves: its height with "always show", only the 3px hairline with auto-hide ===== */
+:root{--bar:var(--top-h)}
+html.bar-auto{--bar:3px}
+
+/* ===== sidebar edge chevron: one handle on the outline's edge; '<' collapses, '>' expands ===== */
+.side{top:var(--bar);height:calc(100vh - var(--bar))}
+.rail{padding-top:var(--s-3)}
+.panel{top:var(--bar)}
+body.wide-open .panel{position:static;height:100%}
+.scrim{inset:var(--bar) 0 0 0}
+/* edge handle : a slim tab straddling the sidebar's right edge at its vertical middle, far from the
+   top-bar hot zone */
+.sb-edge{position:absolute;z-index:38;top:calc(50% - 20px);left:calc(var(--rail-w) - 9px);width:18px;height:40px;display:grid;place-items:center;border-radius:9px;border:1px solid var(--rule);color:var(--ink-3);background:var(--paper);box-shadow:0 1px 2px light-dark(#1a1e2314,#00000066);transition:transform var(--d-open) var(--ease),background-color var(--d-color) var(--ease),color var(--d-color) var(--ease)}
+.sb-edge:hover{background:var(--paper-2);color:var(--ink)}
+.sb-edge svg{width:13px;height:13px;stroke:currentColor;fill:none;stroke-width:1.8;transform:rotate(180deg);transition:transform var(--d-open) var(--ease)}
+body.wide-open .sb-edge,body.overlay-open .sb-edge{transform:translateX(calc(var(--side-w) - var(--rail-w)))}
+body.wide-open .sb-edge svg,body.overlay-open .sb-edge svg{transform:none}
+.pn-head{padding-right:36px;min-height:28px}
+#sbToggle{display:none}
+@media (max-width:760px){
+  #sbToggle{display:inline-flex}
+  .sb-edge{display:none}
+  .side{height:0}
+}
+
+/* ===== top bar. "always show": sticky, reserves its height. auto-hide: fixed OVER the page (reserves nothing),
+   hidden = slid up so only its 3px pace hairline remains, flush at y = 0; shown = overlays the content, never pushes it ===== */
+.top{transition:transform var(--d-open) var(--ease)}
+html.bar-auto .top{position:fixed;left:0;right:0;top:0;box-shadow:0 1px 0 var(--rule-2),0 8px 24px light-dark(#1a1e230f,#00000059)}
+html.bar-auto body.top-hidden .top{transform:translateY(calc(3px - 100%));box-shadow:none}
+.top-line{position:absolute;left:0;right:0;bottom:-1px;height:3px;pointer-events:none;--tl-track:color-mix(in oklab,var(--rule) 70%,var(--paper));background:var(--tl-track);overflow:hidden}
+/* skipped questions = 2px notches in the blue fill: one layer above the fill painted in the (opaque) track colour; over the empty
+   track it is invisible, over the fill it reads as a gap. Gradient stops are set by pacer.js only when the skips change. */
+.top-line .tl-gaps{position:absolute;inset:0;pointer-events:none}
+.top-line .tl-gaps[hidden]{display:none}
+.top-line .tl-fill{position:absolute;inset:0;background:var(--pc,var(--accent));opacity:.65;transform-origin:0 0;transform:scaleX(var(--hp,0));transition:transform 300ms var(--ease),background-color 240ms var(--ease)}
+.top-line .tl-ghost{position:absolute;top:0;bottom:0;left:0;width:2px;background:var(--ink-3);transform:translateX(calc(var(--hg,0) * (100vw - 2px)));transition:transform 300ms var(--ease)}
+.top-line[data-started="0"] .tl-ghost{display:none}
+.top-line.m-ahead{--pc:var(--pace-cool)} .top-line.m-ontime{--pc:var(--pace-even)} .top-line.m-behind{--pc:var(--pace-warm)} .top-line.m-far{--pc:var(--pace-hot)} .top-line.m-paused{--pc:var(--pace-off)}
+.top-hot{position:fixed;top:0;left:0;right:0;height:48px;z-index:39;pointer-events:none}
+.panel{scrollbar-gutter:stable}
+/* known (the learner said "I know this"): accent text with a dashed underline, next to done (solid accent) */
+.st-known{color:var(--accent);text-decoration:underline dashed 1px;text-underline-offset:4px;text-decoration-color:color-mix(in oklab,var(--accent) 60%,transparent)}
+
+/* ===== sidebar follows the auto-hide bar: while the bar is SHOWN it overlays the page but pushes the sidebar
+   (rail numbers, outline, chevron, scrim) down by its visible height, in sync with the bar (same duration + easing). The
+   scroll boxes shrink by the same amount so their last rows stay reachable; their scrollTop is untouched. Page content: no push. */
+:root{--bar-off:0px}
+html.bar-auto body:not(.top-hidden){--bar-off:calc(var(--top-h) - 3px)}
+.side > .rail,.side > .panel,.side > .sb-edge,.scrim{translate:0 var(--bar-off)}
+.side > .rail{height:calc(100% - var(--bar-off));transition:translate var(--d-open) var(--ease),height var(--d-open) var(--ease)}
+body.wide-open .side > .panel{height:calc(100% - var(--bar-off));transition:translate var(--d-open) var(--ease),height var(--d-open) var(--ease)}
+.side > .panel{bottom:var(--bar-off)}
+body:not(.wide-open) .side > .panel{transition:transform var(--d-open) var(--ease),visibility 0s linear var(--d-open),translate var(--d-open) var(--ease),bottom var(--d-open) var(--ease)}
+body.overlay-open:not(.wide-open) .side > .panel{transition:transform var(--d-open) var(--ease),visibility 0s,translate var(--d-open) var(--ease),bottom var(--d-open) var(--ease)}
+.side > .sb-edge{transition:transform var(--d-open) var(--ease),translate var(--d-open) var(--ease),background-color var(--d-color) var(--ease),color var(--d-color) var(--ease)}
+.scrim{transition:opacity var(--d-open) var(--ease),translate var(--d-open) var(--ease)}
+
+/* ===== chapter progress : ONLY the current chapter gets a thin vertical bar directly LEFT of its
+   number (rail and outline): grey track = you are here, accent fill from the TOP = that chapter's credited fraction.
+   Every other number is dim, with no bar. The bar keeps its slot in every row (visibility only), so numbers never shift. */
+.rnum{grid-template-columns:3px auto;column-gap:6px;justify-content:center;align-items:center;color:var(--ink-4)}
+.rnum .lbl{color:var(--ink-4)}
+.rnum.active .lbl{color:var(--ink);font-weight:600}
+.ch-n{display:inline-flex;align-items:center;gap:6px;color:var(--ink-4)}
+.ch.open .ch-n{color:var(--ink);font-weight:600}
+.cbar{position:relative;display:block;width:3px;height:13px;border-radius:2px;background:color-mix(in oklab,var(--ink-3) 45%,transparent);overflow:hidden;visibility:hidden;flex:none}
+.cbar > i{position:absolute;inset:0;border-radius:2px;background:var(--accent);transform-origin:50% 0;transform:scaleY(var(--f,0));transition:transform var(--d-open) var(--ease)}
+.rnum.active .cbar,.ch.open .ch-n .cbar{visibility:inherit}
