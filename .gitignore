@@ -5,3 +5,9 @@ dist/
 .env
 .env.*
 !.env.example
+
+.venv/
+__pycache__/
+backend/.build/
+backend/build/
+backend/*.egg-info/
