@@ -54,6 +54,19 @@ function buildHud(ctx: Ctx) {
   }, 20);
 }
 
+/**
+ * While the scene is built only the loading ring is drawn: new meshes go to layer 1, which the camera does not see.
+ * Their shaders then compile together in one parallel `compileAsync` (the browser links programs on several threads)
+ * instead of one by one, synchronously, inside whichever loading frame first draws them.
+ */
+function hideNewMeshes(ctx: Ctx, keep: THREE.Object3D, hidden: THREE.Object3D[]) {
+  ctx.scene.traverse((o) => {
+    if (o === keep || !(o as THREE.Mesh).isMesh || o.layers.mask !== 1) return;
+    o.layers.set(1);
+    hidden.push(o);
+  });
+}
+
 const frame = () => new Promise<void>((r) => requestAnimationFrame(() => r()));
 
 async function main() {
@@ -70,21 +83,26 @@ async function main() {
   const intro = new Intro(ctx);
   await frame();
 
+  const hidden: THREE.Object3D[] = [];
+  const hide = () => hideNewMeshes(ctx, intro.ringObject, hidden);
   const steps = worldSteps(ctx, map, view);
   let world: World;
   for (;;) {
     const r = steps.next();
     if (r.done) { world = r.value; break; }
+    hide();
     intro.set(r.value * 0.6);
     await frame();
   }
 
   const decor = new Decor(ctx, world);
+  hide();
   intro.set(0.65);
   await frame();
   const grass = new Grass(ctx, world);
   const ui = new Ui(ctx, world);
   ui.onOpen = (id) => console.info("open level", id);
+  hide();
   intro.set(0.7);
   await frame();
   const ships = new Ships(ctx, world);
@@ -92,11 +110,15 @@ async function main() {
   world.picking.events.on("shipTap", (i: number) => { const n = ships.shipNote(i); if (n) ui.showNote(n, () => ships.positionOf(i)); });
   const audio = new AudioSystem(ctx);
   ui.onMuteToggle = () => { audio.toggleMuted(); return audio.muted; };
+  hide();
   intro.set(0.85);
   await frame();
 
-  // Compile every shader before the reveal so it does not stutter
-  await ctx.renderer.compileAsync(ctx.scene, ctx.camera);
+  // Compile every shader in parallel (with a camera that sees the hidden layer), then show the scene
+  const compileCamera = ctx.camera.clone();
+  compileCamera.layers.enableAll();
+  await ctx.renderer.compileAsync(ctx.scene, compileCamera);
+  for (const o of hidden) o.layers.set(0);
   // Shadows only pay off up close; far out the fog and the small size hide them
   ctx.ticker.events.on("tick", () => { ctx.lighting.light.castShadow = view.zoom < 0.95; }, 14);
   buildHud(ctx);

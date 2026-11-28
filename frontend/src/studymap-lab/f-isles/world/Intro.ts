@@ -13,6 +13,8 @@ export class Intro {
   private smooth = 0;
   private target = 0;
   private ring: THREE.Mesh;
+  /** The loading ring (the only thing drawn while the scene is being built). */
+  get ringObject() { return this.ring; }
 
   constructor(private ctx: Ctx) {
     ctx.reveal.distance.value = 0;
