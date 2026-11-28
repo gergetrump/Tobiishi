@@ -1,5 +1,5 @@
 import * as THREE from "three/webgpu";
-import { float, max, mix, positionWorld, texture, uniform, vec2, vec3 } from "three/tsl";
+import { float, max, mix, positionWorld, smoothstep as tslSmoothstep, texture, uniform, vec2, vec3 } from "three/tsl";
 import type { Ctx } from "../context";
 
 /** A circular patch of the map that is not generated yet (hidden in mist). */
@@ -7,10 +7,8 @@ export interface MistZone {
   x: number;
   z: number;
   radius: number;
-  /** Densest the mist gets inside the zone, 0..1 (default 1). */
-  peak?: number;
-  /** Fraction of the radius that stays at full density before it thins out (default 0.5). */
-  core?: number;
+  /** A shifting veil instead of solid mist: thinner, with drifting gaps that let the ground show through. */
+  veil?: boolean;
 }
 
 const SIZE = 256;
@@ -30,7 +28,7 @@ export class Mist {
   strength = uniform(1);
   private origin = uniform(vec2(0, 0));
   private extent = uniform(1);
-  /** Two channels: R = border mist, G = mist over ungenerated zones. */
+  /** Two channels: R = solid mist (border, ungenerated zones), G = veil zones. */
   private data = new Uint8Array(SIZE * SIZE * 2);
   readonly texture: THREE.DataTexture;
 
@@ -68,6 +66,7 @@ export class Mist {
 
     const raw = new Float32Array(SIZE * SIZE);
     const rawZones = new Float32Array(SIZE * SIZE);
+    const rawVeil = new Float32Array(SIZE * SIZE);
     for (let j = 0; j < SIZE; j++) {
       for (let i = 0; i < SIZE; i++) {
         const x = originX + ((i + 0.5) / SIZE) * extent;
@@ -76,32 +75,41 @@ export class Mist {
         for (const n of normals) far = Math.max(far, (x - cx) * n.x + (z - cz) * n.z);
         const outside = far - apothem; // > 0 beyond the hexagon's border
         raw[j * SIZE + i] = smoothstep(CLEAR_BEYOND, CLEAR_BEYOND + BORDER_WIDTH, outside);
-        let zoneMist = 0;
+        // local patch, as in the first mist: solid core to 45% of the radius, then a long soft fall-off
+        let zoneMist = 0, veil = 0;
         for (const zone of zones) {
           const d = Math.hypot(x - zone.x, z - zone.z);
-          zoneMist = Math.max(zoneMist, (1 - smoothstep((zone.core ?? 0.5) * zone.radius, zone.radius, d)) * (zone.peak ?? 1));
+          const m = 1 - smoothstep(zone.radius * 0.45, zone.radius, d);
+          if (zone.veil) veil = Math.max(veil, m);
+          else zoneMist = Math.max(zoneMist, m);
         }
         rawZones[j * SIZE + i] = zoneMist;
+        rawVeil[j * SIZE + i] = veil;
       }
     }
     const soft = boxBlur(boxBlur(raw, SIZE, 2), SIZE, 2);
     const softZones = boxBlur(boxBlur(rawZones, SIZE, 3), SIZE, 3);
+    const softVeil = boxBlur(boxBlur(rawVeil, SIZE, 3), SIZE, 3);
     for (let o = 0; o < raw.length; o++) {
-      this.data[o * 2] = Math.round(Math.min(1, soft[o]) * 255);
-      this.data[o * 2 + 1] = Math.round(Math.min(1, softZones[o]) * 255);
+      this.data[o * 2] = Math.round(Math.min(1, Math.max(soft[o], softZones[o])) * 255);
+      this.data[o * 2 + 1] = Math.round(Math.min(1, softVeil[o]) * 255);
     }
     this.texture.needsUpdate = true;
   }
 
-  /**
-   * TSL: mist density (0..1) at a world x/z vec2 node, with slowly drifting wisps. `zoneAmount` scales the mist over
-   * ungenerated zones (ground can stay more visible than buildings and trees); the map border is always full.
-   */
-  density(worldXZ: any, zoneAmount: any = 1) {
+  /** TSL: mist density (0..1) at a world x/z vec2 node, with slowly drifting wisps. */
+  density(worldXZ: any) {
     const { ctx } = this;
     const sample = texture(this.texture, worldXZ.sub(this.origin).div(this.extent));
-    const base = max(sample.r, sample.g.mul(zoneAmount));
-    const drift = ctx.wind.direction.mul(ctx.wind.localTime.mul(0.6));
+    const t = ctx.wind.localTime;
+    const drift = ctx.wind.direction.mul(t.mul(0.6));
+    // veil: two noise layers drifting at different speeds open and close gaps, so the ground peeks through and shifts
+    // (barely perceptible: a tenth of the wisp speed, and the veil stays dense with only faint thin spots)
+    const n1 = texture(ctx.noises.perlin, worldXZ.mul(0.05).add(drift.mul(0.12))).r;
+    const n2 = texture(ctx.noises.perlin, worldXZ.mul(0.11).sub(drift.mul(0.2)).add(vec2(t.mul(0.003), t.mul(-0.002)))).r;
+    const gaps = tslSmoothstep(0.25, 0.75, n1.mul(0.6).add(n2.mul(0.4)));
+    const veil = sample.g.mul(mix(0.6, 0.92, gaps));
+    const base = max(sample.r, veil);
     const wisp = texture(ctx.noises.perlin, worldXZ.mul(0.035).add(drift)).r;
     // the thick middle stays solid, the thin edges get wispy
     const wispy = base.mul(float(0.7).add(wisp.mul(0.6))).clamp(0, 1);
@@ -109,10 +117,10 @@ export class Mist {
   }
 
   /** TSL: blend a colour node into the mist colour (the sky) by the density at the fragment. */
-  apply(colorNode: any, zoneAmount: any = 1) {
+  apply(colorNode: any) {
     const sky = this.ctx.fog.color;
     const haze = mix(sky, vec3(1), 0.3);
-    return mix(colorNode, haze, this.density(positionWorld.xz, zoneAmount));
+    return mix(colorNode, haze, this.density(positionWorld.xz));
   }
 }
 

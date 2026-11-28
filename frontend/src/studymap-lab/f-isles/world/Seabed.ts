@@ -32,7 +32,6 @@ export class Seabed {
       hasCoreShadows: false,
       hasDropShadows: true,
       hasFog: true,
-      mistAmount: 0.5,
       alphaTest: 0,
     });
     this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1, 1, 1).rotateX(-Math.PI / 2), material);

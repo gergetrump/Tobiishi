@@ -84,7 +84,7 @@ export interface MapData {
   /** Levels whose area is not generated yet (hidden in mist, no marker, not openable). */
   fogged?: Set<string>;
   /** Parts of the map that are not generated yet; they are drawn in mist. */
-  fogZones: { x: number; z: number; radius: number; peak?: number; core?: number }[];
+  fogZones: { x: number; z: number; radius: number; veil?: boolean }[];
   /** World-space bounds of land, with margin. */
   bounds: { minX: number; maxX: number; minZ: number; maxZ: number };
 }
