@@ -187,5 +187,5 @@ Owner: Codex
 
 - Merged `testing` into a review branch from `origin/main` at the user's request. This brings the existing account, group, materials, graph backend, infrastructure, and roadmap changes into the mainline history without changing the retained `testing` branch.
 - Files: the merged application, infrastructure, and documentation history; this work log entry.
-- Checks: merge completed without conflicts; Git whitespace check passed. Pull request CI and production frontend deployment will be recorded after they run.
+- Checks: merge completed without conflicts; Git whitespace check passed. PR #4 passed both backend test jobs and Cognito/hosting Terraform validation. Production frontend deployment will be checked after the main push.
 - Open: graph backend infrastructure and migration 008 remain undeployed; the main push triggers the existing production frontend workflow. The preview pipeline is separate follow-up work.
