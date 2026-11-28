@@ -67,3 +67,45 @@ Owner: Codex
 - Start invite redemption when the signed-in profile already has a saved display name. When a name is missing, explain the profile requirement and label the action Save and join study group.
 - Updated the account workspace, profile prompt, group screen and frontend guide. The API still handles eligibility and one-time redemption.
 - Checks: Vite production build, Git whitespace, and simulated new and returning user invite journeys passed.
+
+## 2026-11-28 — Document objective graph retrieval
+
+Owner: Codex
+
+- Added an objective knowledge graph section to `README.md` with the agreed retrieval flow, preserving the requested wording and order. Marked it as planned behavior because the repository is still a scaffold.
+- Added the proposed frontend interface to `README.md`, explicitly marking it as a proposal owned by the frontend teammate.
+- Files: `README.md`, `docs/worklog.md`.
+- Checks: reviewed the Markdown heading and fenced text block; confirmed the flow matches the requested wording and order. `git diff --check` passed.
+- Open: remaining backend design decisions and implementation. A teammate summary will be requested after the design interview.
+
+## 2026-11-28 — Objective knowledge graph team summary
+
+Owner: Codex
+
+- Delegated a plain-language feature summary to an agent, reviewed the draft, and added a README link so teammates can find the agreed behavior and technical rationale.
+- The summary distinguishes existing infrastructure on the remote branches from planned graph work, records frontend ownership, and explains PostgreSQL/pgvector and RDS choices.
+- Files: `docs/objective-knowledge-graph.md`, `README.md`, `docs/worklog.md`.
+- Checks: reviewed the agreed decisions and existing remote infrastructure; verified Markdown fences, local links, the exact retrieval flow, and the repository source reference. Whitespace checks and `git diff --check` passed.
+- Open: validate processing runtime, model choices, network/IAM access, search quality, and MCP authentication against the existing infrastructure before implementation.
+
+## 2026-11-28 — Backend runtime evaluation
+
+Owner: Codex
+
+- Delegated an independent comparison of Lambda, managed containers, a hybrid deployment, and EC2, then reviewed and saved the evaluation and linked it from the feature summary.
+- The recommendation retains Lambda for the incremental MVP, with bounded asynchronous PDF jobs. It identifies Fargate as the strongest alternative and keeps asynchronous chat versus streaming as an explicit open product choice.
+- Files: `docs/backend-runtime-evaluation.md`, `docs/objective-knowledge-graph.md`, `docs/worklog.md`.
+- Checks: reviewed the recommendation against the agreed scope, current repository definitions, and official AWS documentation, including Python Web Functions preview status. Markdown fences, local links, repository references, whitespace, and `git diff --check` passed.
+- Open: choose chat transport and measure PDF processing, research latency, recovery, and database pressure before selecting the final processing runtime. No deployment change selected or applied.
+
+## 2026-11-28 — Implement objective knowledge graph backend
+
+Owner: Codex implementation agent; review by Codex
+
+- Created `feature/knowledge-graph` in an isolated worktree from current `origin/testing` at `0e4b3d3`, retaining the existing Cognito, FastAPI/Lambda, RDS, S3, group membership, and deployment patterns.
+- Carried over the reviewed feature summary, runtime evaluation, README additions, and their work log entries without replacing teammate changes.
+- Scope: backend PDF ingestion, reviewed source-backed graph changes, publication, hybrid retrieval, bounded Bedrock research, and optional read-only MCP. Frontend implementation is owned by the teammate.
+- Implemented migration 005 (pgvector/source pages/review batches/items/citations/typed links/publications/leased jobs), strict source-only multimodal Bedrock generation and semantic duplicate comparison, direct checksum-bound S3 upload, revisioned member review/atomic publication, hybrid retrieval, and bounded graph→source→AWS-web research with transient job polling. Existing legacy uploads wait for explicit course/label assignment; new course creation permits one per group without deleting existing data.
+- Extended only backend APIs/services/tests/docs, Terraform pipeline networking/IAM/PrivateLink/minute schedule, Linux Lambda dependency packaging and pgvector CI. Reused existing Cognito/RDS/S3/Lambda resources. Frontend remains teammate-owned. The parent agent’s designated helper added the optional read-only MCP adapter, resource-bound Cognito verification, OAuth metadata/challenges and signed-token tests.
+- Checks: root independently ran all 53 tests against disposable PostgreSQL 16 + pgvector 0.8.7 on Python 3.13: all passed without skips (3.7 seconds). Coverage includes real migrations/application-role publication, atomicity/concurrent replay/stale revisions, source/task identity, hybrid retrieval, PDF native/scanned rendering, AWS adapters, checkpoint retries, semantic draft matching, bounded graph/source/web research, ephemeral private jobs, and signed-token MCP access. Host syntax compilation and whitespace checks passed. Packaging completed with a 37.06 MiB Linux ZIP (97.59 MiB extracted; rebuilt after core code completion), validated all five bundled AWS SDK service models offline, and passed hard Lambda size checks. Native Python 3.12 Lambda-image smoke and final Terraform validation remain download-dependent; CI runs those exact-target checks.
+- Open: run exact Python 3.12/Linux Lambda packaging checks and Terraform validation, then validate account model access/quotas, PrivateLink/IAM, S3 browser upload, representative course/scanned PDF quality, retrieval latency/cost and target-client Cognito MCP OAuth before deployment activation. MCP uses an explicit optional resource-bound OAuth configuration and trusted public Cognito signing keys; it is disabled until configured. No frontend implementation, infrastructure apply, live model call or production promotion was performed.

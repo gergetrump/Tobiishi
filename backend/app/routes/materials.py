@@ -36,7 +36,7 @@ def upload(
     with connect() as conn:
         require_member(conn, group_id, sub)
         conn.execute(
-            """INSERT INTO materials VALUES (%s, %s, %s, %s, %s)
+            """INSERT INTO materials (id, group_id, uploader_sub, object_key, sha256) VALUES (%s, %s, %s, %s, %s)
                ON CONFLICT DO NOTHING""",
             (material_id, group_id, sub, key, checksum),
         )
@@ -55,7 +55,7 @@ def upload(
             if existing.get("ChecksumSHA256") != checksum:
                 raise HTTPException(status_code=409, detail="That upload key already identifies a different PDF.") from exc
         conn.execute(
-            "INSERT INTO processing_jobs VALUES (%s, 'queued') ON CONFLICT DO NOTHING",
+            "INSERT INTO processing_jobs (material_id, status) VALUES (%s, 'queued') ON CONFLICT DO NOTHING",
             (material_id,),
         )
         job = conn.execute(

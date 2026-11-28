@@ -15,15 +15,8 @@ from app.main import app
 class BackendIntegrationTests(TestCase):
     @classmethod
     def setUpClass(cls):
-        url = os.environ["TOBIISHI_TEST_DATABASE_URL"]
-        with psycopg.connect(url) as conn:
-            database = conn.execute("SELECT current_database()").fetchone()[0]
-            if database != "tobiishi_test":
-                raise RuntimeError("Use a disposable database named tobiishi_test.")
-            conn.execute("CREATE ROLE tobiishi_app")
-            conn.execute("CREATE TABLE schema_revisions (revision integer PRIMARY KEY)")
-            for script in sorted(Path(__file__).parents[1].joinpath("app/sql").glob("*.sql")):
-                conn.execute(script.read_text())
+        from tests.graph_support import bootstrap
+        url = bootstrap()
         cls.database_env = patch.dict(os.environ, {"DATABASE_URL": url, "MATERIALS_BUCKET": "test"})
         cls.database_env.start()
         cls.addClassCleanup(cls.database_env.stop)
