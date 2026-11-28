@@ -80,9 +80,11 @@ class ProcessingTests(GraphFixture, TestCase):
             first = claim('processing_jobs')
             with self.assertRaises(RuntimeError):
                 process_material(first,Budget(seconds=20,calls=50,tokens=100000))
-            release('processing_jobs',first,failed=True)
+            release('processing_jobs',first,failed=True,reason='RuntimeError')
             self.assertEqual(generate.call_count,1)
         with self.conn() as conn:
+            error = conn.execute('SELECT error FROM processing_jobs WHERE material_id=%s',(self.material,)).fetchone()['error']
+            self.assertEqual(error,'Page 2: RuntimeError. Retry from the saved checkpoint.')
             conn.execute('UPDATE processing_jobs SET available_at=now() WHERE material_id=%s',(self.material,))
         with patch('app.worker.load_pdf',side_effect=AssertionError('checkpoint should avoid PDF reload')),\
              patch('app.worker.embed',return_value=VECTOR),patch('app.services.deduplication.hybrid_search',return_value=[]):
