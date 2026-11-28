@@ -8,6 +8,7 @@ Owner: Codex
 - Files: `docs/worklog.md`; AWS bucket/role and GitHub repository configuration outside the repository.
 - Checks: AWS STS identity, S3 public-access/encryption/versioning readback, IAM trust and role-policy readback, GitHub variable/environment readback. Nova Pro profile and Titan embeddings report ACTIVE; RDS account quota currently has one instance in use out of 40.
 - First reviewed deployment built the app, assumed the scoped role, initialized the remote state, and began applying PR #6. It stopped on missing VPC child-resource, S3 bucket ACL, EventBridge tag-read, and API Gateway tag permissions after creating some resources. Updated the checked-in permission policy and the role for a retry against the same state key.
+- The second reviewed run advanced network/API creation and stopped only on an additional S3 bucket metadata read (`GetBucketWebsite`). Broadened read-only access to preview buckets while retaining bucket-name scoping; updated the role for another retry. The same Terraform state continues to track partial resources.
 - Open: complete the first preview deployment, verify the synthetic PDF flow, and clean up the preview on PR close. A partial PR #6 stack exists until the retry or teardown completes.
 
 ## 2026-11-28 — Pull request preview pipeline
