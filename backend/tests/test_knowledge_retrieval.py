@@ -9,6 +9,27 @@ from tests.graph_support import GraphFixture,VECTOR
 
 @skipUnless(os.getenv('TOBIISHI_TEST_DATABASE_URL'),'requires disposable pgvector PostgreSQL')
 class RetrievalTests(GraphFixture,TestCase):
+    def test_published_graph_is_course_scoped_and_excludes_unreviewed_items(self):
+        first = self.proposed(title='Conditional probability')
+        second = self.proposed(title='Bayes theorem', kind='theorem')
+        links = [{'source_id':second['id'],'target_id':first['id'],'type':'requires',
+                  'inferred':True,'rationale':'Uses conditional probability.',
+                  'citations':first['citations']}]
+        self.save([first, second], links)
+        self.assertEqual(self.client.get(f'{self.path}/knowledge/graph').json()['nodes'], [])
+        self.assertEqual(self.publish().status_code, 200)
+        response = self.client.get(f'{self.path}/knowledge/graph')
+        self.assertEqual(response.status_code, 200)
+        graph = response.json()
+        self.assertEqual(graph['revision'], 1)
+        self.assertEqual({item['id'] for item in graph['nodes']}, {first['id'], second['id']})
+        self.assertEqual(graph['links'][0]['source_id'], second['id'])
+        self.assertEqual(graph['links'][0]['target_id'], first['id'])
+        self.assertEqual(graph['links'][0]['type'], 'requires')
+        self.assertFalse(graph['truncated'])
+        self.sub = str(uuid4())
+        self.assertEqual(self.client.get(f'{self.path}/knowledge/graph').status_code, 404)
+
     def test_keyword_and_semantic_candidates_are_merged_and_scoped(self):
         first=self.proposed(title='Rare keyword axiom',content='Rare keyword axiom.')
         second=self.proposed(title='Disease likelihood',content='Conditional probability supports medical testing.')

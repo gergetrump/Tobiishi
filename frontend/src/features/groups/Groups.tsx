@@ -131,7 +131,7 @@ export default function Groups({ subject, inviteToken, clearInvite }: {
             <GroupMembers groupId={group.id} subject={subject} />
             <button type="button" onClick={() => setMaterialsGroup(group.id)}>Materials</button>
             {import.meta.env.VITE_PREVIEW === "true" &&
-              <button type="button" onClick={() => setKnowledgeGroup(group.id)}>Course knowledge</button>}
+              <button type="button" onClick={() => setKnowledgeGroup(group.id)}>Course knowledge &amp; graph</button>}
             <button type="button" onClick={() => setConfigurationGroup(group.id)}>
               {group.owner_sub === subject ? "Configure group" : "Group details"}
             </button>

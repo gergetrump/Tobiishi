@@ -67,6 +67,25 @@ def get_item(conn, group_id, course_id, item_id):
     return row
 
 
+def graph_snapshot(conn, group_id, course_id, limit=150):
+    """Return a bounded view of published items and links in one course."""
+    nodes = conn.execute('''SELECT id, kind, title FROM knowledge_items
+        WHERE group_id=%s AND course_id=%s ORDER BY title, id LIMIT %s''',
+        (group_id, course_id, limit + 1)).fetchall()
+    truncated = len(nodes) > limit
+    nodes = nodes[:limit]
+    if not nodes:
+        return {'nodes': [], 'links': [], 'truncated': False, 'links_truncated': False}
+    ids = [node['id'] for node in nodes]
+    links = conn.execute('''SELECT source_id, target_id, type, inferred FROM knowledge_links
+        WHERE group_id=%s AND course_id=%s AND source_id=ANY(%s::uuid[])
+          AND target_id=ANY(%s::uuid[])
+        ORDER BY source_id, target_id, type LIMIT 1001''',
+        (group_id, course_id, ids, ids)).fetchall()
+    return {'nodes': nodes, 'links': links[:1000], 'truncated': truncated,
+            'links_truncated': len(links) > 1000}
+
+
 def _deadline(conn, budget):
     if budget:
         if budget.remaining()<.5:

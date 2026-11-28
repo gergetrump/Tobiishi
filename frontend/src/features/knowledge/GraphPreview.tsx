@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { api } from "../../api/client";
+import PublishedGraph, { type GraphData } from "./PublishedGraph";
 
 type Course = { id: string; name: string };
 type Material = { id: string; filename: string; status: string; next_page: number; total_pages: number };
@@ -21,6 +22,7 @@ export default function GraphPreview({ groupId }: { groupId: string }) {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<SearchItem[]>([]);
   const [selected, setSelected] = useState<Item | null>(null);
+  const [graph, setGraph] = useState<GraphData | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -42,17 +44,22 @@ export default function GraphPreview({ groupId }: { groupId: string }) {
 
   async function refresh() {
     if (!courseId) return;
-    const [materialList, batchList] = await Promise.all([
+    const [materialList, batchList, publishedGraph] = await Promise.all([
       api<{ materials: Material[] }>(`${courseBase}/materials`),
       api<{ batches: { id: string }[] }>(`${courseBase}/batches`),
+      api<GraphData>(`${courseBase}/knowledge/graph`),
     ]);
     setMaterials(materialList.materials);
+    setGraph(publishedGraph);
     setBatches(await Promise.all(batchList.batches.map(row => api<Batch>(`${courseBase}/batches/${row.id}`))));
   }
 
   useEffect(() => {
     if (!courseId) return;
     let active = true;
+    setGraph(null);
+    setSelected(null);
+    setResults([]);
     refresh().catch(failure => { if (active) setError(failure.message); });
     return () => { active = false; };
   }, [courseId]);
@@ -106,6 +113,12 @@ export default function GraphPreview({ groupId }: { groupId: string }) {
     });
   }
 
+  function selectItem(id: string) {
+    void run(async () => {
+      setSelected(await api<Item>(`${courseBase}/knowledge/${id}`));
+    });
+  }
+
   return <section aria-label="Course knowledge preview">
     <h3>Course knowledge</h3>
     <p>Use a small synthetic lecture PDF in this temporary preview.</p>
@@ -143,18 +156,20 @@ export default function GraphPreview({ groupId }: { groupId: string }) {
             setNotice("Batch published.");
           })}>Publish reviewed batch</button>}
       </article>)}
+      <section aria-label="Published knowledge graph">
+        <h4>Published graph</h4>
+        <PublishedGraph graph={graph} selectedId={selected?.id} onSelect={selectItem} />
+        {selected && <article><h5>{selected.title}</h5><p>{selected.content}</p>
+          <ul>{selected.citations.map((citation, index) => <li key={`${citation.source_id}-${index}`}>
+            {citation.filename}, page {citation.page}{citation.quote ? `: ${citation.quote}` : ""}
+          </li>)}</ul>
+        </article>}
+      </section>
       <form onSubmit={search}>
         <label>Search published knowledge <input required value={query} onChange={event => setQuery(event.target.value)} /></label>
         <button disabled={busy || !query.trim()}>Search</button>
       </form>
-      <ul>{results.map(item => <li key={item.id}><button type="button" onClick={() => run(async () => {
-        setSelected(await api<Item>(`${courseBase}/knowledge/${item.id}`));
-      })}>{item.title}</button></li>)}</ul>
-      {selected && <article><h4>{selected.title}</h4><p>{selected.content}</p>
-        <ul>{selected.citations.map((citation, index) => <li key={`${citation.source_id}-${index}`}>
-          {citation.filename}, page {citation.page}{citation.quote ? `: ${citation.quote}` : ""}
-        </li>)}</ul>
-      </article>}
+      <ul>{results.map(item => <li key={item.id}><button type="button" onClick={() => selectItem(item.id)}>{item.title}</button></li>)}</ul>
     </>}
     {error && <p role="alert">{error}</p>}
     {notice && <p role="status">{notice}</p>}
