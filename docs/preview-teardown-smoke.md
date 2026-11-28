@@ -1,0 +1,1 @@
+Disposable automatic teardown verification.
