@@ -67,3 +67,12 @@ Owner: Codex
 - Start invite redemption when the signed-in profile already has a saved display name. When a name is missing, explain the profile requirement and label the action Save and join study group.
 - Updated the account workspace, profile prompt, group screen and frontend guide. The API still handles eligibility and one-time redemption.
 - Checks: Vite production build, Git whitespace, and simulated new and returning user invite journeys passed.
+
+## 2026-11-28 — Study group configuration
+
+Owner: Codex
+
+- Added separate Profile and Study groups views. In the group view, owners can edit the group name, description, and course topics. Members can read the saved configuration.
+- Added PostgreSQL migration 005, membership-scoped GET and owner-only PUT routes, and the configuration form. Topic UUIDs and revision checks support future concurrent editing and AI proposals.
+- Checks: seven PostgreSQL integration tests passed, including member read access, owner-only writes and stale revision conflicts. The Vite build, Terraform validation, whitespace check and simulated tab, invite and owner form checks passed.
+- Reviewed the testing Terraform plan. It adds two API routes and their invoke permissions, and updates the existing Lambda packages.
