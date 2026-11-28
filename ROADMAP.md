@@ -1,10 +1,10 @@
-# Tobiishi MVP status and roadmap
+# Tobiishi development roadmap
 
 Updated 2026-11-28. This is the source of truth for MVP scope, implementation status, and development priorities. The [backend deployment checklist](docs/backend-deployment-checklist.md) covers infrastructure and release steps.
 
 ## What the MVP should prove
 
-One study-group member uploads a lecture PDF. The system extracts its content, proposes source-backed knowledge items and a topic level, and an authorized reviewer publishes them. A second member can use the published level, check its source pages, and retrieve the same published knowledge through read-only MCP. A nonmember cannot access the group's material or knowledge. Then repeat with an exercise sheet and a past exam.
+One study-group member uploads a lecture PDF. The system extracts its content, proposes source-backed knowledge items and a lecture level within the selected topic, and an authorized reviewer publishes them. A second member can use the published level, check its source pages, and retrieve the same published knowledge through read-only MCP. A nonmember cannot access the group's material or knowledge. Then add an exercise after its prerequisite lectures and an exam near the end of the island.
 
 ## What works on testing
 
@@ -26,17 +26,17 @@ One study-group member uploads a lecture PDF. The system extracts its content, p
 | 1 | **Execute uploaded-file jobs.** Implement the worker and the three category handlers. Add bounded retries, status updates and recovery for a job whose event arrives before database finalization. | Upload a synthetic lecture and see the job move from queued to processing and then to a saved draft or a visible failure. Replaying the event does not duplicate the result. |
 | 2 | **Extract and generate source-backed proposals.** Extract page-indexed text, match topics by stable IDs, and draft knowledge items, concept links, explanations and checks. Use Bedrock for generation after proving the approved model works from the worker role. | A lecture produces useful items with verifiable citations to original page numbers. Unparseable or unsupported material produces an actionable failure. |
 | 3 | **Review and publish.** Add storage, API and UI for draft proposals, owner review, and publication. Persist the published knowledge graph and course island revision together. | A reviewer can edit and approve a draft. A second member sees the published revision. Unpublished drafts never appear in ordinary reads or MCP. Reprocessing and deletion cannot publish stale content. |
-| 4 | **Read the graph and course island.** Build the group knowledge and level views. Show source references and connect one lecture level to a checkpoint. Then add exercise and exam views. | Two members open the same published topic level and its source. Exercise hints link to the right topics, and exam gaps appear as proposals with citations. |
+| 4 | **Read the graph and course island.** Build the group knowledge and level views. Render lecture pages first, then add exercise placement, detached supplemental levels, and island-wide exam walkthroughs. | Two members open the same published lecture page and its source. Verify the exercise and exam placement and content against the examples below. |
 | 5 | **Read-only MCP.** Expose search and retrieval for published group knowledge through the same membership checks. Verify authentication with the intended external MCP client. | A member's client retrieves the published items and citations. A nonmember is denied. No mutation tools are exposed. |
 | 6 | **Release acceptance.** Run the live two-account onboarding and end-to-end course flow, verify failure and retry behavior, and approve a production promotion. | The complete flow passes in testing with a known frontend and backend revision and a tested rollback procedure. |
 
-### Pipeline outputs
+### Build the island from uploaded material
 
-| Upload type | First useful output |
-| --- | --- |
-| Lecture | Page-indexed text, topic matches, concept items and links, a cited explanation and a small checkpoint draft. |
-| Exercises and solutions | Questions and separately stored solutions, links to relevant topics, and hints that avoid exposing answers before an attempt. |
-| Past exam | Assessed topics and possible coverage gaps with page references. The reviewer confirms uncertain matches and merges duplicates. |
+A course island contains ordered topics. Members upload lecture and exercise PDFs within a topic. Approved processor output supplies the level pages. An exam can be uploaded from a topic, but its processor uses the full island.
+
+1. **Lecture processor.** Read the PDF, extract text by page, and draft Markdown or equivalent structured content for that lecture's level within the selected topic. Include concept explanations, shared knowledge links, and citations to the source PDF pages. After review, the app renders the approved draft as the lecture page.
+2. **Exercise processor.** Read the exercise sheet and identify the concepts needed to solve it. Match those concepts to lectures, then place the exercise level immediately after the last prerequisite lecture. Draft the exercise page with questions, hints, and separately stored solutions when available. For required knowledge that the lectures do not cover, emit a separate instruction to generate a supplemental level detached from the island's main path. Link to it from the exercise page and submit both proposals for review. For example, if Exercise Sheet 1 requires Lectures 1–3 plus an uncovered concept, place the exercise after Lecture 3 and link it to the detached level explaining that concept.
+3. **Exam processor.** Analyze the exam against the available lectures across all topics. Place the exam level near the end of the island, once multiple lectures are available. For each question, explain which concepts apply, link to the relevant lecture pages, and show how the concepts work together in a solution approach. Flag gaps in course coverage for review and propose supplemental levels when needed.
 
 A single worker with three handlers fits the current shape. Use finalized database jobs as the source of truth. S3 notifications can arrive before the API commits a job or can be delivered more than once. Make job claims and proposal writes idempotent, and add a bounded retry or reconciliation path for pending work. Confirm the document is still active before saving or publishing a result. Keep the original PDF private and attach provenance such as material ID, page and topic ID to every proposed item.
 
@@ -51,6 +51,6 @@ Before the first Bedrock integration, give the worker least-privilege S3, databa
 
 ## Scope decisions
 
-- Keep the first demo to one group, two members, one lecture and one reviewed topic level. Extend to exercises and exams once that path works.
+- Keep the first demo to one group, two members, one lecture and one reviewed lecture level. Extend to exercises and exams once that path works.
 - Keep quizzes, badges and visible member positions as demo enhancements after source-backed publication and read access work.
 - Personal profile, learning-personality and experimental graph storage exist. The individual memory graph is outside the current MVP.
