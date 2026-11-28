@@ -27,8 +27,9 @@ One study-group member uploads a lecture PDF. The system extracts its content, p
 | 2 | **Extract and generate source-backed proposals.** Extract page-indexed text, match topics by stable IDs, and draft knowledge items, concept links, explanations and checks. Use Bedrock for generation after proving the approved model works from the worker role. | A lecture produces useful items with verifiable citations to original page numbers. Unparseable or unsupported material produces an actionable failure. |
 | 3 | **Review and publish.** Add storage, API and UI for draft proposals, owner review, and publication. Persist the published knowledge graph and course island revision together. | A reviewer can edit and approve a draft. A second member sees the published revision. Unpublished drafts never appear in ordinary reads or MCP. Reprocessing and deletion cannot publish stale content. |
 | 4 | **Read the graph and course island.** Build the group knowledge and level views. Render lecture pages first, then add exercise placement, detached supplemental levels, and island-wide exam walkthroughs. | Two members open the same published lecture page and its source. Verify the exercise and exam placement and content against the examples below. |
-| 5 | **Read-only MCP.** Expose search and retrieval for published group knowledge through the same membership checks. Verify authentication with the intended external MCP client. | A member's client retrieves the published items and citations. A nonmember is denied. No mutation tools are exposed. |
-| 6 | **Release acceptance.** Run the live two-account onboarding and end-to-end course flow, verify failure and retry behavior, and approve a production promotion. | The complete flow passes in testing with a known frontend and backend revision and a tested rollback procedure. |
+| 5 | **Track individual progress in the group.** Add a short assessment to each level, record completion, award badges, and show them on member avatars. | A member passes a lecture assessment and an exercise level and earns the distinct badges. A second group member can identify them as someone to ask for help by opening their avatar on the map. |
+| 6 | **Read-only MCP.** Expose search and retrieval for published group knowledge through the same membership checks. Verify authentication with the intended external MCP client. | A member's client retrieves the published items and citations. A nonmember is denied. No mutation tools are exposed. |
+| 7 | **Release acceptance.** Run the live two-account onboarding and end-to-end course flow, verify failure and retry behavior, and approve a production promotion. | The complete flow passes in testing with a known frontend and backend revision and a tested rollback procedure. |
 
 ### Build the island from uploaded material
 
@@ -39,6 +40,12 @@ A course island contains ordered topics. Members upload lecture and exercise PDF
 3. **Exam processor.** Analyze the exam against the available lectures across all topics. Place the exam level near the end of the island, once multiple lectures are available. For each question, explain which concepts apply, link to the relevant lecture pages, and show how the concepts work together in a solution approach. Flag gaps in course coverage for review and propose supplemental levels when needed.
 
 A single worker with three handlers fits the current shape. Use finalized database jobs as the source of truth. S3 notifications can arrive before the API commits a job or can be delivered more than once. Make job claims and proposal writes idempotent, and add a bounded retry or reconciliation path for pending work. Confirm the document is still active before saving or publishing a result. Keep the original PDF private and attach provenance such as material ID, page and topic ID to every proposed item.
+
+### Group progress and peer help
+
+- Include a short, self-contained assessment in every lecture or level. Define passing criteria with the assessment and include both in the existing review flow. A member earns a level-completion badge by passing the assessment. Completing an exercise level also earns a distinct exercise badge.
+- Store progress per member, study group, and level. Allow retries and award each badge once. Keep individual answers and failed attempts private.
+- On the island map, show badges with the associated lecture or topic when a group member hovers over an avatar. Support keyboard focus and tap as well. This lets members find classmates who have completed the material and may be able to help.
 
 ## AWS options for PDF extraction and AI
 
@@ -52,5 +59,5 @@ Before the first Bedrock integration, give the worker least-privilege S3, databa
 ## Scope decisions
 
 - Keep the first demo to one group, two members, one lecture and one reviewed lecture level. Extend to exercises and exams once that path works.
-- Keep quizzes, badges and visible member positions as demo enhancements after source-backed publication and read access work.
+- Add assessments and badges after published levels are readable. Use map avatars to surface badges for peer help.
 - Personal profile, learning-personality and experimental graph storage exist. The individual memory graph is outside the current MVP.
