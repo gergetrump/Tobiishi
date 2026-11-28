@@ -13,7 +13,7 @@ export async function createRenderer(canvas: HTMLCanvasElement, width: number, h
     antialias: pixelRatio < 2,
   });
   renderer.setSize(width, height);
-  renderer.setPixelRatio(Math.min(pixelRatio, 2));
+  renderer.setPixelRatio(pixelRatio);
   renderer.sortObjects = false;
   renderer.shadowMap.enabled = true;
   renderer.setOpaqueSort((a, b) => (a.renderOrder ?? 0) - (b.renderOrder ?? 0));
@@ -52,12 +52,33 @@ export class Rendering {
 
     ticker.events.on("tick", () => this.render(), 998);
     viewport.events.on("change", () => this.resize());
+    this.governor();
   }
 
   resize() {
     const { renderer, viewport } = this.ctx;
     renderer.setSize(viewport.width, viewport.height);
-    renderer.setPixelRatio(Math.min(viewport.pixelRatio, 2));
+    renderer.setPixelRatio(viewport.pixelRatio);
+  }
+
+  /**
+   * Adaptive resolution: when frames stay slow, drop the pixel ratio a little (down to 60% of the allowed ratio);
+   * when they stay fast again, give it back. Wide hysteresis (slow < 24 fps, fast > 52 fps) avoids oscillation.
+   */
+  private governor() {
+    const { viewport, ticker } = this.ctx;
+    let slow = 0, fast = 0;
+    ticker.events.on("tick", () => {
+      const dt = ticker.delta;
+      if (dt > 1 / 24) { slow++; fast = 0; } else if (dt < 1 / 52) { fast++; slow = 0; } else { slow = fast = 0; }
+      let scale = viewport.adaptiveScale;
+      if (slow >= 20 && scale > 0.6) { scale = Math.max(0.6, scale - 0.12); slow = 0; }
+      else if (fast >= 300 && scale < 1) { scale = Math.min(1, scale + 0.08); fast = 0; }
+      if (scale === viewport.adaptiveScale) return;
+      viewport.adaptiveScale = scale;
+      viewport.measure();
+      this.ctx.renderer.setPixelRatio(viewport.pixelRatio);
+    }, 997);
   }
 
   render() {
