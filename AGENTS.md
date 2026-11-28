@@ -6,6 +6,13 @@ This repository is for a study-group app. The current MVP centers on uploaded co
 
 Implement only the work the user explicitly requests. Choose the simplest approach that meets the current requirement; avoid speculative features, abstractions, dependencies, and infrastructure.
 
+## Git workflow
+
+- Fetch the latest remote branches and start every feature or fix from `origin/testing` on a dedicated `feature/<short-name>` branch. Use a separate worktree if the current checkout has unrelated changes.
+- Keep commits on the feature branch while developing. Run the relevant checks, then push the branch and merge it into `testing` through a pull request when available. Use a normal merge and push if PR tooling is unavailable and the user has authorized the merge.
+- Verify the testing deployment after merging. Promote `testing` to `main` only for a milestone the user approves. Open a promotion pull request when available and verify the production deployment after merging.
+- Preserve branch history and concurrent changes. Use a force push only at the user's explicit request, with an explicit lease against the expected remote commit.
+
 ## Work log
 
 Use the single shared `docs/worklog.md` for substantive tasks. Add a short entry with the date, task, and owner. Do not add entries for routine questions or tiny edits.

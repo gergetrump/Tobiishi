@@ -16,7 +16,7 @@ frontend_urls = ["http://localhost:5173/", "https://d3w0khtymfj2ih.cloudfront.ne
 testing_url   = "https://d2trqxtvcco5u3.cloudfront.net/"
 ```
 
-Save those public inputs in the Cognito stack's ignored `hosting.auto.tfvars` for consistent plans. If site URLs or pool IDs change, update the workflow's public build settings. For a manual deploy, build using `frontend_env` (production) or `testing_frontend_env` (testing) from the Cognito stack as exported Vite variables, then run `AWS_PROFILE=ai-campus frontend/deploy.sh testing` or `AWS_PROFILE=ai-campus frontend/deploy.sh production` from the repository root.
+Save those public inputs in the Cognito stack's ignored `hosting.auto.tfvars` for consistent plans. If site URLs or pool IDs change, update the workflow's public build settings. For a manual deploy, export `VITE_COGNITO_USER_POOL_ID` and the target's `VITE_COGNITO_CLIENT_ID` as listed in the workflow, run `npm run build --prefix frontend`, then run `AWS_PROFILE=ai-campus frontend/deploy.sh testing` or `AWS_PROFILE=ai-campus frontend/deploy.sh production` from the repository root.
 
 ## Terraform checks in GitHub Actions
 

@@ -1,8 +1,8 @@
 # Tobiishi frontend
 
-React and Vite provide the frontend entry point in `src/App.tsx`. Authentication lives in `src/auth.ts` and redirects to Cognito for sign-in, account creation and email verification.
+React and Vite serve the account screens from `src/App.tsx`. The app uses Amplify Auth to talk directly to Cognito for sign-up, email verification, sign-in, password reset, and sign-out.
 
-Without local Cognito settings, the shell shows a configuration message. Follow the [Cognito deployment guide](../infra/terraform/cognito/README.md) to generate the public settings for `.env.local` and test the sign-in flow.
+For local development, copy `.env.example` to `.env.local` and set the public user pool and app client IDs. See the [Cognito deployment guide](../infra/terraform/cognito/README.md) for the current testing IDs and the account smoke test. The browser keeps session tokens in memory, so reloading the app requires signing in again.
 
 ## Frontend development
 
