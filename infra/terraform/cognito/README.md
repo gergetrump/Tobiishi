@@ -28,7 +28,7 @@ VITE_COGNITO_CLIENT_ID=20shnbm2711p9ahh98mkf6u91e
 
 Run `npm ci` and `npm run dev` from `frontend/`. Open `http://localhost:5173/`, choose **Create an account**, register with an email you control, enter its verification code, and sign in. Confirm the app shows your verified email and groups. Sign out, exercise **Forgot password?**, then sign in with the new password. Testing and production use separate public clients on the shared user pool.
 
-The frontend uses Cognito SRP for sign-in and keeps tokens in memory. Protected API endpoints still need server-side verification of the Cognito access token and a group membership check.
+The frontend uses Cognito SRP for sign-in and restores the current browser’s session and refreshes tokens while the Cognito refresh token is valid. Protected API endpoints still need server-side verification of the Cognito access token and a group membership check.
 
 ## Study groups
 

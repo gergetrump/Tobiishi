@@ -2,7 +2,7 @@
 
 React and Vite serve the account screens from `src/App.tsx`. The app uses Amplify Auth to talk directly to Cognito for sign-up, email verification, sign-in, password reset, and sign-out.
 
-For local development, copy `.env.example` to `.env.local` and set the public user pool and app client IDs. See the [Cognito deployment guide](../infra/terraform/cognito/README.md) for the current testing IDs and the account smoke test. The browser keeps session tokens in memory, so reloading the app requires signing in again.
+For local development, copy `.env.example` to `.env.local` and set the public user pool and app client IDs. See the [Cognito deployment guide](../infra/terraform/cognito/README.md) for the current testing IDs and the account smoke test. Amplify stores session tokens in this browser and refreshes short-lived tokens while the Cognito refresh token is valid. Reloads and frontend deployments preserve the session. Sign out when using a shared device.
 
 ## Frontend development
 
