@@ -1,0 +1,107 @@
+import * as THREE from "three/webgpu";
+import { Ctx } from "./context";
+import { worldSteps, type World } from "./world/World";
+import { buildExampleMap } from "./data/exampleMap";
+import { View } from "./view/View";
+import { Intro } from "./world/Intro";
+import { Ui } from "./ui/Ui";
+import { Ships } from "./world/Ships";
+import { AudioSystem } from "./audio/Audio";
+import { Decor } from "./world/Decor";
+import { Grass } from "./world/Grass";
+
+function buildHud(ctx: Ctx) {
+  const box = document.createElement("div");
+  box.style.cssText =
+    "position:fixed;left:12px;top:12px;width:220px;padding:8px 10px;box-sizing:border-box;" +
+    "font:12px/1.4 system-ui,sans-serif;color:#e8e8ea;background:rgba(20,22,26,.72);border-radius:8px;" +
+    "display:grid;gap:6px;user-select:none";
+  box.innerHTML =
+    '<div style="display:flex;justify-content:space-between;white-space:nowrap"><span>day time <b data-t>0.00</b></span><span data-fps>-- fps</span></div>' +
+    '<input data-slider type="range" min="0" max="1" step="0.001" value="0" style="width:100%;margin:0" />' +
+    '<label style="white-space:nowrap"><input data-auto type="checkbox" checked /> auto</label>';
+  document.body.append(box);
+
+  const slider = box.querySelector<HTMLInputElement>("[data-slider]")!;
+  const auto = box.querySelector<HTMLInputElement>("[data-auto]")!;
+  const label = box.querySelector<HTMLElement>("[data-t]")!;
+  const fps = box.querySelector<HTMLElement>("[data-fps]")!;
+
+  const apply = () => ctx.dayCycles.pin(auto.checked ? null : Number(slider.value));
+  slider.addEventListener("input", () => { auto.checked = false; apply(); });
+  auto.addEventListener("change", apply);
+
+  const pinned = new URLSearchParams(location.search).get("t");
+  if (pinned !== null) {
+    slider.value = pinned;
+    auto.checked = false;
+    apply();
+  }
+
+  let last = performance.now(), frames = 0;
+  ctx.ticker.events.on("tick", () => {
+    if (auto.checked) slider.value = String(ctx.dayCycles.progress);
+    label.textContent = ctx.dayCycles.progress.toFixed(2);
+    frames++;
+    const now = performance.now();
+    if (now - last >= 500) {
+      fps.textContent = `${Math.round((frames * 1000) / (now - last))} fps`;
+      frames = 0;
+      last = now;
+    }
+  }, 20);
+}
+
+const frame = () => new Promise<void>((r) => requestAnimationFrame(() => r()));
+
+async function main() {
+  (THREE.Node as any).captureStackTrace = true;
+  const canvas = document.createElement("canvas");
+  document.getElementById("app")!.append(canvas);
+  const ctx = await Ctx.create(canvas);
+
+  // Show the loading ring first: it needs only the camera, which the view places.
+  const map = buildExampleMap();
+  const view = new View(ctx, map);
+  ctx.lighting.refreshArea();
+  ctx.lighting.update();
+  const intro = new Intro(ctx);
+  await frame();
+
+  const steps = worldSteps(ctx, map, view);
+  let world: World;
+  for (;;) {
+    const r = steps.next();
+    if (r.done) { world = r.value; break; }
+    intro.set(r.value * 0.6);
+    await frame();
+  }
+
+  const decor = new Decor(ctx, world);
+  intro.set(0.65);
+  await frame();
+  const grass = new Grass(ctx, world);
+  const ui = new Ui(ctx, world);
+  ui.onOpen = (id) => console.info("open level", id);
+  intro.set(0.7);
+  await frame();
+  const ships = new Ships(ctx, world);
+  world.picking.ships = ships;
+  world.picking.events.on("shipTap", (i: number) => { const n = ships.shipNote(i); if (n) ui.showNote(n, () => ships.positionOf(i)); });
+  const audio = new AudioSystem(ctx);
+  ui.onMuteToggle = () => { audio.toggleMuted(); return audio.muted; };
+  intro.set(0.85);
+  await frame();
+
+  // Compile every shader before the reveal so it does not stutter
+  await ctx.renderer.compileAsync(ctx.scene, ctx.camera);
+  // Shadows only pay off up close; far out the fog and the small size hide them
+  ctx.ticker.events.on("tick", () => { ctx.lighting.light.castShadow = view.zoom < 0.62; }, 14);
+  buildHud(ctx);
+  (window as any).__world = { ctx, ui, ships, audio, decor, grass, ...world };
+  const done = intro.reveal(view);
+  setTimeout(() => ui.show(), 1800);
+  await done;
+}
+
+main();

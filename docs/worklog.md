@@ -180,3 +180,13 @@ Owner: Codex
 - Resolved README and roadmap conflicts while retaining the graph retrieval flow, teammate summary, frontend ownership, and graph backend review status. Preserved both branches' shared work log entries.
 - Checks: Markdown links/fences, preservation of both roadmap additions, absence of conflict markers, and `git diff --check` passed. Confirmed this synchronization changes documentation only; backend and frontend code are unchanged.
 - Open: verify the pushed PR mergeability status and CI; deployment remains separate.
+
+## 2026-11-28 — Rebuild the hex study map as a 3D archipelago
+
+Owner: Claude
+
+- Added `frontend/studymap-f.html` and `frontend/src/studymap-lab/f-isles/`: a three.js (WebGPU with WebGL2 fallback, TSL) hex map with a looping day/night cycle, coloured shadows, fog and bloom, animated shoreline water, drag-to-pan with inertia, zoom (default zoomed out), per-tile hover bob (tile, building, trees and road rise together), houses for levels (big = topic, small = exercise, state shown by tint, lit windows and flags), roads on each hex with plank bridges at height steps, drifting ships carrying student notes, ambient audio with an empty music playlist slot, and a loading ring with automatic reveal (no click to start).
+- Large-map handling: chunked instanced decor with frustum culling and per-chunk level of detail, a camera-following grass field that fades out with zoom, shadows disabled when zoomed far out.
+- The example map (`data/exampleMap.ts`, seeded, ~190 tiles, 14 levels) uses the prototype's Island/Level/LevelProgress shapes. Map generation (spline roads between levels) is the next task.
+- Checks: strict `tsc --noEmit` with a scratch config is clean; `npm run build` passes (the lab page is only served by the dev server, as for the earlier lab designs); browser screenshots at several zooms and times of day, narrow phone width with very long text, hover lift and drag pan verified with synthetic pointer events; no console errors. Real-GPU frame rate was not measured (headless runs at the 60 fps vsync cap).
+- Open: ambient sound clips are not shipped (licence unclear), so the map is silent until files are added to `frontend/public/studymap-lab/f/sounds/`; music tracks go in `public/studymap-lab/f/music/` and `playlist.json`; credits still to be added; earlier lab designs (b, d, e) left untouched.
