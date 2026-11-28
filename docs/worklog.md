@@ -111,3 +111,11 @@ Owner: Codex
 - Updated the main MVP document and root README pointer. Recorded verified testing capabilities, the placeholder worker, missing MVP slices, acceptance criteria, and AWS options for extraction and generation.
 - Checked testing health and readiness, reviewed worker and feature stubs, and verified the EU Nova Lite profile reports ACTIVE from Ireland. Reviewed official AWS documentation for Converse, Nova document input and asynchronous Textract.
 - Open: implement the lecture worker first, then verify approved model invocation and provenance with a synthetic PDF. This task only changes documentation.
+
+## 2026-11-28 — Plan the course island processors
+
+Owner: Codex
+
+- Renamed the root source of truth to `ROADMAP.md` and updated links in the agent instructions and READMEs.
+- Documented lecture pages, exercise prerequisite placement and detached supplemental levels, and island-wide exam walkthroughs. Processor implementation remains open.
+- Checked relative Markdown links and Git whitespace.
