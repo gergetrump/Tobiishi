@@ -52,7 +52,7 @@ export class Water {
     const base = surface.outputNode as any;
 
     const blurred = Fn(() => {
-      const blur = hashBlur(viewportTexture(screenUV), p.blur, { repeats: 20 });
+      const blur = hashBlur(viewportTexture(screenUV), p.blur, { repeats: uniform(12) });
       return select((base as any).a.lessThan(0.5), vec4(blur.rgb, 1), vec4((base as any).rgb, 1));
     })();
 
