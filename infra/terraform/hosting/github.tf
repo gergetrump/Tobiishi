@@ -25,7 +25,7 @@ resource "aws_iam_role" "github" {
       Condition = {
         StringEquals = {
           "token.actions.githubusercontent.com:aud" = "sts.amazonaws.com"
-          "token.actions.githubusercontent.com:sub" = "repo:gergetrump/Tobiishi:ref:refs/heads/${each.value}"
+          "token.actions.githubusercontent.com:sub" = "repo:gergetrump@135437968/Tobiishi@1475613083:ref:refs/heads/${each.value}"
         }
       }
     }]

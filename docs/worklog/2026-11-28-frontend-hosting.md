@@ -17,6 +17,7 @@ Owner: Codex
 - STS confirmed account 216740421823. Amplify denied app discovery. Existing S3 and CloudFront access supported the static hosting deployment.
 - Reviewed the saved hosting, IAM and Cognito plans before applying. No replacements or deletions. Both stacks reported no drift after apply.
 - Built and deployed both variants. Both public URLs returned HTML and JavaScript with the expected client ID and passed PKCE login, sign-up page and logout redirect checks.
+- Updated the role trust subjects to use GitHub’s immutable repository and owner IDs after the first run reached the AWS credential step. The reviewed fix changes only the two trust policies.
 - Terraform formatting, deployment script syntax, workflow YAML parsing, Git ignore checks and Git diff whitespace checks passed.
 
 ## Decisions and follow-up
