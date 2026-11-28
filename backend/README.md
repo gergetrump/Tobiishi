@@ -34,7 +34,7 @@ Send a Cognito testing-client access token in `Authorization: Bearer <token>` fo
 | `POST /api/groups/{group_id}/invites/accept` | Accept an invite addressed to you. |
 | `DELETE /api/groups/{group_id}/members/{user_sub}` | As owner, revoke access for a member. |
 | `GET /api/groups/{group_id}/courses`, `POST /api/groups/{group_id}/courses` | As a member, list courses. As owner, create a course with `{"name":"Course"}`. |
-| `POST /api/groups/{group_id}/materials` | Upload a PDF of at most 3 MiB as the raw body. Send `Content-Type: application/pdf` and a UUID in `Idempotency-Key`. Reuse that key when retrying the same body. |
+| `POST /api/groups/{group_id}/materials` | Legacy upload of a PDF of at most 3 MiB as the raw body. Send `Content-Type: application/pdf` and a UUID in `Idempotency-Key`. Reuse that key when retrying the same body. |
 | `GET /api/groups/{group_id}/materials/{material_id}` | Read processing status and obtain a short-lived download URL. |
 
 PostgreSQL group membership is authoritative for access. Cognito supplies the authenticated user ID. The app does not use Cognito group claims. Test with an owner, a member and an outsider. The outsider should receive HTTP 404 for resources outside their groups.
@@ -87,3 +87,9 @@ A future AI editor can read the snapshot and propose changes keyed by topic UUID
 - For uploads, set `X-Material-Type` to `lecture`, `exercise`, or `exam`, and send the original filename as a URL-encoded `X-Filename` header. Legacy uploads default to lecture.
 - `DELETE /api/groups/{group_id}/materials/{material_id}` requires the uploader to remain a group member. It deletes the private object, removes it from the explorer, and cancels a queued job. Deleting it again is safe.
 - New S3 uploads invoke the worker and select the category-specific pipeline placeholder. The durable processing job stays queued for future extraction.
+
+### Direct uploads up to 50 MiB
+
+Start with `POST /api/groups/{group_id}/materials/uploads` and send the request UUID, filename, category and byte size. The response supplies a private S3 POST ticket scoped to a staging key and exact byte size. The browser uploads the bytes directly to S3, then calls `POST /api/groups/{group_id}/materials/uploads/{upload_id}/complete`.
+
+The API checks the staged size and PDF signature, copies the object into the group materials prefix, and publishes the database entry. The copy fires the same category notification as the legacy API. Reuse the request UUID for a retry. An already published upload can be finalized again without duplicating the file or queued job. Unfinished staging objects expire through the bucket lifecycle rule.
