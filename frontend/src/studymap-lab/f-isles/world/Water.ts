@@ -1,5 +1,8 @@
 import * as THREE from "three/webgpu";
-import { Fn, color, float, max, positionWorld, screenUV, select, step, texture, uniform, vec4, viewportTexture } from "three/tsl";
+import {
+  Fn, Loop, atan, color, cos, float, fract, max, positionWorld, screenUV, select, sin, smoothstep, step, texture, uniform,
+  uniformArray, vec2, vec4, viewportTexture,
+} from "three/tsl";
 import { hashBlur } from "three/addons/tsl/display/hashBlur.js";
 import type { Ctx } from "../context";
 import type { LandField } from "./LandField";
@@ -22,14 +25,15 @@ export class Water {
   params = {
     rippleFrequency: uniform(4),
     /** Value the ripple term must reach to draw foam: higher = fewer, thinner rings. */
-    rippleEdge: uniform(1.2),
-    noiseFrequency: uniform(0.1),
+    rippleEdge: uniform(1.32),
+    noiseFrequency: uniform(0.16),
     noiseOffset: uniform(0.345),
     shoreEdge: uniform(0.985),
     blur: uniform(0.01),
   };
   /** One entry per boat: x, z, heading, strength. Reserved for the boat wake. */
   readonly ships = Array.from({ length: MAX_SHIPS }, () => new THREE.Vector4(0, 0, 0, 0));
+  private shipUniform = uniformArray(this.ships, "vec4");
 
   constructor(private ctx: Ctx, private land: LandField) {
     const p = this.params;
@@ -93,8 +97,40 @@ export class Water {
       const ring = step(p.rippleEdge, ripples);
 
       const shore = step(p.shoreEdge, b);
-      return max(ring, shore);
+      return max(max(ring, shore), this.boatRings());
     })();
+  }
+
+  /**
+   * Gentle ripple rings around each boat: thin broken arcs that drift outward and fade, plus a small ring hugging the
+   * hull. (No wake behind the boat, only shapes around it.)
+   */
+  private boatRings() {
+    const { ctx } = this;
+    const t = ctx.ticker.elapsedUniform;
+    const foam = float(0).toVar();
+    Loop({ start: 0, end: MAX_SHIPS, type: "int" } as any, ({ i }: any) => {
+      const ship: any = this.shipUniform.element(i);
+      const rel = positionWorld.xz.sub(ship.xy);
+      const ch = cos(ship.z), sh = sin(ship.z);
+      const l = vec2(rel.x.mul(ch).sub(rel.y.mul(sh)), rel.x.mul(sh).add(rel.y.mul(ch)));
+      // distance in units of the hull (a little longer than wide)
+      const e = vec2(l.x.div(1.15), l.y.div(0.75)).length();
+
+      // small ring hugging the hull at the waterline
+      const hull = step(1.0, e).mul(step(e, 1.08));
+
+      // expanding thin arcs
+      const phase = e.mul(0.8).sub(t.mul(0.22));
+      const index = phase.floor();
+      const angle = atan(l.y, l.x);
+      const arcs = step(0.3, sin(angle.mul(2).add(index.mul(2.3)).add(1)));
+      const fade = float(1).sub(smoothstep(1.4, 3.4, e));
+      const ring = step(fract(phase), float(0.12).mul(fade)).mul(step(1.5, e)).mul(arcs);
+
+      foam.assign(max(foam, max(hull, ring).mul(step(0.5, ship.w))));
+    });
+    return foam;
   }
 
   update() {
