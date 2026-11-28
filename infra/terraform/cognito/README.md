@@ -1,6 +1,6 @@
 # Cognito sign-up and sign-in
 
-This independent Terraform stack uses account `216740421823` in `eu-west-1`. It creates an email-verified user pool, a public OAuth app client with authorization code and PKCE, a Cognito-hosted sign-in domain, and a demo cohort group. It can be deployed before EC2 or RDS.
+This independent Terraform stack uses account `216740421823` in `eu-west-1`. It creates an email-verified user pool, a public OAuth app client with authorization code and PKCE, a Cognito-hosted sign-in domain, and a legacy demo group. It can be deployed before EC2 or RDS.
 
 ## Deploy
 
@@ -28,8 +28,8 @@ VITE_COGNITO_CLIENT_ID=20shnbm2711p9ahh98mkf6u91e
 
 Run `npm ci` and `npm run dev` from `frontend/`. Open `http://localhost:5173/`, choose **Create an account**, register with an email you control, enter its verification code, and sign in. Confirm the app shows your verified email and groups. Sign out, exercise **Forgot password?**, then sign in with the new password. Testing and production use separate public clients on the shared user pool.
 
-The frontend uses Cognito SRP for sign-in and keeps tokens in memory. Protected API endpoints still need server-side verification of the Cognito access token and a group membership check.
+The frontend uses Cognito SRP for sign-in and restores the current browser’s session and refreshes tokens while the Cognito refresh token is valid. Protected API endpoints still need server-side verification of the Cognito access token and a group membership check.
 
 ## Study groups
 
-The demo Cognito group is available for manual assignment. Self-signup creates an account without granting access to course materials. Use verified Cognito `sub` as the application identity and PostgreSQL memberships for study group invitations, owner roles and timely revocations. Cognito group claims reflect the token's issue time. Use Cognito groups for coarse roles or demo cohorts. Course-specific groups and synchronization can be revisited when real membership workflows exist.
+Cognito authenticates users and supplies a verified `sub` identifier. PostgreSQL stores study groups, memberships, invitations and owner roles. The backend checks these records when authorizing requests. The legacy demo Cognito group has no application role.

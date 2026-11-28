@@ -1,12 +1,14 @@
 import { Amplify } from "aws-amplify";
 import {
-  confirmResetPassword, confirmSignIn, confirmSignUp, fetchAuthSession, resendSignUpCode,
+  autoSignIn, confirmResetPassword, confirmSignIn, confirmSignUp, fetchAuthSession, resendSignUpCode,
   resetPassword, signIn, signOut, signUp,
 } from "aws-amplify/auth";
 import { cognitoUserPoolsTokenProvider } from "aws-amplify/auth/cognito";
-import { sharedInMemoryStorage } from "aws-amplify/utils";
-import { useEffect, useState, type FormEvent } from "react";
+import { defaultStorage } from "aws-amplify/utils";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import AccountDetails from "./AccountDetails";
+import Profile from "./Profile";
+import Groups from "./features/groups/Groups";
 
 const userPoolId = import.meta.env.VITE_COGNITO_USER_POOL_ID;
 const userPoolClientId = import.meta.env.VITE_COGNITO_CLIENT_ID;
@@ -15,7 +17,7 @@ const minimumPasswordLength = 8;
 
 if (configured) {
   Amplify.configure({ Auth: { Cognito: { userPoolId, userPoolClientId } } });
-  cognitoUserPoolsTokenProvider.setKeyValueStorage(sharedInMemoryStorage);
+  cognitoUserPoolsTokenProvider.setKeyValueStorage(defaultStorage);
 }
 
 const titles = {
@@ -30,6 +32,11 @@ const titles = {
 type Screen = keyof typeof titles;
 type Claims = Record<string, unknown>;
 
+async function sessionClaims(forceRefresh = false): Promise<Claims | undefined> {
+  const session = await fetchAuthSession({ forceRefresh });
+  return session.tokens?.idToken?.payload;
+}
+
 const errors: Record<string, string> = {
   CodeMismatchException: "That code did not match. Check your email and try again.",
   ExpiredCodeException: "That code expired. Request a new code and try again.",
@@ -40,26 +47,95 @@ const errors: Record<string, string> = {
   UsernameExistsException: "This email already has an account. Try signing in or resetting your password.",
 };
 
+function Workspace({ subject, inviteToken, clearInvite }: {
+  subject: string;
+  inviteToken: string;
+  clearInvite: () => void;
+}) {
+  const [profileComplete, setProfileComplete] = useState<boolean>();
+  const hasInvite = Boolean(inviteToken) || new URLSearchParams(location.search).has("invite");
+
+  const [view, setView] = useState<"profile" | "groups">("profile");
+  useEffect(() => {
+    if (hasInvite) setView("groups");
+  }, [hasInvite]);
+
+  return (
+    <div className="demo-workspace">
+      {profileComplete && (
+        <nav className="auth-actions" aria-label="Account sections">
+          <button type="button" aria-pressed={view === "profile"} onClick={() => setView("profile")}>Profile</button>
+          <button type="button" aria-pressed={view === "groups"} onClick={() => setView("groups")}>Study groups</button>
+        </nav>
+      )}
+      <div hidden={profileComplete && view === "groups"}>
+        <Profile onLoad={setProfileComplete} onSave={() => setProfileComplete(true)} hasInvite={hasInvite} />
+      </div>
+      {profileComplete && (
+        <div hidden={view !== "groups"}>
+          <Groups subject={subject} inviteToken={inviteToken} clearInvite={clearInvite} />
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function App() {
+  const verificationPassword = useRef("");
   const [screen, setScreen] = useState<Screen>("login");
   const [email, setEmail] = useState("");
   const [claims, setClaims] = useState<Claims>();
   const [busy, setBusy] = useState(false);
+  const [restoring, setRestoring] = useState(configured);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
 
   useEffect(() => {
-    if (typeof claims?.exp !== "number") return;
-    const timer = window.setTimeout(() => {
-      void signOut().catch(() => {}).finally(() => {
-        setClaims(undefined);
-        go("login", "Your session expired. Sign in again.");
-      });
-    }, Math.max(0, claims.exp * 1000 - Date.now()));
-    return () => window.clearTimeout(timer);
+    if (!configured) return;
+    let active = true;
+    sessionClaims()
+      .then(profile => { if (active) setClaims(profile); })
+      .catch(() => { if (active) setError("Couldn’t restore the session. You can try reloading or sign in again."); })
+      .finally(() => { if (active) setRestoring(false); });
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    const expiry = claims?.exp;
+    if (typeof expiry !== "number") return;
+    let active = true;
+    let timer: number;
+
+    async function refresh() {
+      try {
+        const profile = await sessionClaims(true);
+        if (!active) return;
+        setClaims(profile);
+        if (!profile) {
+          setScreen("login");
+          setNotice("Your session expired. Sign in again.");
+        }
+      } catch (failure) {
+        if (!active) return;
+        if (failure instanceof Error && failure.name === "NotAuthorizedException") {
+          setClaims(undefined);
+          setScreen("login");
+          setNotice("Your session expired. Sign in again.");
+        } else {
+          timer = window.setTimeout(refresh, 30_000);
+        }
+      }
+    }
+
+    timer = window.setTimeout(refresh, Math.max(0, expiry * 1000 - Date.now()));
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
   }, [claims]);
 
   function go(next: Screen, message = "") {
+    if (next !== "verify") verificationPassword.current = "";
     setError("");
     setNotice(message);
     setScreen(next);
@@ -80,13 +156,32 @@ export default function App() {
   }
 
   async function loadAccount() {
-    const session = await fetchAuthSession();
-    if (!session.tokens?.idToken) {
+    const profile = await sessionClaims();
+    if (!profile) {
       setError("We couldn’t load your signed-in account. Please sign in again.");
       await signOut();
       return;
     }
-    setClaims(session.tokens.idToken.payload);
+    setClaims(profile);
+  }
+
+  async function finishSignup(step: string) {
+    const password = verificationPassword.current;
+    verificationPassword.current = "";
+    try {
+      const result = step === "COMPLETE_AUTO_SIGN_IN"
+        ? await autoSignIn()
+        : password
+          ? await signIn({ username: email.trim(), password, options: { authFlowType: "USER_SRP_AUTH" } })
+          : undefined;
+      if (result?.isSignedIn) {
+        await loadAccount();
+        return;
+      }
+    } catch {
+      // Account verification has already succeeded. Keep the invite available on sign-in.
+    }
+    go("login", "Email verified. Sign in to continue.");
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -99,15 +194,21 @@ export default function App() {
     await run(async () => {
       switch (screen) {
         case "signup": {
-          const result = await signUp({ username, password, options: { userAttributes: { email: username } } });
-          if (result.isSignUpComplete) go("login", "Account created. You can sign in.");
+          const result = await signUp({
+            username, password,
+            options: { userAttributes: { email: username }, autoSignIn: { authFlowType: "USER_SRP_AUTH" } },
+          });
+          if (result.isSignUpComplete || result.nextStep.signUpStep === "COMPLETE_AUTO_SIGN_IN") {
+            await finishSignup(result.nextStep.signUpStep);
+          }
           else go("verify", "Enter the verification code sent to your email.");
           break;
         }
-        case "verify":
-          await confirmSignUp({ username, confirmationCode });
-          go("login", "Email verified. You can sign in.");
+        case "verify": {
+          const result = await confirmSignUp({ username, confirmationCode });
+          await finishSignup(result.nextStep.signUpStep);
           break;
+        }
         case "forgot": {
           try {
             const result = await resetPassword({ username });
@@ -134,7 +235,10 @@ export default function App() {
         case "login": {
           const result = await signIn({ username, password, options: { authFlowType: "USER_SRP_AUTH" } });
           if (result.isSignedIn) await loadAccount();
-          else if (result.nextStep.signInStep === "CONFIRM_SIGN_UP") go("verify", "Verify your email before signing in. You can request a new code.");
+          else if (result.nextStep.signInStep === "CONFIRM_SIGN_UP") {
+            verificationPassword.current = password;
+            go("verify", "Verify your email before signing in. You can request a new code.");
+          }
           else if (result.nextStep.signInStep === "RESET_PASSWORD") go("forgot", "Reset your password before signing in.");
           else if (result.nextStep.signInStep === "CONFIRM_SIGN_IN_WITH_NEW_PASSWORD_REQUIRED") go("temporary");
           else setError("This account requires an additional sign-in step.");
@@ -144,6 +248,14 @@ export default function App() {
     });
   }
 
+  const readInviteToken = () => new URLSearchParams(location.hash.slice(1)).get("invite") ?? "";
+  const [inviteToken, setInviteToken] = useState(readInviteToken);
+  useEffect(() => {
+    const update = () => setInviteToken(readInviteToken());
+    window.addEventListener("hashchange", update);
+    return () => window.removeEventListener("hashchange", update);
+  }, []);
+  const hasInvite = Boolean(inviteToken) || new URLSearchParams(location.search).has("invite");
   const needsCode = screen === "verify" || screen === "reset";
   const newPassword = screen === "signup" || screen === "reset" || screen === "temporary";
   const needsPassword = screen === "login" || newPassword;
@@ -152,9 +264,17 @@ export default function App() {
     <main className="landing">
       <header className="brand">Tobiishi</header>
       <section className="landing-content" aria-labelledby="landing-title">
-        {claims ? (
+        {restoring ? (
+          <>
+            <h1 id="landing-title">Tobiishi</h1>
+            <p role="status">Restoring your session…</p>
+          </>
+        ) : claims ? (
           <>
             <AccountDetails claims={claims} />
+            {typeof claims.sub === "string" && (
+              <Workspace key={claims.sub} subject={claims.sub} inviteToken={inviteToken} clearInvite={() => setInviteToken("")} />
+            )}
             <button disabled={busy} onClick={() => run(async () => {
               await signOut();
               setClaims(undefined);
@@ -164,6 +284,9 @@ export default function App() {
         ) : (
           <>
             <h1 id="landing-title">{titles[screen]}</h1>
+            {hasInvite && screen === "login" && (
+              <p>Sign in or create an account to join the study group you were invited to.</p>
+            )}
             {configured ? (
               <>
                 <form key={screen} className="auth-form" onSubmit={submit}>
