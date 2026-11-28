@@ -27,7 +27,7 @@ def health() -> dict[str, str]:
 def readiness() -> dict[str, str]:
     try:
         with connect() as conn:
-            conn.execute("SELECT 1 FROM study_group_invite_links LIMIT 1")
+            conn.execute("SELECT configuration_revision FROM study_groups LIMIT 1")
     except (KeyError, psycopg.Error) as exc:
         raise HTTPException(status_code=503, detail="The database is not ready.") from exc
     return {"status": "ready"}

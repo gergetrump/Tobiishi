@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { api } from "../../api/client";
 import GroupMembers from "./GroupMembers";
+import GroupConfiguration from "./GroupConfiguration";
 
 type StudyGroup = { id: string; name: string; owner_sub: string };
 
@@ -10,6 +11,7 @@ export default function Groups({ subject, inviteToken, clearInvite }: {
   clearInvite: () => void;
 }) {
   const [groups, setGroups] = useState<StudyGroup[]>([]);
+  const [configurationGroup, setConfigurationGroup] = useState("");
   const [groupName, setGroupName] = useState("");
   const [inviteGroup, setInviteGroup] = useState("");
   const [inviteEmail, setInviteEmail] = useState("");
@@ -95,6 +97,14 @@ export default function Groups({ subject, inviteToken, clearInvite }: {
           <li key={group.id} id={`study-group-${group.id}`} tabIndex={-1}>
             <strong>{group.name}</strong> ({group.owner_sub === subject ? "Owner" : "Member"})
             <GroupMembers groupId={group.id} subject={subject} />
+            <button type="button" aria-expanded={configurationGroup === group.id}
+              onClick={() => setConfigurationGroup(current => current === group.id ? "" : group.id)}>
+              {group.owner_sub === subject ? "Configure group" : "Group details"}
+            </button>
+            {configurationGroup === group.id && (
+              <GroupConfiguration key={group.id} groupId={group.id} canEdit={group.owner_sub === subject}
+                onSave={name => setGroups(previous => previous.map(item => item.id === group.id ? { ...item, name } : item))} />
+            )}
           </li>
         ))}</ul>
       ) : <p>{busy ? "Loading groups…" : "No study groups to display."}</p>}

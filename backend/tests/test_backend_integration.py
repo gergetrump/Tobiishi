@@ -124,3 +124,24 @@ class BackendIntegrationTests(TestCase):
         self.assertEqual(self.client.post(path, json={}).status_code, 404)
         self.sub = str(uuid4())
         self.assertEqual(self.client.post("/api/invites/accept", json=payload).status_code, 410)
+
+    def test_group_configuration_requires_owner_and_matching_revision(self):
+        group = self.client.post("/api/groups", json={"name": "Configuration test"}).json()
+        path = f"/api/groups/{group['id']}"
+        member = str(uuid4())
+        self.assertEqual(self.client.post(path + "/invites", json={"user_sub": member}).status_code, 204)
+        config = self.client.get(path + "/configuration").json()
+        self.assertEqual(config, {"name": "Configuration test", "description": "", "topics": [], "revision": 1})
+        topic_id = str(uuid4())
+        update = {"name": "New group name", "description": "Course description",
+                  "topics": [{"id": topic_id, "name": "Topic one"}], "revision": 1}
+        updated = self.client.put(path + "/configuration", json=update)
+        self.assertEqual(updated.status_code, 200)
+        self.assertEqual(updated.json(), {**update, "revision": 2})
+        self.assertEqual(self.client.put(path + "/configuration", json=update).status_code, 409)
+        self.sub = member
+        self.assertEqual(self.client.post(path + "/invites/accept").status_code, 204)
+        self.assertEqual(self.client.get(path + "/configuration").json(), updated.json())
+        self.assertEqual(self.client.put(path + "/configuration", json=updated.json()).status_code, 404)
+        self.sub = str(uuid4())
+        self.assertEqual(self.client.get(path + "/configuration").status_code, 404)

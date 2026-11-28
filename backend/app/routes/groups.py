@@ -4,7 +4,8 @@ from typing import Annotated
 from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, Response
-from pydantic import BaseModel, StringConstraints
+from psycopg.types.json import Jsonb
+from pydantic import BaseModel, Field, StringConstraints, field_validator
 
 from app.auth import access_claims, identity_claims
 from app.db import connect
@@ -54,9 +55,57 @@ def create_group(body: NameInput, claims: Identity):
     group_id = uuid4()
     sub = claims["sub"]
     with connect() as conn:
-        conn.execute("INSERT INTO study_groups VALUES (%s, %s, %s)", (group_id, body.name, sub))
+        conn.execute("INSERT INTO study_groups (id, name, owner_sub) VALUES (%s, %s, %s)", (group_id, body.name, sub))
         conn.execute("INSERT INTO study_group_members VALUES (%s, %s)", (group_id, sub))
     return {"id": group_id, "name": body.name, "owner_sub": sub}
+
+
+class TopicInput(NameInput):
+    id: UUID
+
+
+class GroupConfigurationInput(NameInput):
+    description: str = Field(max_length=4000)
+    topics: list[TopicInput] = Field(max_length=100)
+    revision: int = Field(ge=1, lt=2**63 - 1)
+
+    @field_validator("topics")
+    @classmethod
+    def unique_topic_ids(cls, topics: list[TopicInput]) -> list[TopicInput]:
+        if len({topic.id for topic in topics}) != len(topics):
+            raise ValueError("Topic IDs must be unique.")
+        return topics
+
+
+@router.get("/{group_id}/configuration")
+def get_configuration(group_id: UUID, claims: Identity):
+    with connect() as conn:
+        configuration = conn.execute(
+            """SELECT g.name, g.description, g.topics, g.configuration_revision AS revision
+               FROM study_groups g JOIN study_group_members m ON m.group_id = g.id
+               WHERE g.id = %s AND m.user_sub = %s""",
+            (group_id, claims["sub"]),
+        ).fetchone()
+        if configuration is None:
+            raise HTTPException(status_code=404, detail="Study group not found.")
+        return configuration
+
+
+@router.put("/{group_id}/configuration")
+def update_configuration(group_id: UUID, body: GroupConfigurationInput, claims: Identity):
+    with connect() as conn:
+        require_owner(conn, group_id, claims["sub"])
+        configuration = conn.execute(
+            """UPDATE study_groups
+               SET name = %s, description = %s, topics = %s, configuration_revision = configuration_revision + 1
+               WHERE id = %s AND configuration_revision = %s
+               RETURNING name, description, topics, configuration_revision AS revision""",
+            (body.name, body.description.strip(), Jsonb([topic.model_dump(mode="json") for topic in body.topics]),
+             group_id, body.revision),
+        ).fetchone()
+        if configuration is None:
+            raise HTTPException(status_code=409, detail="Group configuration changed. Reload before saving.")
+        return configuration
 
 
 @router.get("/{group_id}/members")

@@ -178,6 +178,8 @@ locals {
     "PUT /api/me/documents/{kind}",
     "GET /api/groups",
     "POST /api/groups/{group_id}/invite-links",
+    "GET /api/groups/{group_id}/configuration",
+    "PUT /api/groups/{group_id}/configuration",
     "GET /api/groups/{group_id}/members",
     "POST /api/invites/accept",
     "POST /api/groups",
