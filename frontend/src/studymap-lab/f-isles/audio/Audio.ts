@@ -73,6 +73,30 @@ export class AudioSystem {
     this.setMuted(!this.muted);
   }
 
+  /**
+   * Synthesised interface sounds (no files): "hover" is a short soft tick, "select" a low two-note chime.
+   * Silent when muted or before the first gesture.
+   */
+  playUi(kind: "hover" | "select") {
+    const { ac, master } = this;
+    if (!ac || !master || this.muted || ac.state !== "running") return;
+    const t0 = ac.currentTime;
+    const tone = (freq: number, to: number, start: number, len: number, peak: number, type: OscillatorType = "sine") => {
+      const o = ac.createOscillator(), g = ac.createGain();
+      o.type = type;
+      o.frequency.setValueAtTime(freq, t0 + start);
+      o.frequency.exponentialRampToValueAtTime(to, t0 + start + len);
+      g.gain.setValueAtTime(0.0001, t0 + start);
+      g.gain.exponentialRampToValueAtTime(peak, t0 + start + 0.008);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + start + len);
+      o.connect(g).connect(master);
+      o.start(t0 + start);
+      o.stop(t0 + start + len + 0.02);
+    };
+    if (kind === "hover") tone(880, 1320, 0, 0.07, 0.05);
+    else { tone(392, 392, 0, 0.16, 0.07, "triangle"); tone(587, 587, 0.07, 0.22, 0.06, "triangle"); }
+  }
+
   // ---- start-up on first gesture ----
 
   private unlock = (e: Event) => {

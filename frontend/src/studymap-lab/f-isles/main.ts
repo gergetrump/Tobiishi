@@ -159,6 +159,7 @@ async function main() {
   world.picking.events.on("shipTap", (i: number) => { const n = ships.shipNote(i); if (n) ui.showNote(n, () => ships.positionOf(i)); });
   const audio = new AudioSystem(ctx);
   ui.onMuteToggle = () => { audio.toggleMuted(); return audio.muted; };
+  ui.onSound = (kind) => audio.playUi(kind);
   hide();
   intro.set(0.85);
   await frame();
