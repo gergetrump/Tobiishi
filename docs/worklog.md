@@ -119,3 +119,10 @@ Owner: Codex
 - Renamed the root source of truth to `ROADMAP.md` and updated links in the agent instructions and READMEs.
 - Documented lecture pages, exercise prerequisite placement and detached supplemental levels, and island-wide exam walkthroughs. Processor implementation remains open.
 - Checked relative Markdown links and Git whitespace.
+
+## 2026-11-28 — Plan group progress and peer help
+
+Owner: Codex
+
+- Updated `ROADMAP.md` with per-level assessments, individual group progress, completion badges, and avatar interactions for finding peer help. Implementation remains open.
+- Checked Markdown links and Git whitespace.
