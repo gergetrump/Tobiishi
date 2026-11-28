@@ -9,6 +9,7 @@ import { Ships } from "./world/Ships";
 import { AudioSystem } from "./audio/Audio";
 import { Decor } from "./world/Decor";
 import { Grass } from "./world/Grass";
+import { RainLines } from "./world/RainLines";
 
 function buildHud(ctx: Ctx) {
   const box = document.createElement("div");
@@ -128,6 +129,7 @@ async function main() {
   intro.set(0.7);
   await frame();
   const ships = new Ships(ctx, world);
+  const rainLines = new RainLines(ctx);
   world.picking.ships = ships;
   world.picking.events.on("shipTap", (i: number) => { const n = ships.shipNote(i); if (n) ui.showNote(n, () => ships.positionOf(i)); });
   const audio = new AudioSystem(ctx);
@@ -140,7 +142,7 @@ async function main() {
   // Shadows only pay off up close; far out the fog and the small size hide them
   ctx.ticker.events.on("tick", () => { ctx.lighting.light.castShadow = view.zoom < 0.95; }, 14);
   buildHud(ctx);
-  (window as any).__world = { ctx, ui, ships, audio, decor, grass, ...world };
+  (window as any).__world = { ctx, ui, ships, audio, decor, grass, rainLines, ...world };
   const done = intro.reveal(view);
   setTimeout(() => ui.show(), 1800);
   await done;
