@@ -1,5 +1,17 @@
 # Work log
 
+## 2026-11-28 — Keep Lambda permissions through preview teardown
+
+Owner: Codex
+
+- PR #8 deployed automatically with a published URL and passing independent HTML, health-revision, and readiness checks. Its first close run found no commit-to-PR association for an unmerged PR; PR #9 corrected the resolver and a new automatic close run entered Terraform destroy.
+- PR #6's destroy removed its database, functions, and distribution but waited on two Lambda VPC interfaces. AWS changed them to detached `interface` resources after the Lambda VPC policy attachment had already been removed. Confirmed they belonged only to PR #6's VPC and deleted those two unmanaged interfaces without changing Terraform state. The run then exposed missing `iam:ListInstanceProfilesForRole` and a CloudFront distribution read denied after the distribution's tag was gone.
+- Made the preview app security group depend on the Lambda VPC policy attachments. Terraform will now retain those attachments until the security group can be removed, allowing Lambda to release its interfaces during destroy.
+- Added those narrow IAM-role and read-only CloudFront permissions to the checked-in preview policy and the live role. Read back the live role policy to confirm the change.
+- Files: `infra/terraform/preview/database.tf`, `infra/terraform/preview/oidc-permissions-policy.json`, `infra/terraform/preview/README.md`, `docs/worklog.md`.
+- Checks: the trusted PR #6 cleanup retry passed. Read back `previews/pr-6.tfstate` with zero managed instances and confirmed its VPC and database are absent; the state object remains in the versioned bucket. IAM policy readback and permission simulation passed. Terraform format passed; isolated validation and PR #8 cleanup remain in progress.
+- Open: finish PR #8 cleanup and run a fresh end-to-end automatic teardown check with this dependency.
+
 ## 2026-11-28 — Repair automatic preview credentials and cleanup
 
 Owner: Codex
