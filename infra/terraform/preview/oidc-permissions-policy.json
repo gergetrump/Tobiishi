@@ -73,6 +73,23 @@
       "Condition": {"StringEquals": {"aws:ResourceTag/Application": "TobiishiPreview"}}
     },
     {
+      "Sid": "CreateEndpointUsingTaggedPreviewNetwork",
+      "Effect": "Allow",
+      "Action": "ec2:CreateVpcEndpoint",
+      "Resource": [
+        "arn:aws:ec2:eu-west-1:216740421823:subnet/*",
+        "arn:aws:ec2:eu-west-1:216740421823:route-table/*",
+        "arn:aws:ec2:eu-west-1:216740421823:security-group/*"
+      ],
+      "Condition": {"StringEquals": {"aws:ResourceTag/Application": "TobiishiPreview"}}
+    },
+    {
+      "Sid": "CreateRulesForTaggedPreviewSecurityGroups",
+      "Effect": "Allow",
+      "Action": ["ec2:AuthorizeSecurityGroupIngress", "ec2:AuthorizeSecurityGroupEgress"],
+      "Resource": "arn:aws:ec2:eu-west-1:216740421823:security-group-rule/*"
+    },
+    {
       "Sid": "ManageTaggedPreviewNetwork",
       "Effect": "Allow",
       "Action": [
@@ -105,7 +122,7 @@
     {
       "Sid": "PreviewRdsSubnetGroups",
       "Effect": "Allow",
-      "Action": ["rds:CreateDBSubnetGroup", "rds:ModifyDBSubnetGroup", "rds:DeleteDBSubnetGroup", "rds:AddTagsToResource", "rds:RemoveTagsFromResource"],
+      "Action": ["rds:CreateDBSubnetGroup", "rds:ModifyDBSubnetGroup", "rds:DeleteDBSubnetGroup", "rds:CreateDBInstance", "rds:AddTagsToResource", "rds:RemoveTagsFromResource"],
       "Resource": "arn:aws:rds:eu-west-1:216740421823:subgrp:team15-tobiishi-pr-*"
     },
     {
@@ -160,7 +177,7 @@
     {
       "Sid": "PreviewApiGateway",
       "Effect": "Allow",
-      "Action": ["apigateway:POST", "apigateway:PATCH", "apigateway:DELETE"],
+      "Action": ["apigateway:POST", "apigateway:PATCH", "apigateway:DELETE", "apigateway:TagResource"],
       "Resource": ["arn:aws:apigateway:eu-west-1::/apis", "arn:aws:apigateway:eu-west-1::/apis/*", "arn:aws:apigateway:eu-west-1::/tags/*"]
     },
     {
