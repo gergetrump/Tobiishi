@@ -5,7 +5,7 @@
 - [x] Testing serves the React/Vite frontend over HTTPS through CloudFront and private S3. The root returned HTTP 200 at [the testing URL](https://d2trqxtvcco5u3.cloudfront.net/).
 - [x] Tobiishi serves its own account forms. Cognito has separate testing and production app clients on one pool and an existing `team15-tobiishi-demo-study` group. Previous checks covered the forms with mocked responses and verified that the live testing client accepts SRP requests.
 - [x] Testing commit `1899aad` passed [frontend deployment](https://github.com/gergetrump/Tobiishi/actions/runs/46166555442) and [Terraform validation](https://github.com/gergetrump/Tobiishi/actions/runs/46166555406). The Terraform workflow covers Cognito and hosting.
-- [ ] Confirm email delivery and successful sign-in with two team-controlled inboxes. Add the users to the demo Cognito group and sign in again to check fresh group claims.
+- [ ] Confirm email delivery and successful sign-in with two team-controlled inboxes.
 - [ ] Deploy the first API. Testing `/api/healthz` returned HTTP 403. The FastAPI app, routes, worker, migrations, and tests are placeholders. In account `216740421823`, read-only checks in `eu-west-1` returned no team-prefixed EC2 instances in active or stopped states, RDS DB instances, or API Gateway v2 APIs. The existing [EC2/S3 starter](../infra/terraform/README.md) is infrastructure code awaiting deployment.
 
 ## 1. Make the smallest backend runnable locally
@@ -34,8 +34,8 @@
 - [ ] Provision small private RDS PostgreSQL in the approved VPC. Restrict its security group to the app security group. Use environment-scoped credentials from an approved secret store, encrypted connections, and migration credentials separate from the application role.
 - [ ] Implement and run versioned migrations for users keyed by Cognito `sub`, study groups, memberships and roles, and courses. Confirm `/api/readyz` succeeds after migration. Seed only synthetic testing data.
 - [ ] Send the Cognito **access token** from the app to a minimal `GET /api/me`. Verify signature, issuer, expiry, `token_use=access`, and the environment's app-client ID. Confirm missing, invalid, expired, and wrong-client tokens return 401. [Cognito JWT verification](https://docs.aws.amazon.com/cognito/latest/developerguide/amazon-cognito-user-pools-using-tokens-verifying-a-jwt.html)
-- [ ] Confirm the membership model with the team. The existing proposal uses the Cognito group for the demo cohort and PostgreSQL for authoritative study-group membership and roles. If Cognito must mirror each study group, define server-side synchronization and how revocations work before exposing group management. Cognito tokens reflect membership at issuance.
-- [ ] Implement group and course creation, member invitation and acceptance, and authorization checks. Connect the frontend through the same testing origin. Use three test users: A creates a group and course, B joins and sees the same course, and C cannot access it. Confirm a removed member loses API access. When checking the demo Cognito cohort, have A and B sign in again after manual assignment and confirm both see the same claim.
+- [x] Use Cognito for authentication and PostgreSQL for study-group membership and owner roles.
+- [ ] Implement group and course creation, member invitation and acceptance, and authorization checks. Connect the frontend through the same testing origin. Use three test users: A creates a group and course, B joins and sees the same course, and C cannot access it. Confirm a removed member loses API access.
 
 ## 5. Add the study-material pipeline in small releases
 
