@@ -54,6 +54,7 @@ export default function Groups({ subject, inviteToken, clearInvite }: {
   }
 
   async function joinInvite() {
+    setConfigurationGroup("");
     const url = new URL(location.href);
     if (inviteToken) {
       const group = await api<StudyGroup>("/invites/accept", "POST", { token: inviteToken }, "id");
@@ -89,6 +90,21 @@ export default function Groups({ subject, inviteToken, clearInvite }: {
     if (members) members.open = true;
   }, [joinedGroupId]);
 
+  const configuredGroup = groups.find(group => group.id === configurationGroup);
+  if (configuredGroup) {
+    return (
+      <section aria-labelledby="configuration-group-title">
+        <button type="button" onClick={() => setConfigurationGroup("")}>Back to study groups</button>
+        <h2 id="configuration-group-title">{configuredGroup.name}</h2>
+        <GroupConfiguration key={configuredGroup.id} groupId={configuredGroup.id}
+          canEdit={configuredGroup.owner_sub === subject}
+          onSave={name => setGroups(previous => previous.map(
+            group => group.id === configuredGroup.id ? { ...group, name } : group,
+          ))} />
+      </section>
+    );
+  }
+
   return (
     <section aria-labelledby="groups-title">
       <h2 id="groups-title">Study groups</h2>
@@ -97,14 +113,9 @@ export default function Groups({ subject, inviteToken, clearInvite }: {
           <li key={group.id} id={`study-group-${group.id}`} tabIndex={-1}>
             <strong>{group.name}</strong> ({group.owner_sub === subject ? "Owner" : "Member"})
             <GroupMembers groupId={group.id} subject={subject} />
-            <button type="button" aria-expanded={configurationGroup === group.id}
-              onClick={() => setConfigurationGroup(current => current === group.id ? "" : group.id)}>
+            <button type="button" onClick={() => setConfigurationGroup(group.id)}>
               {group.owner_sub === subject ? "Configure group" : "Group details"}
             </button>
-            {configurationGroup === group.id && (
-              <GroupConfiguration key={group.id} groupId={group.id} canEdit={group.owner_sub === subject}
-                onSave={name => setGroups(previous => previous.map(item => item.id === group.id ? { ...item, name } : item))} />
-            )}
           </li>
         ))}</ul>
       ) : <p>{busy ? "Loading groups…" : "No study groups to display."}</p>}
