@@ -51,3 +51,11 @@ Owner: Codex
 - Kept the incoming invite through onboarding. The group screen accepts it after the first profile save, focuses the joined group and opens its member list. Existing complete profiles can continue to accept an invite explicitly.
 - Checks: Vite production build and Git whitespace check passed. Simulated UI test covered code confirmation and auto sign-in, required name, optional fields, placeholder, invite redemption and group focus.
 - Open: Live verification-code delivery still requires a team-controlled inbox.
+
+## 2026-11-28 — Relax shared demo password policy
+
+Owner: Codex
+
+- Set an eight-character minimum with no required character mix in the shared Cognito pool and aligned the signup and reset forms in both environments.
+- Reviewed and applied a Terraform plan that updated only the existing user pool. No account migration was required. A temporary Cognito account accepted eight lowercase characters and rejected seven. The local build and Terraform validation passed.
+- Promoted just the policy and form patch to production independently of the testing feature history.
