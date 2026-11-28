@@ -17,3 +17,9 @@ testing_url   = "https://d2trqxtvcco5u3.cloudfront.net/"
 ```
 
 Save those public inputs in the Cognito stack's ignored `hosting.auto.tfvars` for consistent plans. If site URLs or pool IDs change, update the workflow's public build settings. For a manual deploy, build using `frontend_env` (production) or `testing_frontend_env` (testing) from the Cognito stack as exported Vite variables, then run `AWS_PROFILE=ai-campus frontend/deploy.sh testing` or `AWS_PROFILE=ai-campus frontend/deploy.sh production` from the repository root.
+
+## Terraform checks in GitHub Actions
+
+The Validate Terraform workflow checks formatting, installs providers using the tracked lockfiles, and validates the Cognito and hosting configuration. It uses no AWS credentials or state. It runs on infrastructure PRs and relevant pushes to `testing` or `main`.
+
+To reproduce or modify the live infrastructure, the designated state owner should use the existing state, review a Terraform plan, and apply it locally. Restore existing state or import existing AWS resources if state is lost. Automatic applies would require a shared, locked remote state backend and a separately scoped deployment role.
