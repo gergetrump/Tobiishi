@@ -14,6 +14,13 @@ terraform {
 provider "aws" {
   region              = "eu-west-1"
   allowed_account_ids = ["216740421823"]
+
+  default_tags {
+    tags = {
+      Application = "TobiishiPreview"
+      ManagedBy   = "Terraform"
+    }
+  }
 }
 
 variable "release_sha" {

@@ -1,0 +1,179 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "PreviewStateBucket",
+      "Effect": "Allow",
+      "Action": ["s3:ListBucket", "s3:GetBucketLocation"],
+      "Resource": "arn:aws:s3:::team15-tobiishi-preview-state-216740421823"
+    },
+    {
+      "Sid": "PreviewStateObjects",
+      "Effect": "Allow",
+      "Action": ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"],
+      "Resource": "arn:aws:s3:::team15-tobiishi-preview-state-216740421823/previews/pr-*.tfstate*"
+    },
+    {
+      "Sid": "PreviewBuckets",
+      "Effect": "Allow",
+      "Action": [
+        "s3:CreateBucket", "s3:DeleteBucket", "s3:ListBucket", "s3:GetBucketLocation",
+        "s3:GetBucketPolicy", "s3:PutBucketPolicy", "s3:DeleteBucketPolicy",
+        "s3:GetBucketPublicAccessBlock", "s3:PutBucketPublicAccessBlock",
+        "s3:GetBucketCORS", "s3:PutBucketCORS", "s3:DeleteBucketCORS",
+        "s3:GetLifecycleConfiguration", "s3:PutLifecycleConfiguration", "s3:DeleteLifecycleConfiguration",
+        "s3:GetBucketNotification", "s3:PutBucketNotification",
+        "s3:GetBucketTagging", "s3:PutBucketTagging", "s3:DeleteBucketTagging",
+        "s3:ListBucketMultipartUploads", "s3:ListBucketVersions"
+      ],
+      "Resource": "arn:aws:s3:::team15-tobiishi-pr-*-216740421823"
+    },
+    {
+      "Sid": "PreviewBucketObjects",
+      "Effect": "Allow",
+      "Action": ["s3:GetObject", "s3:PutObject", "s3:DeleteObject", "s3:GetObjectVersion", "s3:DeleteObjectVersion", "s3:ListMultipartUploadParts", "s3:AbortMultipartUpload"],
+      "Resource": "arn:aws:s3:::team15-tobiishi-pr-*-216740421823/*"
+    },
+    {
+      "Sid": "ReadInfrastructureMetadata",
+      "Effect": "Allow",
+      "Action": [
+        "ec2:Describe*", "rds:Describe*", "rds:ListTagsForResource",
+        "lambda:ListFunctions", "apigateway:GET", "events:ListRules",
+        "cloudfront:ListDistributions", "cloudfront:ListOriginAccessControls",
+        "logs:DescribeLogGroups", "iam:ListRoles"
+      ],
+      "Resource": "*"
+    },
+    {
+      "Sid": "CreateTaggedPreviewNetwork",
+      "Effect": "Allow",
+      "Action": [
+        "ec2:CreateVpc", "ec2:CreateSubnet", "ec2:CreateRouteTable",
+        "ec2:CreateSecurityGroup", "ec2:CreateVpcEndpoint"
+      ],
+      "Resource": "*",
+      "Condition": {"StringEquals": {"aws:RequestTag/Application": "TobiishiPreview"}}
+    },
+    {
+      "Sid": "TagNetworkOnlyDuringCreation",
+      "Effect": "Allow",
+      "Action": "ec2:CreateTags",
+      "Resource": "*",
+      "Condition": {"StringEquals": {
+        "aws:RequestTag/Application": "TobiishiPreview",
+        "ec2:CreateAction": ["CreateVpc", "CreateSubnet", "CreateRouteTable", "CreateSecurityGroup", "CreateVpcEndpoint"]
+      }}
+    },
+    {
+      "Sid": "ManageTaggedPreviewNetwork",
+      "Effect": "Allow",
+      "Action": [
+        "ec2:ModifyVpcAttribute", "ec2:DeleteVpc", "ec2:DeleteSubnet",
+        "ec2:DeleteRouteTable", "ec2:DeleteSecurityGroup", "ec2:DeleteVpcEndpoints",
+        "ec2:ModifyVpcEndpoint", "ec2:AuthorizeSecurityGroupIngress",
+        "ec2:AuthorizeSecurityGroupEgress", "ec2:RevokeSecurityGroupIngress",
+        "ec2:RevokeSecurityGroupEgress", "ec2:DeleteSecurityGroupRule",
+        "ec2:ModifySecurityGroupRules", "ec2:DeleteTags"
+      ],
+      "Resource": "*",
+      "Condition": {"StringEquals": {"aws:ResourceTag/Application": "TobiishiPreview"}}
+    },
+    {
+      "Sid": "PreviewRouteAssociations",
+      "Effect": "Allow",
+      "Action": ["ec2:AssociateRouteTable", "ec2:DisassociateRouteTable"],
+      "Resource": "*",
+      "Condition": {"StringEquals": {"aws:ResourceTag/Application": "TobiishiPreview"}}
+    },
+    {
+      "Sid": "PreviewRds",
+      "Effect": "Allow",
+      "Action": [
+        "rds:CreateDBInstance", "rds:ModifyDBInstance", "rds:DeleteDBInstance",
+        "rds:StartDBInstance", "rds:StopDBInstance", "rds:AddTagsToResource", "rds:RemoveTagsFromResource"
+      ],
+      "Resource": "arn:aws:rds:eu-west-1:216740421823:db:team15-tobiishi-pr-*"
+    },
+    {
+      "Sid": "PreviewRdsSubnetGroups",
+      "Effect": "Allow",
+      "Action": ["rds:CreateDBSubnetGroup", "rds:ModifyDBSubnetGroup", "rds:DeleteDBSubnetGroup", "rds:AddTagsToResource", "rds:RemoveTagsFromResource"],
+      "Resource": "arn:aws:rds:eu-west-1:216740421823:subgrp:team15-tobiishi-pr-*"
+    },
+    {
+      "Sid": "PreviewIamRoles",
+      "Effect": "Allow",
+      "Action": [
+        "iam:CreateRole", "iam:GetRole", "iam:DeleteRole", "iam:TagRole", "iam:UntagRole",
+        "iam:PutRolePolicy", "iam:GetRolePolicy", "iam:DeleteRolePolicy",
+        "iam:ListRolePolicies", "iam:ListAttachedRolePolicies"
+      ],
+      "Resource": "arn:aws:iam::216740421823:role/team15-tobiishi-pr-*"
+    },
+    {
+      "Sid": "PassOnlyPreviewLambdaRoles",
+      "Effect": "Allow",
+      "Action": "iam:PassRole",
+      "Resource": "arn:aws:iam::216740421823:role/team15-tobiishi-pr-*",
+      "Condition": {"StringEquals": {"iam:PassedToService": "lambda.amazonaws.com"}}
+    },
+    {
+      "Sid": "AttachOnlyLambdaVpcPolicy",
+      "Effect": "Allow",
+      "Action": ["iam:AttachRolePolicy", "iam:DetachRolePolicy"],
+      "Resource": "arn:aws:iam::216740421823:role/team15-tobiishi-pr-*",
+      "Condition": {"ArnEquals": {"iam:PolicyARN": "arn:aws:iam::aws:policy/service-role/AWSLambdaVPCAccessExecutionRole"}}
+    },
+    {
+      "Sid": "PreviewLambda",
+      "Effect": "Allow",
+      "Action": [
+        "lambda:CreateFunction", "lambda:GetFunction", "lambda:GetFunctionConfiguration",
+        "lambda:UpdateFunctionCode", "lambda:UpdateFunctionConfiguration", "lambda:DeleteFunction",
+        "lambda:AddPermission", "lambda:RemovePermission", "lambda:GetPolicy",
+        "lambda:PutFunctionEventInvokeConfig", "lambda:UpdateFunctionEventInvokeConfig",
+        "lambda:GetFunctionEventInvokeConfig", "lambda:DeleteFunctionEventInvokeConfig",
+        "lambda:InvokeFunction", "lambda:ListTags", "lambda:TagResource", "lambda:UntagResource"
+      ],
+      "Resource": "arn:aws:lambda:eu-west-1:216740421823:function:team15-tobiishi-pr-*"
+    },
+    {
+      "Sid": "PreviewLogs",
+      "Effect": "Allow",
+      "Action": ["logs:CreateLogGroup", "logs:DeleteLogGroup", "logs:PutRetentionPolicy", "logs:DescribeLogStreams", "logs:ListTagsForResource", "logs:TagResource", "logs:UntagResource"],
+      "Resource": "arn:aws:logs:eu-west-1:216740421823:log-group:/aws/lambda/team15-tobiishi-pr-*"
+    },
+    {
+      "Sid": "PreviewEventRules",
+      "Effect": "Allow",
+      "Action": ["events:PutRule", "events:DescribeRule", "events:DeleteRule", "events:PutTargets", "events:RemoveTargets", "events:ListTargetsByRule", "events:TagResource", "events:UntagResource"],
+      "Resource": "arn:aws:events:eu-west-1:216740421823:rule/team15-tobiishi-pr-*"
+    },
+    {
+      "Sid": "PreviewApiGateway",
+      "Effect": "Allow",
+      "Action": ["apigateway:POST", "apigateway:PATCH", "apigateway:DELETE"],
+      "Resource": ["arn:aws:apigateway:eu-west-1::/apis", "arn:aws:apigateway:eu-west-1::/apis/*"]
+    },
+    {
+      "Sid": "CreatePreviewCloudFront",
+      "Effect": "Allow",
+      "Action": ["cloudfront:CreateDistribution", "cloudfront:CreateDistributionWithTags", "cloudfront:CreateOriginAccessControl"],
+      "Resource": "*"
+    },
+    {
+      "Sid": "ManageTaggedPreviewCloudFront",
+      "Effect": "Allow",
+      "Action": ["cloudfront:GetDistribution", "cloudfront:GetDistributionConfig", "cloudfront:UpdateDistribution", "cloudfront:DeleteDistribution", "cloudfront:TagResource", "cloudfront:UntagResource", "cloudfront:ListTagsForResource"],
+      "Resource": "arn:aws:cloudfront::216740421823:distribution/*",
+      "Condition": {"StringEquals": {"aws:ResourceTag/Application": "TobiishiPreview"}}
+    },
+    {
+      "Sid": "PreviewOriginAccessControl",
+      "Effect": "Allow",
+      "Action": ["cloudfront:GetOriginAccessControl", "cloudfront:GetOriginAccessControlConfig", "cloudfront:UpdateOriginAccessControl", "cloudfront:DeleteOriginAccessControl"],
+      "Resource": "arn:aws:cloudfront::216740421823:origin-access-control/*"
+    }
+  ]
+}

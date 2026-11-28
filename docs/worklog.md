@@ -20,6 +20,15 @@ Owner: Codex preview agent
 - Added a checked-in trust policy for the preview role. The repository owner created the private, encrypted, versioned state bucket and configured repository variables for that bucket and the preview Cognito pool/client outside this branch. The scoped permission policy and role remain to be reviewed and provisioned. No AWS resources were created by this agent.
 - Open: the scoped AWS OIDC role and live preview are still unconfigured.
 
+## 2026-11-28 — Draft preview deployment permissions
+
+Owner: Codex preview agent
+
+- Added a concrete IAM permission policy for the preview role, covering the remote state bucket, prefixed S3/RDS/Lambda/IAM/EventBridge/Logs resources, tagged EC2/CloudFront resources, and API Gateway resources. Added default tags to preview Terraform so tag conditions can apply. Kept the policy as a reviewable draft; no AWS role or policy was created.
+- Files: `infra/terraform/preview/main.tf`, `infra/terraform/preview/oidc-permissions-policy.json`, `infra/terraform/preview/README.md`, `docs/worklog.md`.
+- Checks: permission-policy JSON parsed, Terraform formatting passed, Terraform validated against the locally mirrored provider in a temporary directory, and Git whitespace checks passed. No IAM policy simulation or live AWS apply was possible with this workspace's credentials.
+- Open: review AWS service-specific permission behavior and the first live plan, then adjust any narrowly scoped action denied by AWS. API Gateway child resources and CloudFront origin access controls have generated IDs that limit prefix scoping.
+
 ## 2026-11-28 — Agent guidance
 
 Owner: Codex

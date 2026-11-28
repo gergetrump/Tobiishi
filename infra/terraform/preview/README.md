@@ -6,7 +6,7 @@ The [GitHub workflow](../../../.github/workflows/preview.yml) builds the exact P
 
 ## One-time setup before enabling the workflow
 
-The private, encrypted, versioned state bucket `team15-tobiishi-preview-state-216740421823` exists. An AWS administrator must provision the OIDC deployment role. The [trust policy](oidc-trust-policy.json) uses this repository's immutable GitHub subject and accepts only the protected `preview` environment with audience `sts.amazonaws.com`. Attach a separately reviewed IAM permission policy for the preview stack's Terraform operations and read/write/delete of `previews/pr-*.tfstate` and their `.tflock` objects. Scope resource creation to the `team15-tobiishi-pr-` prefix where AWS supports resource-level permissions. GitHub Actions needs repository variables:
+The private, encrypted, versioned state bucket `team15-tobiishi-preview-state-216740421823` exists. An AWS administrator must provision the OIDC deployment role. The [trust policy](oidc-trust-policy.json) uses this repository's immutable GitHub subject and accepts only the protected `preview` environment with audience `sts.amazonaws.com`. The [draft permission policy](oidc-permissions-policy.json) covers the current Terraform resources and state bucket, scopes named resources to `team15-tobiishi-pr-`, and uses the provider's `Application=TobiishiPreview` tag for network and CloudFront mutations. Review it before attaching it to the role; no live IAM validation or deployment has run. API Gateway child resources and CloudFront origin access controls use AWS-generated IDs, so their actions cannot be narrowed by the PR name in this draft. GitHub Actions needs repository variables:
 
 | Variable | Value |
 | --- | --- |
