@@ -1,6 +1,6 @@
 # Tobiishi MVP status and roadmap
 
-Updated 2026-11-28. This is the current MVP tracker. The [backend deployment checklist](../../docs/backend-deployment-checklist.md) covers infrastructure and release steps.
+Updated 2026-11-28. This is the source of truth for MVP scope, implementation status, and development priorities. The [backend deployment checklist](docs/backend-deployment-checklist.md) covers infrastructure and release steps.
 
 ## What the MVP should prove
 
@@ -17,7 +17,7 @@ One study-group member uploads a lecture PDF. The system extracts its content, p
 | Processing handoff | Finalized uploads record a queued job in PostgreSQL. S3 invokes the existing testing worker Lambda on object creation or copy. The worker routes lecture, exercise and exam notifications to placeholders. It does not claim jobs or extract content. |
 | Deployment | The testing frontend is served by CloudFront and private S3. Its FastAPI backend runs on Lambda and HTTP API Gateway with private RDS PostgreSQL and CloudWatch logs. At this review, testing branch `9c0ab13` was current and the API reported backend revision `d1dfc44` and healthy readiness. |
 
-[Testing site](https://d2trqxtvcco5u3.cloudfront.net/) · [Backend runbook](../../backend/README.md) · [Verified 50 MiB deployment](https://github.com/gergetrump/Tobiishi/actions/runs/46176713819)
+[Testing site](https://d2trqxtvcco5u3.cloudfront.net/) · [Backend runbook](backend/README.md) · [Verified 50 MiB deployment](https://github.com/gergetrump/Tobiishi/actions/runs/46176713819)
 
 ## Missing MVP work, in order
 
@@ -47,7 +47,7 @@ A single worker with three handlers fits the current shape. Use finalized databa
 3. **Course-specific generation:** Send bounded, page-labeled excerpts and the group's existing topics to [Amazon Bedrock Converse](https://docs.aws.amazon.com/bedrock/latest/userguide/conversation-inference.html). Start with one lecture prompt and validate the proposed JSON and every source reference in the app. `eu.amazon.nova-lite-v1:0` returned `ACTIVE` from `eu-west-1` in the event account on 2026-11-28. A control-plane lookup confirms the profile exists. Worker-role invocation, networking, sponsor permissions and output quality still need a synthetic smoke test. The [Nova Lite model card](https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-amazon-nova-lite.html) lists model-native structured outputs as unsupported, so schema validation belongs in the app for this candidate.
 4. **Direct PDF input and agent integration:** Bedrock also has a [Nova PDF-input example](https://docs.aws.amazon.com/bedrock/latest/userguide/bedrock-runtime_example_bedrock-runtime_DocumentUnderstanding_AmazonNova_section.html). Evaluate it on a small authorized sample when image or layout understanding matters and check the selected model's document limits. For the first end-to-end slice, use explicit worker stages and one model call per bounded chunk. Later, an agent can propose topic edits or invoke approved read tools through a tool interface. The owner reviews the proposed patch and its revision before publication.
 
-Before the first Bedrock integration, give the worker least-privilege S3, database and approved inference access. Confirm the network path and EU inference destinations from Ireland. Treat document text and model output as untrusted inputs and keep both out of logs. Log job IDs, duration, status and token counts. Limit pages, chunks and output tokens. OCR adds per-page usage and model generation adds token usage, so start with small synthetic samples. See the [event AWS guidelines](../AWS_GUIDELINES.md) and [geographic inference requirements](https://docs.aws.amazon.com/bedrock/latest/userguide/geographic-cross-region-inference.html).
+Before the first Bedrock integration, give the worker least-privilege S3, database and approved inference access. Confirm the network path and EU inference destinations from Ireland. Treat document text and model output as untrusted inputs and keep both out of logs. Log job IDs, duration, status and token counts. Limit pages, chunks and output tokens. OCR adds per-page usage and model generation adds token usage, so start with small synthetic samples. See the [event AWS guidelines](infra/AWS_GUIDELINES.md) and [geographic inference requirements](https://docs.aws.amazon.com/bedrock/latest/userguide/geographic-cross-region-inference.html).
 
 ## Scope decisions
 
