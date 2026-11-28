@@ -9,6 +9,8 @@ import { Noises } from "./core/Noises";
 import { Lighting } from "./core/Lighting";
 import { Fog } from "./core/Fog";
 import { Wind } from "./core/Wind";
+import { YearCycles } from "./core/YearCycles";
+import { Weather } from "./core/Weather";
 import { Rendering, createRenderer } from "./render/Rendering";
 
 /** The region of ground the camera currently sees; the view module keeps it up to date. */
@@ -59,6 +61,8 @@ export class Ctx {
   noises!: Noises;
   lighting!: Lighting;
   fog!: Fog;
+  yearCycles!: YearCycles;
+  weather!: Weather;
   wind!: Wind;
   rendering!: Rendering;
 
@@ -78,6 +82,8 @@ export class Ctx {
     });
 
     ctx.dayCycles = new DayCycles(ctx.ticker);
+    ctx.yearCycles = new YearCycles(ctx.ticker);
+    ctx.weather = new Weather(ctx);
     ctx.noises = new Noises(renderer);
     ctx.lighting = new Lighting(ctx);
     ctx.fog = new Fog(ctx);
