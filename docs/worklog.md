@@ -41,3 +41,13 @@ Owner: Codex
 - Updated the FastAPI group routes, PostgreSQL migration 004, API Gateway routes and frontend account and group screens. Reviewed the Terraform plan and deployed the testing backend at `ddc12f8`.
 - Checks: six PostgreSQL-backed tests, Vite build, Terraform validation and whitespace checks passed. A simulated UI test covered invite retention, token refresh, reload and sign-out. Live synthetic accounts verified email restrictions, one-time redemption, roster names and photos, and denial after membership removal.
 - Open: A real sign-up and email delivery check is still pending. Invite links are shared by the owner.
+
+## 2026-11-28 — Account onboarding and invite handoff
+
+Owner: Codex
+
+- Enabled Amplify's SRP auto sign-in after email-code confirmation in the frontend account screen. An interrupted verification can fall back to normal sign-in while keeping the invite.
+- Required a nonblank display name to finish the app's profile step. Bio and photo stay optional. The profile and group roster use the same default avatar when no photo is present.
+- Kept the incoming invite through onboarding. The group screen accepts it after the first profile save, focuses the joined group and opens its member list. Existing complete profiles can continue to accept an invite explicitly.
+- Checks: Vite production build and Git whitespace check passed. Simulated UI test covered code confirmation and auto sign-in, required name, optional fields, placeholder, invite redemption and group focus.
+- Open: Live verification-code delivery still requires a team-controlled inbox.

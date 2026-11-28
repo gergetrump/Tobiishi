@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { api } from "../../api/client";
+import placeholder from "../../assets/default-avatar.png";
 
 type Member = { id: string; display_name: string | null; picture: string | null; is_owner: boolean };
 type MemberPage = { members: Member[]; next_cursor: string | null };
@@ -38,9 +39,8 @@ export default function GroupMembers({ groupId, subject }: { groupId: string; su
           <ul className="group-members">
             {page.members.map(member => (
               <li key={member.id}>
-                {member.picture?.startsWith("data:image/jpeg;base64,") && (
-                  <img src={member.picture} alt="" width={40} height={40} />
-                )}
+                <img src={member.picture?.startsWith("data:image/jpeg;base64,") ? member.picture : placeholder}
+                  alt="" width={40} height={40} />
                 {member.display_name?.trim() || "Study group member"}
                 {member.id === subject ? " (you)" : ""}
                 {member.is_owner ? " · Owner" : ""}
