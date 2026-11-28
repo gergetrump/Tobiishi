@@ -1,87 +1,224 @@
-import { useEffect, useState } from "react";
-import type { User } from "oidc-client-ts";
-import { auth, signOut } from "./auth";
-import "./landing.css";
+import { Amplify } from "aws-amplify";
+import {
+  confirmResetPassword, confirmSignIn, confirmSignUp, fetchAuthSession, resendSignUpCode,
+  resetPassword, signIn, signOut, signUp,
+} from "aws-amplify/auth";
+import { cognitoUserPoolsTokenProvider } from "aws-amplify/auth/cognito";
+import { sharedInMemoryStorage } from "aws-amplify/utils";
+import { useEffect, useState, type FormEvent } from "react";
+import AccountDetails from "./AccountDetails";
 
-let callback: Promise<User> | undefined;
+const userPoolId = import.meta.env.VITE_COGNITO_USER_POOL_ID;
+const userPoolClientId = import.meta.env.VITE_COGNITO_CLIENT_ID;
+const configured = Boolean(userPoolId && userPoolClientId);
+
+if (configured) {
+  Amplify.configure({ Auth: { Cognito: { userPoolId, userPoolClientId } } });
+  cognitoUserPoolsTokenProvider.setKeyValueStorage(sharedInMemoryStorage);
+}
+
+const titles = {
+  login: "Sign in",
+  signup: "Create an account",
+  verify: "Verify your email",
+  forgot: "Reset your password",
+  reset: "Choose a new password",
+  temporary: "Replace your temporary password",
+};
+
+type Screen = keyof typeof titles;
+type Claims = Record<string, unknown>;
+
+const errors: Record<string, string> = {
+  CodeMismatchException: "That code did not match. Check your email and try again.",
+  ExpiredCodeException: "That code expired. Request a new code and try again.",
+  InvalidPasswordException: "Use at least 12 characters with uppercase, lowercase, a number, and a symbol.",
+  LimitExceededException: "Too many requests. Try again in a few minutes.",
+  TooManyRequestsException: "Too many requests. Try again in a few minutes.",
+  NotAuthorizedException: "We couldn’t verify those details. Check them and try again.",
+  UsernameExistsException: "This email already has an account. Try signing in or resetting your password.",
+};
 
 export default function App() {
-  const [user, setUser] = useState<User | null>(null);
-  const [busy, setBusy] = useState(true);
+  const [screen, setScreen] = useState<Screen>("login");
+  const [email, setEmail] = useState("");
+  const [claims, setClaims] = useState<Claims>();
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
 
   useEffect(() => {
-    if (!auth) return;
+    if (typeof claims?.exp !== "number") return;
+    const timer = window.setTimeout(() => {
+      void signOut().catch(() => {}).finally(() => {
+        setClaims(undefined);
+        go("login", "Your session expired. Sign in again.");
+      });
+    }, Math.max(0, claims.exp * 1000 - Date.now()));
+    return () => window.clearTimeout(timer);
+  }, [claims]);
 
-    const clearUser = () => setUser(null);
-    const unsubscribe = auth.events.addAccessTokenExpired(clearUser);
-    const params = new URLSearchParams(window.location.search);
-    const result = params.has("code") || params.has("error")
-      ? (callback ??= auth.signinRedirectCallback().finally(() => {
-          window.history.replaceState(null, "", "/");
-        }))
-      : auth.getUser();
+  function go(next: Screen, message = "") {
+    setError("");
+    setNotice(message);
+    setScreen(next);
+  }
 
-    result.then((session) => setUser(session?.expired ? null : session))
-      .catch(() => setError("Sign-in did not complete. Please try again."))
-      .finally(() => setBusy(false));
-
-    return unsubscribe;
-  }, []);
-
-  function run(action: () => Promise<void>) {
+  async function run(action: () => Promise<void>) {
     setBusy(true);
     setError("");
-    action().catch(() => {
-      setError("Could not reach sign-in. Please try again.");
+    setNotice("");
+    try {
+      await action();
+    } catch (failure) {
+      const name = failure instanceof Error ? failure.name : "";
+      setError(Object.hasOwn(errors, name) ? errors[name] : "We couldn’t complete that request. Please try again.");
+    } finally {
       setBusy(false);
+    }
+  }
+
+  async function loadAccount() {
+    const session = await fetchAuthSession();
+    if (!session.tokens?.idToken) {
+      setError("We couldn’t load your signed-in account. Please sign in again.");
+      await signOut();
+      return;
+    }
+    setClaims(session.tokens.idToken.payload);
+  }
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const data = new FormData(event.currentTarget);
+    const username = email.trim();
+    const password = String(data.get("password") ?? "");
+    const confirmationCode = String(data.get("code") ?? "").trim();
+
+    await run(async () => {
+      switch (screen) {
+        case "signup": {
+          const result = await signUp({ username, password, options: { userAttributes: { email: username } } });
+          if (result.isSignUpComplete) go("login", "Account created. You can sign in.");
+          else go("verify", "Enter the verification code sent to your email.");
+          break;
+        }
+        case "verify":
+          await confirmSignUp({ username, confirmationCode });
+          go("login", "Email verified. You can sign in.");
+          break;
+        case "forgot": {
+          try {
+            const result = await resetPassword({ username });
+            if (result.isPasswordReset) {
+              go("login", "You can sign in with your password.");
+              break;
+            }
+          } catch (failure) {
+            if (!(failure instanceof Error) || failure.name !== "UserNotFoundException") throw failure;
+          }
+          go("reset", "If the account can be reset, you’ll receive a code by email.");
+          break;
+        }
+        case "reset":
+          await confirmResetPassword({ username, confirmationCode, newPassword: password });
+          go("login", "Password updated. You can sign in.");
+          break;
+        case "temporary": {
+          const result = await confirmSignIn({ challengeResponse: password });
+          if (result.isSignedIn) await loadAccount();
+          else setError("This account requires an additional sign-in step.");
+          break;
+        }
+        case "login": {
+          const result = await signIn({ username, password, options: { authFlowType: "USER_SRP_AUTH" } });
+          if (result.isSignedIn) await loadAccount();
+          else if (result.nextStep.signInStep === "CONFIRM_SIGN_UP") go("verify", "Verify your email before signing in. You can request a new code.");
+          else if (result.nextStep.signInStep === "RESET_PASSWORD") go("forgot", "Reset your password before signing in.");
+          else if (result.nextStep.signInStep === "CONFIRM_SIGN_IN_WITH_NEW_PASSWORD_REQUIRED") go("temporary");
+          else setError("This account requires an additional sign-in step.");
+          break;
+        }
+      }
     });
   }
 
-  const groupClaim = user?.profile["cognito:groups"];
-  const groups = Array.isArray(groupClaim)
-    ? groupClaim.filter((group): group is string => typeof group === "string")
-    : [];
+  const needsCode = screen === "verify" || screen === "reset";
+  const newPassword = screen === "signup" || screen === "reset" || screen === "temporary";
+  const needsPassword = screen === "login" || newPassword;
 
   return (
     <main className="landing">
       <header className="brand">Tobiishi</header>
-      {user ? (
-        <section className="landing-content" aria-labelledby="landing-title">
-          <h1 id="landing-title">Your study space</h1>
-          <p>Signed in as <strong>{user.profile.email ?? user.profile.sub}</strong>.</p>
-          <dl className="account-details">
-            <div>
-              <dt>Email verification</dt>
-              <dd>{user.profile.email_verified === true ? "Verified" : "Unverified"}</dd>
-            </div>
-            <div>
-              <dt>Cognito groups</dt>
-              <dd>{groups.length ? (
-                <ul>{groups.map((group) => <li key={group}>{group}</li>)}</ul>
-              ) : "No groups assigned"}</dd>
-            </div>
-          </dl>
-          <button disabled={busy} onClick={() => run(signOut)}>Sign out</button>
-        </section>
-      ) : (
-        <section className="landing-content" aria-labelledby="landing-title">
-          <h1 id="landing-title">Study together.</h1>
-          <p>A shared space for your courses and study groups.</p>
-          {auth ? (
-            <>
-              <button disabled={busy} onClick={() => run(() => auth.signinRedirect())}>
-                Continue to sign in
-              </button>
-              <p className="signup-help">New here? Choose <strong>Sign up</strong> on the next screen, then verify your email.</p>
-            </>
-          ) : (
-            <p role="status">Set the Cognito values in the frontend environment to enable sign-in.</p>
-          )}
-        </section>
-      )}
-      {error && <p className="feedback" role="alert">{error}</p>}
-      {auth && busy && <p className="feedback" role="status">Loading sign-in…</p>}
+      <section className="landing-content" aria-labelledby="landing-title">
+        {claims ? (
+          <>
+            <AccountDetails claims={claims} />
+            <button disabled={busy} onClick={() => run(async () => {
+              await signOut();
+              setClaims(undefined);
+              go("login", "You’re signed out.");
+            })}>Sign out</button>
+          </>
+        ) : (
+          <>
+            <h1 id="landing-title">{titles[screen]}</h1>
+            {configured ? (
+              <>
+                <form key={screen} className="auth-form" onSubmit={submit}>
+                  <label>
+                    Email address
+                    <input type="email" name="email" autoComplete="username" required
+                      value={email} onChange={(event) => setEmail(event.target.value)}
+                      readOnly={needsCode || screen === "temporary"} disabled={busy} />
+                  </label>
+                  {needsCode && (
+                    <label>
+                      Email code
+                      <input name="code" inputMode="numeric" autoComplete="one-time-code" required disabled={busy} />
+                    </label>
+                  )}
+                  {needsPassword && (
+                    <label>
+                      {newPassword ? "New password" : "Password"}
+                      <input type="password" name="password" required disabled={busy}
+                        autoComplete={newPassword ? "new-password" : "current-password"}
+                        minLength={newPassword ? 12 : undefined}
+                        aria-describedby={newPassword ? "password-help" : undefined} />
+                    </label>
+                  )}
+                  {newPassword && <small id="password-help">Use 12 or more characters with uppercase, lowercase, a number, and a symbol.</small>}
+                  <button type="submit" disabled={busy}>
+                    {screen === "verify" ? "Verify email" : screen === "forgot" ? "Send reset code" : newPassword && screen !== "signup" ? "Save new password" : titles[screen]}
+                  </button>
+                </form>
+                <div className="auth-actions">
+                  {screen === "login" ? (
+                    <>
+                      <button type="button" disabled={busy} onClick={() => go("signup")}>Create an account</button>
+                      <button type="button" disabled={busy} onClick={() => go("forgot")}>Forgot password?</button>
+                    </>
+                  ) : (
+                    <button type="button" disabled={busy} onClick={() => go("login")}>Back to sign in</button>
+                  )}
+                  {screen === "verify" && (
+                    <button type="button" disabled={busy} onClick={() => run(async () => {
+                      await resendSignUpCode({ username: email.trim() });
+                      setNotice("A new verification code was sent.");
+                    })}>Resend verification code</button>
+                  )}
+                  {screen === "reset" && (
+                    <button type="button" disabled={busy} onClick={() => go("forgot")}>Request a new reset code</button>
+                  )}
+                </div>
+              </>
+            ) : <p role="status">Account configuration is unavailable.</p>}
+          </>
+        )}
+        {error && <p className="feedback" role="alert">{error}</p>}
+        {notice && <p className="feedback" role="status">{notice}</p>}
+        {busy && <p className="feedback" role="status">Working…</p>}
+      </section>
     </main>
   );
 }

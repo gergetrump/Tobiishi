@@ -17,8 +17,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       DEPLOY_TARGET: ${{ github.ref_name == 'main' && 'production' || 'testing' }}
-      VITE_COGNITO_AUTHORITY: https://cognito-idp.eu-west-1.amazonaws.com/eu-west-1_ImaKPs6Jl
-      VITE_COGNITO_DOMAIN: https://team15-tobiishi-auth.auth.eu-west-1.amazoncognito.com
+      VITE_COGNITO_USER_POOL_ID: eu-west-1_ImaKPs6Jl
       VITE_COGNITO_CLIENT_ID: ${{ github.ref_name == 'main' && '8qa61bmpn50pbf45e7jk43b5m' || '20shnbm2711p9ahh98mkf6u91e' }}
       SITE_URL: ${{ github.ref_name == 'main' && 'https://d3w0khtymfj2ih.cloudfront.net/' || 'https://d2trqxtvcco5u3.cloudfront.net/' }}
     steps:
