@@ -182,6 +182,11 @@ export function buildExampleMap(): MapData {
   void levelsById;
   return {
     tiles, byKey, island: exampleIsland, progress: PROGRESS, available, levelTile, roads, ships: NOTES,
+    // two ungenerated areas: one off the north-east corner, one off the south-west corner
+    fogZones: [
+      { x: maxX - 6, z: minZ + 8, radius: 34 },
+      { x: minX + 10, z: maxZ - 10, radius: 30 },
+    ],
     bounds: { minX: minX - m, maxX: maxX + m, minZ: minZ - m, maxZ: maxZ + m },
   };
 }

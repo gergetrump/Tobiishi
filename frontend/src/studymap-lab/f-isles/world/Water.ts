@@ -28,7 +28,7 @@ export class Water {
    */
   params = {
     rippleFrequency: uniform(7),
-    rippleSpeed: uniform(0.35),
+    rippleSpeed: uniform(0.6),
     rippleWidth: uniform(0.12),
     noiseFrequency: uniform(0.07),
     noiseOffset: uniform(0.345),

@@ -9,6 +9,7 @@ import { Noises } from "./core/Noises";
 import { Lighting } from "./core/Lighting";
 import { Fog } from "./core/Fog";
 import { Wind } from "./core/Wind";
+import { Mist } from "./core/Mist";
 import { YearCycles } from "./core/YearCycles";
 import { Weather } from "./core/Weather";
 import { Rendering, createRenderer } from "./render/Rendering";
@@ -64,6 +65,7 @@ export class Ctx {
   yearCycles!: YearCycles;
   weather!: Weather;
   wind!: Wind;
+  mist!: Mist;
   rendering!: Rendering;
 
   private constructor(public canvas: HTMLCanvasElement, public renderer: THREE.WebGPURenderer) {}
@@ -88,6 +90,7 @@ export class Ctx {
     ctx.lighting = new Lighting(ctx);
     ctx.fog = new Fog(ctx);
     ctx.wind = new Wind(ctx);
+    ctx.mist = new Mist(ctx);
     ctx.rendering = new Rendering(ctx);
 
     // Reveal ring colour follows the day cycle

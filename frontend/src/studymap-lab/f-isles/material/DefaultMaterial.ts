@@ -150,7 +150,10 @@ export class DefaultMaterial extends THREE.MeshLambertNodeMaterial {
       if (options.emissiveNode) outputColor.addAssign(options.emissiveNode);
 
       // Fog
-      if (this.hasFog) outputColor.assign(fog.strength.mix(outputColor, fog.color));
+      if (this.hasFog) {
+        outputColor.assign(fog.strength.mix(outputColor, fog.color));
+        outputColor.assign(ctx.mist.apply(outputColor));
+      }
 
       // Alpha test
       alphaNode.lessThan(this.alphaTest).discard();

@@ -121,6 +121,7 @@ async function main() {
 
   // Show the loading ring first: it needs only the camera, which the view places.
   const map = buildExampleMap();
+  ctx.mist.setRegion(map.bounds, map.fogZones);
   const view = new View(ctx, map);
   ctx.lighting.refreshArea();
   ctx.lighting.update();

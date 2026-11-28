@@ -1,0 +1,106 @@
+import * as THREE from "three/webgpu";
+import { float, mix, positionWorld, texture, uniform, vec2, vec3 } from "three/tsl";
+import type { Ctx } from "../context";
+
+/** A circular patch of the map that is not generated yet (hidden in mist). */
+export interface MistZone {
+  x: number;
+  z: number;
+  radius: number;
+}
+
+const SIZE = 256;
+/** How far the mist field reaches beyond the map bounds (world units). */
+const MARGIN = 60;
+/** Width of the soft mist band along the map border (world units, measured inwards). */
+const BORDER_WIDTH = 18;
+
+/**
+ * Soft mist over the borders of the map and over areas that are not generated yet. A small blurred density texture in
+ * world space; every lit material mixes towards the sky colour by that density (with slowly drifting wisps), so
+ * tiles, trees, water and grass fade out together.
+ */
+export class Mist {
+  /** Overall strength, 0..1. */
+  strength = uniform(1);
+  private origin = uniform(vec2(0, 0));
+  private extent = uniform(1);
+  private data = new Uint8Array(SIZE * SIZE);
+  readonly texture: THREE.DataTexture;
+
+  constructor(private ctx: Ctx) {
+    this.texture = new THREE.DataTexture(this.data, SIZE, SIZE, THREE.RedFormat, THREE.UnsignedByteType);
+    this.texture.magFilter = this.texture.minFilter = THREE.LinearFilter;
+    this.texture.wrapS = this.texture.wrapT = THREE.ClampToEdgeWrapping;
+    this.texture.generateMipmaps = false;
+    this.texture.needsUpdate = true;
+  }
+
+  /** Describe the visible world: mist along the border of `bounds` and inside each zone. */
+  setRegion(bounds: { minX: number; maxX: number; minZ: number; maxZ: number }, zones: MistZone[] = []) {
+    const minX = bounds.minX - MARGIN, minZ = bounds.minZ - MARGIN;
+    const extent = Math.max(bounds.maxX - bounds.minX, bounds.maxZ - bounds.minZ) + MARGIN * 2;
+    this.origin.value.set(minX, minZ);
+    this.extent.value = extent;
+
+    const raw = new Float32Array(SIZE * SIZE);
+    for (let j = 0; j < SIZE; j++) {
+      for (let i = 0; i < SIZE; i++) {
+        const x = minX + ((i + 0.5) / SIZE) * extent;
+        const z = minZ + ((j + 0.5) / SIZE) * extent;
+        const inside = Math.min(x - bounds.minX, bounds.maxX - x, z - bounds.minZ, bounds.maxZ - z);
+        let m = 1 - smoothstep(0, BORDER_WIDTH, inside);
+        for (const zone of zones) {
+          const d = Math.hypot(x - zone.x, z - zone.z);
+          m = Math.max(m, 1 - smoothstep(zone.radius * 0.45, zone.radius, d));
+        }
+        raw[j * SIZE + i] = m;
+      }
+    }
+    const soft = boxBlur(boxBlur(raw, SIZE, 3), SIZE, 3);
+    for (let o = 0; o < raw.length; o++) this.data[o] = Math.round(Math.min(1, soft[o]) * 255);
+    this.texture.needsUpdate = true;
+  }
+
+  /** TSL: mist density (0..1) at a world x/z vec2 node, with slowly drifting wisps. */
+  density(worldXZ: any) {
+    const { ctx } = this;
+    const base = texture(this.texture, worldXZ.sub(this.origin).div(this.extent)).r;
+    const drift = ctx.wind.direction.mul(ctx.wind.localTime.mul(0.6));
+    const wisp = texture(ctx.noises.perlin, worldXZ.mul(0.035).add(drift)).r;
+    // the thick middle stays solid, the thin edges get wispy
+    const wispy = base.mul(float(0.7).add(wisp.mul(0.6))).clamp(0, 1);
+    return mix(wispy, base, base.mul(base)).mul(this.strength);
+  }
+
+  /** TSL: blend a colour node into the mist colour (the sky) by the density at the fragment. */
+  apply(colorNode: any) {
+    const sky = this.ctx.fog.color;
+    const haze = mix(sky, vec3(1), 0.3);
+    return mix(colorNode, haze, this.density(positionWorld.xz));
+  }
+}
+
+const smoothstep = (a: number, b: number, x: number) => {
+  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+};
+
+function boxBlur(src: Float32Array, n: number, radius: number): Float32Array {
+  const tmp = new Float32Array(n * n);
+  const out = new Float32Array(n * n);
+  const w = radius * 2 + 1;
+  for (let y = 0; y < n; y++)
+    for (let x = 0; x < n; x++) {
+      let s = 0;
+      for (let k = -radius; k <= radius; k++) s += src[y * n + Math.min(n - 1, Math.max(0, x + k))];
+      tmp[y * n + x] = s / w;
+    }
+  for (let x = 0; x < n; x++)
+    for (let y = 0; y < n; y++) {
+      let s = 0;
+      for (let k = -radius; k <= radius; k++) s += tmp[Math.min(n - 1, Math.max(0, y + k)) * n + x];
+      out[y * n + x] = s / w;
+    }
+  return out;
+}
