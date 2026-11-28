@@ -62,7 +62,7 @@
       "Resource": "*",
       "Condition": {"StringEquals": {
         "aws:RequestTag/Application": "TobiishiPreview",
-        "ec2:CreateAction": ["CreateVpc", "CreateSubnet", "CreateRouteTable", "CreateSecurityGroup", "CreateVpcEndpoint"]
+        "ec2:CreateAction": ["CreateVpc", "CreateSubnet", "CreateRouteTable", "CreateSecurityGroup", "CreateVpcEndpoint", "AuthorizeSecurityGroupIngress", "AuthorizeSecurityGroupEgress"]
       }}
     },
     {
@@ -124,6 +124,28 @@
       "Effect": "Allow",
       "Action": ["rds:CreateDBSubnetGroup", "rds:ModifyDBSubnetGroup", "rds:DeleteDBSubnetGroup", "rds:CreateDBInstance", "rds:AddTagsToResource", "rds:RemoveTagsFromResource"],
       "Resource": "arn:aws:rds:eu-west-1:216740421823:subgrp:team15-tobiishi-pr-*"
+    },
+    {
+      "Sid": "PreviewRdsManagedSecret",
+      "Effect": "Allow",
+      "Action": ["secretsmanager:CreateSecret", "secretsmanager:TagResource"],
+      "Resource": "arn:aws:secretsmanager:eu-west-1:216740421823:secret:rds!*"
+    },
+    {
+      "Sid": "DescribeRdsAndSecretsKmsKeys",
+      "Effect": "Allow",
+      "Action": "kms:DescribeKey",
+      "Resource": [
+        "arn:aws:kms:eu-west-1:216740421823:key/a0412945-789c-491d-9cd5-65b1cb384e00",
+        "arn:aws:kms:eu-west-1:216740421823:key/feac58cf-c9c3-4876-9ede-f185cf574d1f"
+      ]
+    },
+    {
+      "Sid": "GrantRdsStorageKeyToAws",
+      "Effect": "Allow",
+      "Action": "kms:CreateGrant",
+      "Resource": "arn:aws:kms:eu-west-1:216740421823:key/a0412945-789c-491d-9cd5-65b1cb384e00",
+      "Condition": {"Bool": {"kms:GrantIsForAWSResource": "true"}}
     },
     {
       "Sid": "PreviewIamRoles",

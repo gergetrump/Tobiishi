@@ -10,6 +10,7 @@ Owner: Codex
 - First reviewed deployment built the app, assumed the scoped role, initialized the remote state, and began applying PR #6. It stopped on missing VPC child-resource, S3 bucket ACL, EventBridge tag-read, and API Gateway tag permissions after creating some resources. Updated the checked-in permission policy and the role for a retry against the same state key.
 - The second reviewed run advanced network/API creation and stopped only on an additional S3 bucket metadata read (`GetBucketWebsite`). Broadened read-only access to preview buckets while retaining bucket-name scoping; updated the role for another retry. The same Terraform state continues to track partial resources.
 - The third reviewed run created the CloudFront distribution and more network/API resources. It exposed multi-resource IAM checks for security group rules, VPC endpoints, an RDS subnet group, and API stage tagging. Updated the role policy for those exact dependent resources; the preview stack remains incomplete.
+- The fourth reviewed run advanced to RDS creation and security group rules. AWS requires tag-on-create permission for the generated rule resources and KMS/Secrets Manager access for the managed RDS master password. Added those scoped permissions after checking the AWS RDS documentation; retry and verification remain open.
 - Open: complete the first preview deployment, verify the synthetic PDF flow, and clean up the preview on PR close. A partial PR #6 stack exists until the retry or teardown completes.
 
 ## 2026-11-28 — Pull request preview pipeline
