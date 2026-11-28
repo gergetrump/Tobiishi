@@ -1,70 +1,56 @@
-# Study groups · MVP and AWS architecture
+# Tobiishi MVP status and roadmap
 
-## What the demo should prove
+Updated 2026-11-28. This is the current MVP tracker. The [backend deployment checklist](../../docs/backend-deployment-checklist.md) covers infrastructure and release steps.
 
-One member uploads a lecture PDF. A second member sees the same lecture level without uploading a copy. They open it, answer a short question, earn a course badge and appear on that level on the study map. A nonmember cannot browse or download the materials. Only the uploader can delete their file.
+## What the MVP should prove
 
-Start with one group, two member accounts and one lecture PDF. Once that flow works, add one exercise sheet with a linked hint and one past exam that exposes a missing topic. Use reviewed fixtures to develop these views while AWS and document processing are being set up.
+One study-group member uploads a lecture PDF. The system extracts its content, proposes source-backed knowledge items and a topic level, and an authorized reviewer publishes them. A second member can use the published level, check its source pages, and retrieve the same published knowledge through read-only MCP. A nonmember cannot access the group's material or knowledge. Then repeat with an exercise sheet and a past exam.
 
-## AWS services
+## What works on testing
 
-| Service | Responsibility |
+| Area | Current status |
 | --- | --- |
-| EC2 | Small CPU instance running the web app and API, plus a separate worker process for PDF parsing and Bedrock. Serve the browser app and API from the same origin. |
-| S3 | One private bucket per environment. Store each uploaded document once per upload under a generated group/document key. Authorized members read the same object. Use short-lived presigned URLs where needed. [S3 presigned URLs](https://docs.aws.amazon.com/AmazonS3/latest/userguide/using-presigned-url.html) |
-| RDS PostgreSQL | Store app identity links, groups, memberships, uploads, jobs, editable topics, map levels, exam gaps, attempts and badges. Keep the database private and restrict connections to the app host. |
-| Amazon Bedrock | Classify topics, summarize lecture content, and propose questions and hints as structured output. Call from the worker using its AWS role. Start with an event-approved EU inference profile and verify it with a small synthetic request. [Nova Lite model card](https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-amazon-nova-lite.html) |
-| Cognito user pool, if approved | Issue application identities. Verify availability and permissions early. Provision basic accounts via the Cognito console or admin API if approved. Otherwise use seeded backend accounts for the demo. See the [account plan](AWS_ARCHITECTURE.md#basic-account-creation). |
-| CloudWatch Logs, if available | Track job failures and deployment issues using document and job IDs. Keep document contents and credentials out of logs. |
+| Accounts and profiles | App-owned Cognito sign-up, sign-in and password reset screens, email confirmation, profile onboarding, avatars and session persistence. A full live sign-up with a team-controlled inbox remains an acceptance check. |
+| Groups and access | Group creation, expiring invite links, automatic invite handoff, member rosters and uploader/member permissions. PostgreSQL stores memberships and owner roles. Cognito supplies verified identity. |
+| Course configuration | Owners can edit a group's name, description and ordered topics. Members can read them. Topic UUIDs and configuration revisions support future reviewed AI changes. Basic course API routes are available. |
+| Materials | Members can see the configured topics, upload PDFs up to 50 MiB directly to private S3, see categories and status in the explorer, and download files. Only the uploader can delete a file. Live tests covered cross-account access, deletion, the 50 MiB boundary and rejection just above it. |
+| Processing handoff | Finalized uploads record a queued job in PostgreSQL. S3 invokes the existing testing worker Lambda on object creation or copy. The worker routes lecture, exercise and exam notifications to placeholders. It does not claim jobs or extract content. |
+| Deployment | The testing frontend is served by CloudFront and private S3. Its FastAPI backend runs on Lambda and HTTP API Gateway with private RDS PostgreSQL and CloudWatch logs. At this review, testing branch `9c0ab13` was current and the API reported backend revision `d1dfc44` and healthy readiness. |
 
-Use `eu-west-1`, sponsor-approved sizes and the `team15-` resource prefix. See [AWS guidelines](../AWS_GUIDELINES.md). A PostgreSQL jobs table is enough for the first worker. Add SQS if separate workers or queue management become necessary. An S3 bucket alone does not enforce group membership.
+[Testing site](https://d2trqxtvcco5u3.cloudfront.net/) · [Backend runbook](../../backend/README.md) · [Verified 50 MiB deployment](https://github.com/gergetrump/Tobiishi/actions/runs/46176713819)
 
-## Group and file permissions
+## Missing MVP work, in order
 
-- Creating a named group creates a group row and an owner membership in one transaction. The course page is a route such as `/groups/:id`, rendered from those records.
-- Owners update settings and invite friends. MVP assumption: an invitation is a single-use, expiring link. An authenticated recipient redeems it. If an invite is tied to an email, verify the recipient's email before accepting.
-- Members can view the map, upload and download. Before any group read or file access, the API checks the authenticated user's membership for that group. Enforce uploader-only deletion server-side, including when the requester owns the group.
-- Keep originals private. Issue authorized downloads with short expiry and avoid exposing S3 keys as an access mechanism. For the first demo, uploading through the API is fine and makes size/type validation simple. If adding direct S3 uploads, issue a unique key and enqueue processing only after an authenticated finalize call verifies the upload.
-- Deleting a file hides it immediately, removes its derived content or marks it for regeneration, and schedules object deletion. A worker must check the file still exists logically before publishing. Any already issued download URL can remain valid until its expiry.
-
-## Topic setup and upload jobs
-
-The owner can enter topics manually or request an AI draft from a syllabus or uploaded material. An AI draft stays editable in settings. Editing topics keeps stable IDs where possible. A review or reclassification action can update relations after major edits. New files get a visible `queued → processing → ready/failed` status. Poll that status in the UI.
-
-| Upload | What the worker does | What the map shows |
+| Priority | Missing slice | Acceptance check |
 | --- | --- | --- |
-| Lecture | Extract page-indexed PDF text. Match to existing topics and produce sections, cited explanations and a few answerable checkpoint questions. | A lecture level with a dedicated page, readable source references and a short quiz. |
-| Exercises and solutions | Extract questions and optional solutions. Match each question to relevant lecture/topic IDs. Draft hints that lead students back to those lectures. Keep answers out of the pre-attempt response. | A distinct exercise level. Track attempts, elapsed time and hints used. Award completion from correctness with any scoring weights deferred. |
-| Past exam | Extract required topics with page references. Compare against a compact topic coverage summary. Mark uncertain matches for review and deduplicate gap records by topic. | Unlinked islands for missing topics. When new lecture material demonstrably covers a gap, link the island to the new level. |
+| 1 | **Execute uploaded-file jobs.** Implement the worker and the three category handlers. Add bounded retries, status updates and recovery for a job whose event arrives before database finalization. | Upload a synthetic lecture and see the job move from queued to processing and then to a saved draft or a visible failure. Replaying the event does not duplicate the result. |
+| 2 | **Extract and generate source-backed proposals.** Extract page-indexed text, match topics by stable IDs, and draft knowledge items, concept links, explanations and checks. Use Bedrock for generation after proving the approved model works from the worker role. | A lecture produces useful items with verifiable citations to original page numbers. Unparseable or unsupported material produces an actionable failure. |
+| 3 | **Review and publish.** Add storage, API and UI for draft proposals, owner review, and publication. Persist the published knowledge graph and course island revision together. | A reviewer can edit and approve a draft. A second member sees the published revision. Unpublished drafts never appear in ordinary reads or MCP. Reprocessing and deletion cannot publish stale content. |
+| 4 | **Read the graph and course island.** Build the group knowledge and level views. Show source references and connect one lecture level to a checkpoint. Then add exercise and exam views. | Two members open the same published topic level and its source. Exercise hints link to the right topics, and exam gaps appear as proposals with citations. |
+| 5 | **Read-only MCP.** Expose search and retrieval for published group knowledge through the same membership checks. Verify authentication with the intended external MCP client. | A member's client retrieves the published items and citations. A nonmember is denied. No mutation tools are exposed. |
+| 6 | **Release acceptance.** Run the live two-account onboarding and end-to-end course flow, verify failure and retry behavior, and approve a production promotion. | The complete flow passes in testing with a known frontend and backend revision and a tested rollback procedure. |
 
-Use one worker with three handlers. Keep one processing version per document, make retries safe with unique job IDs and upserts or atomic replacement, and commit derived content together with the ready status. Limit file size and page count. Treat extracted text as untrusted input. Validate model output and render structured sections as text or sanitized markup. For the MVP, review a handful of generated questions and links before presenting them. Page references support users checking the originals.
+### Pipeline outputs
 
-## Map and student state
-
-The API returns shared levels and links plus the requesting user's attempts and badges. Use stable IDs and simple 2D positions so adding a lecture does not move every node. Show newly uploaded lectures as revealed and exam gaps as islands. Store the last level each member opens. Within this group, clicking an avatar shows the member's display profile and course badges. Keep raw attempts, answers and timing private to the student. For the first demo, use a simple map with a clickable node and one badge rule.
-
-## First API and data slice
-
-| API | Minimum behavior |
+| Upload type | First useful output |
 | --- | --- |
-| `POST /groups`, `GET /groups/{id}` | Create group with owner or return group details after membership check. |
-| `POST /groups/{id}/invites`, `POST /invites/accept` | Issue invitation as owner and redeem as an authenticated recipient. |
-| `POST /groups/{id}/documents` | Accept a lecture PDF and return document ID and queued status. |
-| `GET /groups/{id}/documents/{docId}` | Return status to members. Use a separate authorized download action. |
-| `DELETE /groups/{id}/documents/{docId}` | Allow the uploader to remove their own file. |
-| `GET /groups/{id}/map`, `GET /groups/{id}/levels/{levelId}` | Return published content, member positions and badge summaries. |
-| `POST /groups/{id}/levels/{levelId}/attempts` | Grade one simple question server-side and grant an idempotent badge. |
+| Lecture | Page-indexed text, topic matches, concept items and links, a cited explanation and a small checkpoint draft. |
+| Exercises and solutions | Questions and separately stored solutions, links to relevant topics, and hints that avoid exposing answers before an attempt. |
+| Past exam | Assessed topics and possible coverage gaps with page references. The reviewer confirms uncertain matches and merges duplicates. |
 
-Start tables: `users`, `groups`, `memberships`, `invites`, `topics`, `documents`, `jobs`, `levels`, `attempts`, `badges`, and `member_positions`. Add exercise links and exam gaps when their handlers land. Carry the group ID through all course-owned records. Validate that child records belong to the same group at every lookup.
+A single worker with three handlers fits the current shape. Use finalized database jobs as the source of truth. S3 notifications can arrive before the API commits a job or can be delivered more than once. Make job claims and proposal writes idempotent, and add a bounded retry or reconciliation path for pending work. Confirm the document is still active before saving or publishing a result. Keep the original PDF private and attach provenance such as material ID, page and topic ID to every proposed item.
 
-## Three-person split and build order
+## AWS options for PDF extraction and AI
 
-1. **Backend and AWS** verifies sponsor access, creates private storage and database, and implements group membership, upload and job status. Start with local PostgreSQL if RDS setup delays development.
-2. **Frontend and UX** builds the group shell, upload status, map and lecture/checkpoint flow against agreed JSON fixtures. Integrate one end-to-end lecture before adding views.
-3. **AI and learning content** prepares three authorized or synthetic sample PDFs, builds the lecture handler and validates page references and answers. Add exercise hints next and exam gaps after that.
+1. **Text-based PDFs:** Start with a local PDF parser in the Lambda worker to extract text by page and retain source coordinates where needed. Test lecture slides and exercise sheets first. Define page, runtime and memory bounds separately from the 50 MiB upload limit. Preserve the original file in S3 for reference.
+2. **Scanned PDFs:** Add asynchronous [Amazon Textract text detection](https://docs.aws.amazon.com/textract/latest/APIReference/API_StartDocumentTextDetection.html) as a fallback if the event account grants access. It can extract page-associated text from documents in S3. Retrieve results after completion. Review parsing quality for equations, diagrams, or low-confidence text before using them for generation.
+3. **Course-specific generation:** Send bounded, page-labeled excerpts and the group's existing topics to [Amazon Bedrock Converse](https://docs.aws.amazon.com/bedrock/latest/userguide/conversation-inference.html). Start with one lecture prompt and validate the proposed JSON and every source reference in the app. `eu.amazon.nova-lite-v1:0` returned `ACTIVE` from `eu-west-1` in the event account on 2026-11-28. A control-plane lookup confirms the profile exists. Worker-role invocation, networking, sponsor permissions and output quality still need a synthetic smoke test. The [Nova Lite model card](https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-amazon-nova-lite.html) lists model-native structured outputs as unsupported, so schema validation belongs in the app for this candidate.
+4. **Direct PDF input and agent integration:** Bedrock also has a [Nova PDF-input example](https://docs.aws.amazon.com/bedrock/latest/userguide/bedrock-runtime_example_bedrock-runtime_DocumentUnderstanding_AmazonNova_section.html). Evaluate it on a small authorized sample when image or layout understanding matters and check the selected model's document limits. For the first end-to-end slice, use explicit worker stages and one model call per bounded chunk. Later, an agent can propose topic edits or invoke approved read tools through a tool interface. The owner reviews the proposed patch and its revision before publication.
 
-First integration test: create a group, invite a second account, upload once, and open the lecture from both accounts. Try a download as a nonmember and deletion as the second account, then pass the quiz and verify the badge persists after reload. Use fixture-backed content if Bedrock is unavailable. Keep cloud resources small and record verification before opening the demo to others.
+Before the first Bedrock integration, give the worker least-privilege S3, database and approved inference access. Confirm the network path and EU inference destinations from Ireland. Treat document text and model output as untrusted inputs and keep both out of logs. Log job IDs, duration, status and token counts. Limit pages, chunks and output tokens. OCR adds per-page usage and model generation adds token usage, so start with small synthetic samples. See the [event AWS guidelines](../AWS_GUIDELINES.md) and [geographic inference requirements](https://docs.aws.amazon.com/bedrock/latest/userguide/geographic-cross-region-inference.html).
 
-## Open decisions
+## Scope decisions
 
-Confirm the repo URL, deployment owner, sponsor access for Cognito, Bedrock and RDS, and which PDFs may be shared. This plan assumes a single demo environment while the first slice is built. No infrastructure has been provisioned.
+- Keep the first demo to one group, two members, one lecture and one reviewed topic level. Extend to exercises and exams once that path works.
+- Keep quizzes, badges and visible member positions as demo enhancements after source-backed publication and read access work.
+- Personal profile, learning-personality and experimental graph storage exist. The individual memory graph is outside the current MVP.
