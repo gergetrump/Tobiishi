@@ -6,16 +6,16 @@ The [GitHub workflow](../../../.github/workflows/preview.yml) builds the exact P
 
 ## One-time setup before enabling the workflow
 
-An AWS administrator must provision a versioned, private S3 Terraform state bucket with server-side encryption and an OIDC deployment role. This repository uses GitHub's immutable OIDC subject prefix, so the role must trust only `repo:gergetrump@135437968/Tobiishi@1475613083:environment:preview` with audience `sts.amazonaws.com`. The role needs the preview stack's Terraform operations plus read/write/delete of `previews/pr-*.tfstate` and their `.tflock` objects. Scope resource creation to the `team15-tobiishi-pr-` prefix where AWS supports resource-level permissions. GitHub Actions needs repository variables:
+The private, encrypted, versioned state bucket `team15-tobiishi-preview-state-216740421823` exists. An AWS administrator must provision the OIDC deployment role. The [trust policy](oidc-trust-policy.json) uses this repository's immutable GitHub subject and accepts only the protected `preview` environment with audience `sts.amazonaws.com`. Attach a separately reviewed IAM permission policy for the preview stack's Terraform operations and read/write/delete of `previews/pr-*.tfstate` and their `.tflock` objects. Scope resource creation to the `team15-tobiishi-pr-` prefix where AWS supports resource-level permissions. GitHub Actions needs repository variables:
 
 | Variable | Value |
 | --- | --- |
 | `PREVIEW_AWS_ROLE_ARN` | ARN of that preview deployment role |
-| `PREVIEW_STATE_BUCKET` | Existing versioned Terraform state bucket |
+| `PREVIEW_STATE_BUCKET` | `team15-tobiishi-preview-state-216740421823` |
 | `PREVIEW_COGNITO_USER_POOL_ID` | Existing user pool ID (`eu-west-1_ImaKPs6Jl` in current infrastructure) |
 | `PREVIEW_COGNITO_CLIENT_ID` | App client ID authorized for preview sign-in |
 
-Do not configure long-lived AWS keys in GitHub. Do not point the state bucket variable at an empty replacement for an existing preview state: Terraform would then see no resources to update or destroy. The workflow checks the AWS account and state bucket before applying. Configure the `preview` GitHub environment with required reviewers if PR authors are not all trusted to run Terraform with the deployment role. Fork PRs do not deploy. The preview role should not be able to edit the main/production stack.
+Do not configure long-lived AWS keys in GitHub. Do not point the state bucket variable at an empty replacement for an existing preview state: Terraform would then see no resources to update or destroy. The workflow checks the AWS account and state bucket before applying. The static `preview` GitHub environment **must** require approval from `gergetrump` for each deployment and disallow administrator bypass; the workflow checks these settings before requesting AWS credentials. It is configured that way as of 28 November 2026. Each PR push starts a new workflow run and requires a new approval. PR code and Terraform receive AWS credentials only after approval of that run. Fork PRs do not deploy. The preview role should not be able to edit the main/production stack.
 
 The current AWS event account's Bedrock model access, quotas, IAM permissions, VPC endpoint support, and capacity for multiple small RDS instances must be checked before activation. Every open preview has its own RDS instance, endpoints, and CloudFront distribution, so limit concurrent previews to what the account can support. This buys simple, strong isolation at the cost of slower startup and per-PR AWS charges. Preview databases and buckets are destroyed without final snapshots when a PR closes.
 

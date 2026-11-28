@@ -10,6 +10,16 @@ Owner: Codex preview agent
 - Checks: Normal and preview Vite builds passed. Terraform formatting and YAML parsing passed. Terraform validation passed in a temporary mirror-backed directory with an empty archive placeholder; regular provider download did not finish locally. No AWS apply or live preview because the team account credentials, preview state bucket, and deploy role are unavailable in this workspace.
 - Open: provision the state bucket and scoped OIDC role; confirm Bedrock access, preview account quotas, and first live synthetic PDF. Each open preview uses its own RDS instance, VPC endpoints, and CloudFront distribution, so keep concurrent previews low.
 
+## 2026-11-28 — Protect preview deployment credentials
+
+Owner: Codex preview agent
+
+- Configured the GitHub `preview` environment to require an explicit approval by the repository owner and disallow administrator bypass. Added a workflow guard that verifies this protection and the exact PR head before AWS credentials are requested; cleanup checks the same protection. This keeps PR-controlled Terraform behind a per-run approval gate.
+- Files: `.github/workflows/preview.yml`, `infra/terraform/preview/README.md`, `docs/worklog.md`.
+- Checks: read back the GitHub environment API and confirmed `required_reviewers` includes `gergetrump` and `can_admins_bypass` is false. Workflow YAML parsing, trust-policy JSON parsing, guard query, and Git whitespace checks passed.
+- Added a checked-in trust policy for the preview role. The repository owner created the private, encrypted, versioned state bucket and configured repository variables for that bucket and the preview Cognito pool/client outside this branch. The scoped permission policy and role remain to be reviewed and provisioned. No AWS resources were created by this agent.
+- Open: the scoped AWS OIDC role and live preview are still unconfigured.
+
 ## 2026-11-28 — Agent guidance
 
 Owner: Codex

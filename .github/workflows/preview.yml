@@ -44,6 +44,13 @@ jobs:
         with:
           terraform_version: '1.11.4'
           terraform_wrapper: false
+      - name: Require reviewed preview environment
+        run: |
+          curl -fsS https://api.github.com/repos/gergetrump/Tobiishi/environments/preview \
+            | jq -e '(.can_admins_bypass == false) and
+              ([.protection_rules[] | select(.type == "required_reviewers") |
+                .reviewers[]?.reviewer.login] | index("gergetrump") != null)'
+          test "$(git rev-parse HEAD)" = "${{ github.event.pull_request.head.sha }}"
       - name: Build application
         run: |
           test -n "$TF_VAR_cognito_client_id"
@@ -118,6 +125,12 @@ jobs:
         with:
           terraform_version: '1.11.4'
           terraform_wrapper: false
+      - name: Require reviewed preview environment
+        run: |
+          curl -fsS https://api.github.com/repos/gergetrump/Tobiishi/environments/preview \
+            | jq -e '(.can_admins_bypass == false) and
+              ([.protection_rules[] | select(.type == "required_reviewers") |
+                .reviewers[]?.reviewer.login] | index("gergetrump") != null)'
       - run: backend/package.sh
       - uses: aws-actions/configure-aws-credentials@e3dd6a429d7300a6a4c196c26e071d42e0343502
         with:
