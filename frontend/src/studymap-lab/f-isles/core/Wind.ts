@@ -1,7 +1,8 @@
 import { vec2, Fn, texture, uniform } from "three/tsl";
 import type { Ctx } from "../context";
+import { remapClamp } from "./Weather";
 
-/** Scrolling perlin wind. `offsetNode(position.xy)` returns a vec2 push in the wind direction. */
+/** Scrolling perlin wind; its strength follows the weather.  `offsetNode(position.xy)` returns a vec2 push in the wind direction. */
 export class Wind {
   angle = Math.PI * 0.6;
   direction = uniform(vec2(Math.sin(this.angle), Math.cos(this.angle)));
@@ -28,6 +29,7 @@ export class Wind {
   }
 
   update() {
+    this.strength.value = remapClamp(this.ctx.weather.wind.value, 0, 1, 0.1, 1);
     this.localTime.value += this.ctx.ticker.deltaScaled * this.timeFrequency * this.strength.value;
   }
 }
