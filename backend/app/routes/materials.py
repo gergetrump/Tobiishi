@@ -89,7 +89,7 @@ def upload(
             if existing.get("ChecksumSHA256") != checksum:
                 raise HTTPException(status_code=409, detail="That upload key already identifies a different PDF.") from exc
         conn.execute(
-            "INSERT INTO processing_jobs VALUES (%s, 'queued') ON CONFLICT DO NOTHING",
+            "INSERT INTO processing_jobs(material_id,status) VALUES (%s, 'queued') ON CONFLICT DO NOTHING",
             (material_id,),
         )
         job = conn.execute(
@@ -127,12 +127,14 @@ def delete_material(group_id: UUID, material_id: UUID, claims: Identity):
         sub = claims["sub"]
         require_member(conn, group_id, sub)
         row = conn.execute(
-            """SELECT object_key, deleted_at FROM materials
+            """SELECT object_key, deleted_at, course_id FROM materials
                WHERE id = %s AND group_id = %s AND uploader_sub = %s FOR UPDATE""",
             (material_id, group_id, sub),
         ).fetchone()
         if row is None:
             raise HTTPException(status_code=404, detail="Material not found or you are not its uploader.")
+        if row['course_id'] is not None:
+            raise HTTPException(status_code=409, detail="Course knowledge sources are retained with their citations and cannot be deleted.")
         if row["deleted_at"] is None:
             aws_client("s3").delete_object(Bucket=os.environ["MATERIALS_BUCKET"], Key=row["object_key"])
             conn.execute("UPDATE materials SET deleted_at = now() WHERE id = %s", (material_id,))

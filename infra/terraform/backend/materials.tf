@@ -23,6 +23,31 @@ resource "aws_iam_role_policy" "material_objects" {
   })
 }
 
+resource "aws_iam_role_policy" "pipeline_materials" {
+  name = "${local.prefix}-pipeline-materials"
+  role = aws_iam_role.function["pipeline"].name
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect   = "Allow"
+      Action   = ["s3:GetObject"]
+      Resource = "${aws_s3_bucket.materials.arn}/materials/*"
+    }]
+  })
+}
+
+resource "aws_s3_bucket_cors_configuration" "materials" {
+  bucket = aws_s3_bucket.materials.id
+
+  cors_rule {
+    allowed_headers = ["content-type", "x-amz-checksum-sha256", "if-none-match"]
+    allowed_methods = ["PUT", "POST", "GET", "HEAD"]
+    allowed_origins = ["https://d2trqxtvcco5u3.cloudfront.net", "http://localhost:5173"]
+    expose_headers  = ["ETag", "x-amz-checksum-sha256"]
+    max_age_seconds = 300
+  }
+}
+
 data "aws_prefix_list" "s3" {
   name = "com.amazonaws.eu-west-1.s3"
 }
@@ -48,11 +73,17 @@ resource "aws_vpc_endpoint" "s3" {
       Resource  = ["${aws_s3_bucket.materials.arn}/materials/*", "${aws_s3_bucket.materials.arn}/uploads/*"]
       Condition = { ArnEquals = { "aws:PrincipalArn" = aws_iam_role.function["api"].arn } }
       }, {
+      Effect    = "Allow"
+      Principal = "*"
+      Action    = ["s3:GetObject"]
+      Resource  = "${aws_s3_bucket.materials.arn}/materials/*"
+      Condition = { ArnEquals = { "aws:PrincipalArn" = aws_iam_role.function["pipeline"].arn } }
+      }, {
       Effect      = "Allow"
       Principal   = "*"
       Action      = "s3:*"
       NotResource = [aws_s3_bucket.materials.arn, "${aws_s3_bucket.materials.arn}/*"]
-      Condition   = { ArnNotEquals = { "aws:PrincipalArn" = aws_iam_role.function["api"].arn } }
+      Condition   = { ArnNotEquals = { "aws:PrincipalArn" = [aws_iam_role.function["api"].arn, aws_iam_role.function["pipeline"].arn] } }
     }]
   })
   tags = { Name = "${local.prefix}-s3" }
@@ -78,16 +109,6 @@ resource "aws_s3_bucket_notification" "materials" {
   }
 
   depends_on = [aws_lambda_permission.material_created]
-}
-
-resource "aws_s3_bucket_cors_configuration" "materials" {
-  bucket = aws_s3_bucket.materials.id
-
-  cors_rule {
-    allowed_origins = ["https://d2trqxtvcco5u3.cloudfront.net"]
-    allowed_methods = ["POST"]
-    allowed_headers = ["Content-Type"]
-  }
 }
 
 resource "aws_s3_bucket_lifecycle_configuration" "staging_uploads" {

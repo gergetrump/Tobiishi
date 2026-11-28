@@ -57,7 +57,7 @@
 - [x] Applied PostgreSQL schema revision 3. Health reports `e7a651a` and readiness confirms database connectivity through testing CloudFront.
 - [x] Verified live testing-client sign-in, demo cohort claims, wrong-client and ID-token denial, three-user group/course access and removal, private document isolation, and idempotent PDF upload with a queued job and authorized download. Temporary test Cognito users were removed.
 - [ ] Verify email delivery and confirmation with team-controlled inboxes. Synthetic test accounts exercised sign-in without sending email.
-- [ ] Connect the queued document jobs to the custom processor, then implement review, publication and MCP. New S3 uploads trigger the category placeholder. Jobs stay queued until extraction is implemented.
+- [ ] Deploy and verify graph migration 008, the labelled-course processor, review/publication APIs and optional MCP configuration. Preserve the group explorer and direct staging-upload flow; assign explicit course and source labels before extraction. Verify minute-scheduled recovery alongside S3 category notifications and retain assigned source PDFs.
 - [ ] Approve production promotion once the testing slice is verified.
 
 Personal profile, learning-personality and experimental graph documents are private per Cognito subject. They are separate from published course knowledge. Their versioned JSON API is in the backend runbook.

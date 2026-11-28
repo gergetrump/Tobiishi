@@ -19,13 +19,19 @@ One study-group member uploads a lecture PDF. The system extracts its content, p
 
 [Testing site](https://d2trqxtvcco5u3.cloudfront.net/) · [Backend runbook](backend/README.md) · [Verified 50 MiB deployment](https://github.com/gergetrump/Tobiishi/actions/runs/46176713819)
 
+## Knowledge graph backend in review
+
+[PR #2](https://github.com/gergetrump/Tobiishi/pull/2) implements the graph backend on `feature/knowledge-graph`: bounded PDF processing with durable retries, cited item and relationship proposals, atomic graph publication, hybrid retrieval, bounded Bedrock research, and optional read-only MCP. It preserves the existing material explorer and direct S3 uploads. All 60 tests, Python 3.12/Lambda packaging, and Terraform validation passed in CI.
+
+This is implementation in review, not a testing deployment or completion of the full island demo. The remaining rollout includes reviewed migration 008 and infrastructure changes, approved model access and live PDF quality checks, frontend integration by its owner, and target-client MCP OAuth setup. Any current group member, including the uploader, may review and publish graph proposals; group configuration editing remains owner-only.
+
 ## Missing MVP work, in order
 
 | Priority | Missing slice | Acceptance check |
 | --- | --- | --- |
 | 1 | **Execute uploaded-file jobs.** Implement the worker and the three category handlers. Add bounded retries, status updates and recovery for a job whose event arrives before database finalization. | Upload a synthetic lecture and see the job move from queued to processing and then to a saved draft or a visible failure. Replaying the event does not duplicate the result. |
 | 2 | **Extract and generate source-backed proposals.** Extract page-indexed text, match topics by stable IDs, and draft knowledge items, concept links, explanations and checks. Use Bedrock for generation after proving the approved model works from the worker role. | A lecture produces useful items with verifiable citations to original page numbers. Unparseable or unsupported material produces an actionable failure. |
-| 3 | **Review and publish.** Add storage, API and UI for draft proposals, owner review, and publication. Persist the published knowledge graph and course island revision together. | A reviewer can edit and approve a draft. A second member sees the published revision. Unpublished drafts never appear in ordinary reads or MCP. Reprocessing and deletion cannot publish stale content. |
+| 3 | **Review and publish.** Add storage, API and UI for draft proposals, review, and publication. Persist the published knowledge graph and course island revision together. | A reviewer can edit and approve a draft. A second member sees the published revision. Unpublished drafts never appear in ordinary reads or MCP. Reprocessing and deletion cannot publish stale content. |
 | 4 | **Read the graph and course island.** Build the group knowledge and level views. Render lecture pages first, then add exercise placement, detached supplemental levels, and island-wide exam walkthroughs. | Two members open the same published lecture page and its source. Verify the exercise and exam placement and content against the examples below. |
 | 5 | **Track individual progress in the group.** Add a short assessment to each level, record completion, award badges, and show them on member avatars. | A member passes a lecture assessment and an exercise level and earns the distinct badges. A second group member can identify them as someone to ask for help by opening their avatar on the map. |
 | 6 | **Read-only MCP.** Expose search and retrieval for published group knowledge through the same membership checks. Verify authentication with the intended external MCP client. | A member's client retrieves the published items and citations. A nonmember is denied. No mutation tools are exposed. |

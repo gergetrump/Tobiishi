@@ -99,14 +99,15 @@ resource "aws_vpc_endpoint" "secrets" {
 }
 
 resource "aws_iam_role_policy_attachment" "vpc" {
-  for_each   = toset(["api", "migrate"])
+  for_each   = toset(["api", "pipeline", "migrate"])
   role       = aws_iam_role.function[each.value].name
   policy_arn = "arn:aws:iam::aws:policy/service-role/AWSLambdaVPCAccessExecutionRole"
 }
 
 resource "aws_iam_role_policy" "database_access" {
-  name = "${local.prefix}-db-connect"
-  role = aws_iam_role.function["api"].name
+  for_each = toset(["api", "pipeline"])
+  name     = "${local.prefix}-db-connect"
+  role     = aws_iam_role.function[each.value].name
   policy = jsonencode({
     Version = "2012-10-17"
     Statement = [{

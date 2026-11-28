@@ -68,6 +68,51 @@ Owner: Codex
 - Updated the account workspace, profile prompt, group screen and frontend guide. The API still handles eligibility and one-time redemption.
 - Checks: Vite production build, Git whitespace, and simulated new and returning user invite journeys passed.
 
+## 2026-11-28 — Document objective graph retrieval
+
+Owner: Codex
+
+- Added an objective knowledge graph section to `README.md` with the agreed retrieval flow, preserving the requested wording and order. Marked it as planned behavior because the repository is still a scaffold.
+- Added the proposed frontend interface to `README.md`, explicitly marking it as a proposal owned by the frontend teammate.
+- Files: `README.md`, `docs/worklog.md`.
+- Checks: reviewed the Markdown heading and fenced text block; confirmed the flow matches the requested wording and order. `git diff --check` passed.
+- Open: remaining backend design decisions and implementation. A teammate summary will be requested after the design interview.
+
+## 2026-11-28 — Objective knowledge graph team summary
+
+Owner: Codex
+
+- Delegated a plain-language feature summary to an agent, reviewed the draft, and added a README link so teammates can find the agreed behavior and technical rationale.
+- The summary distinguishes existing infrastructure on the remote branches from planned graph work, records frontend ownership, and explains PostgreSQL/pgvector and RDS choices.
+- Files: `docs/objective-knowledge-graph.md`, `README.md`, `docs/worklog.md`.
+- Checks: reviewed the agreed decisions and existing remote infrastructure; verified Markdown fences, local links, the exact retrieval flow, and the repository source reference. Whitespace checks and `git diff --check` passed.
+- Open: validate processing runtime, model choices, network/IAM access, search quality, and MCP authentication against the existing infrastructure before implementation.
+
+## 2026-11-28 — Backend runtime evaluation
+
+Owner: Codex
+
+- Delegated an independent comparison of Lambda, managed containers, a hybrid deployment, and EC2, then reviewed and saved the evaluation and linked it from the feature summary.
+- The recommendation retains Lambda for the incremental MVP, with bounded asynchronous PDF jobs. It identifies Fargate as the strongest alternative and keeps asynchronous chat versus streaming as an explicit open product choice.
+- Files: `docs/backend-runtime-evaluation.md`, `docs/objective-knowledge-graph.md`, `docs/worklog.md`.
+- Checks: reviewed the recommendation against the agreed scope, current repository definitions, and official AWS documentation, including Python Web Functions preview status. Markdown fences, local links, repository references, whitespace, and `git diff --check` passed.
+- Open: choose chat transport and measure PDF processing, research latency, recovery, and database pressure before selecting the final processing runtime. No deployment change selected or applied.
+
+## 2026-11-28 — Implement objective knowledge graph backend
+
+Owner: Codex implementation agent; review by Codex
+
+- Created `feature/knowledge-graph` in an isolated worktree from current `origin/testing` at `0e4b3d3`, retaining the existing Cognito, FastAPI/Lambda, RDS, S3, group membership, and deployment patterns.
+- Carried over the reviewed feature summary, runtime evaluation, README additions, and their work log entries without replacing teammate changes.
+- Scope: backend PDF ingestion, reviewed source-backed graph changes, publication, hybrid retrieval, bounded Bedrock research, and optional read-only MCP. Frontend implementation is owned by the teammate.
+- Implemented migration 008 (pgvector/source pages/review batches/items/citations/typed links/publications/leased jobs), strict source-only multimodal Bedrock generation and semantic duplicate comparison, direct checksum-bound S3 upload, revisioned member review/atomic publication, hybrid retrieval, and bounded graph→source→AWS-web research with transient job polling. Existing group uploads wait for explicit course/label assignment; new course creation permits one per group without deleting existing data.
+- Extended only backend APIs/services/tests/docs, Terraform pipeline networking/IAM/PrivateLink/minute schedule, Linux Lambda dependency packaging and pgvector CI. Reused existing Cognito/RDS/S3/Lambda resources. Frontend remains teammate-owned. The parent agent’s designated helper added the optional read-only MCP adapter, resource-bound Cognito verification, OAuth metadata/challenges and signed-token tests.
+- Final review added retrieval of related and recent earlier draft items, allowing relationships across PDF pages before the first batch is published. A two-page ingestion-to-publication regression covers that behavior. Added safe local configuration examples.
+- Integrated concurrent testing work through `9c0ab13` and the subsequent `1393852` and `b57ac09` documentation updates: preserved group configuration, the material explorer, direct staging uploads and S3 category notifications. Renumbered the graph migration after teammate migrations 005–007, preserved their API routes and CORS, and prevented deletion of assigned course source PDFs. Preserved the canonical root MVP roadmap and its AGENTS/README links, and recorded backend implementation as in review rather than deployed.
+- Checks: root independently ran all 60 tests against a fresh disposable PostgreSQL 16 + pgvector 0.8.7 database on Python 3.13: all passed without skips (4.6 seconds), including the merged material explorer/direct-upload tests, source-retention checks, and migrations 001–008. Coverage includes real migrations/application-role publication, atomicity/concurrent replay/stale revisions, source/task identity, hybrid retrieval, PDF native/scanned rendering and cross-page links, AWS adapters, checkpoint retries, semantic draft matching, bounded graph/source/web research, ephemeral private jobs, and signed-token MCP access. Host syntax compilation and whitespace checks passed. CI run 46177538648 passed all 60 tests on Python 3.12, Linux Lambda packaging and native import/render smoke, and Terraform formatting/init/validation after the concurrent upload integration. The resolved Terraform configuration also passed local mirror-backed init/validate without accessing state or AWS. Packaging passed hard Lambda size checks with a 37.06 MiB Linux ZIP (97.59 MiB extracted) and validated all five bundled AWS SDK service models offline.
+- Review: PR #2 targets `testing`; the feature branch preserves concurrent teammate code and documentation. PR #1 was superseded while refreshing an inconsistent hosted mergeability status; neither PR was merged.
+- Final verification: CI on `d4e8577` passed both backend checks and Cognito/hosting validation. The hosted PR still reported a conflict while `origin/testing` was an ancestor of the head and GitHub’s generated merge tree matched the head exactly; this hosted status needs confirmation before merging.
+- Open: validate account model access/quotas, PrivateLink/IAM, S3 browser upload, representative course/scanned PDF quality, retrieval latency/cost and target-client Cognito MCP OAuth before deployment activation. MCP uses an explicit optional resource-bound OAuth configuration and trusted public Cognito signing keys; it is disabled until configured. No frontend implementation, infrastructure apply, live model call or production promotion was performed.
 ## 2026-11-28 — Study group configuration
 
 Owner: Codex
@@ -126,3 +171,12 @@ Owner: Codex
 
 - Updated `ROADMAP.md` with per-level assessments, individual group progress, completion badges, and avatar interactions for finding peer help. Implementation remains open.
 - Checked Markdown links and Git whitespace.
+
+## 2026-11-28 — Resolve knowledge graph PR documentation conflicts
+
+Owner: Codex
+
+- Merged current `testing` at `08d0f98` into `feature/knowledge-graph`, preserving its renamed `ROADMAP.md`, island pipelines, assessments, badges, and peer-help plans.
+- Resolved README and roadmap conflicts while retaining the graph retrieval flow, teammate summary, frontend ownership, and graph backend review status. Preserved both branches' shared work log entries.
+- Checks: Markdown links/fences, preservation of both roadmap additions, absence of conflict markers, and `git diff --check` passed. Confirmed this synchronization changes documentation only; backend and frontend code are unchanged.
+- Open: verify the pushed PR mergeability status and CI; deployment remains separate.

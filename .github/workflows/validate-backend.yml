@@ -15,7 +15,7 @@ jobs:
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: postgres:16
+        image: pgvector/pgvector:pg16
         env:
           POSTGRES_PASSWORD: local-test
           POSTGRES_DB: tobiishi_test
@@ -34,6 +34,30 @@ jobs:
         env:
           TOBIISHI_TEST_DATABASE_URL: postgresql://postgres:local-test@localhost:5432/tobiishi_test
       - run: backend/package.sh
+      - name: Verify native dependencies in the Lambda runtime
+        run: |
+          python -m zipfile -e backend/.build/api.zip backend/.build/lambda-smoke
+          docker run --rm --platform linux/amd64 \
+            -v "$PWD/backend/.build/lambda-smoke:/var/task:ro" \
+            --entrypoint python public.ecr.aws/lambda/python:3.12 -c '
+          import boto3, jwt, psycopg, pymupdf
+          import app.main, app.worker
+          import botocore.session
+          from cryptography.hazmat.primitives.asymmetric.rsa import generate_private_key
+          for service in ("s3", "rds", "secretsmanager", "bedrock-runtime", "bedrock-agentcore"):
+              boto3.client(service, region_name="eu-west-1", aws_access_key_id="smoke", aws_secret_access_key="smoke")
+          model = botocore.session.get_session().get_service_model("bedrock-agentcore")
+          assert "InvokeWebSearch" in model.operation_names
+          key = generate_private_key(public_exponent=65537, key_size=2048)
+          token = jwt.encode({"sub": "smoke"}, key, algorithm="RS256")
+          assert jwt.decode(token, key.public_key(), algorithms=["RS256"])["sub"] == "smoke"
+          pdf = pymupdf.open()
+          page = pdf.new_page()
+          page.insert_text((30, 30), "Synthetic source: P(A|B) = P(B|A)P(A)/P(B)")
+          restored = pymupdf.open(stream=pdf.tobytes(), filetype="pdf")
+          assert "P(A|B)" in restored[0].get_text()
+          assert restored[0].get_pixmap().tobytes("png").startswith(bytes([137, 80, 78, 71]))
+          print("Lambda PDF rendering, crypto, PostgreSQL, and search SDK verified")'
       - uses: hashicorp/setup-terraform@v4
         with:
           terraform_version: '1.11.4'

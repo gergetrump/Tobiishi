@@ -190,7 +190,9 @@ def create_course(group_id: UUID, body: NameInput, claims: Identity):
     course_id = uuid4()
     with connect() as conn:
         require_owner(conn, group_id, claims["sub"])
-        conn.execute("INSERT INTO courses VALUES (%s, %s, %s)", (course_id, group_id, body.name))
+        if conn.execute("SELECT 1 FROM courses WHERE group_id=%s", (group_id,)).fetchone():
+            raise HTTPException(status_code=409, detail="This study group already has a course.")
+        conn.execute("INSERT INTO courses (id, group_id, name) VALUES (%s, %s, %s)", (course_id, group_id, body.name))
     return {"id": course_id, "name": body.name}
 
 
