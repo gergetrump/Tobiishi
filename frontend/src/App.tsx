@@ -13,6 +13,7 @@ import Groups from "./features/groups/Groups";
 const userPoolId = import.meta.env.VITE_COGNITO_USER_POOL_ID;
 const userPoolClientId = import.meta.env.VITE_COGNITO_CLIENT_ID;
 const configured = Boolean(userPoolId && userPoolClientId);
+const minimumPasswordLength = 8;
 
 if (configured) {
   Amplify.configure({ Auth: { Cognito: { userPoolId, userPoolClientId } } });
@@ -39,7 +40,7 @@ async function sessionClaims(forceRefresh = false): Promise<Claims | undefined> 
 const errors: Record<string, string> = {
   CodeMismatchException: "That code did not match. Check your email and try again.",
   ExpiredCodeException: "That code expired. Request a new code and try again.",
-  InvalidPasswordException: "Use at least 12 characters with uppercase, lowercase, a number, and a symbol.",
+  InvalidPasswordException: `Use at least ${minimumPasswordLength} characters.`,
   LimitExceededException: "Too many requests. Try again in a few minutes.",
   TooManyRequestsException: "Too many requests. Try again in a few minutes.",
   NotAuthorizedException: "We couldn’t verify those details. Check them and try again.",
@@ -294,11 +295,11 @@ export default function App() {
                       {newPassword ? "New password" : "Password"}
                       <input type="password" name="password" required disabled={busy}
                         autoComplete={newPassword ? "new-password" : "current-password"}
-                        minLength={newPassword ? 12 : undefined}
+                        minLength={newPassword ? minimumPasswordLength : undefined}
                         aria-describedby={newPassword ? "password-help" : undefined} />
                     </label>
                   )}
-                  {newPassword && <small id="password-help">Use 12 or more characters with uppercase, lowercase, a number, and a symbol.</small>}
+                  {newPassword && <small id="password-help">Use at least {minimumPasswordLength} characters.</small>}
                   <button type="submit" disabled={busy}>
                     {screen === "verify" ? "Verify email" : screen === "forgot" ? "Send reset code" : newPassword && screen !== "signup" ? "Save new password" : titles[screen]}
                   </button>
