@@ -39,7 +39,7 @@
 
 ## 5. Add the study-material pipeline in small releases
 
-- [ ] **Uploads:** Store one synthetic PDF in private S3 under a server-generated key. Record metadata and a job in PostgreSQL. Verify authorized download, denied cross-group access, and safe retry.
+- [x] **Uploads:** Store one synthetic PDF in private S3 under a server-generated key. Record metadata and a job in PostgreSQL. Verify authorized download, denied cross-group access, and safe retry.
 - [ ] **Worker:** Run a separate systemd service. Claim persisted jobs with bounded retries, extract page references, and call the event-approved EU Bedrock inference profile. Verify status transitions, one completed result per job, and readable failures.
 - [ ] **Review and publication:** Create a source-backed draft, review it, and publish the graph and island revision together. Verify drafts stay private and committed revisions are visible to authorized members.
 - [ ] **Read-only MCP:** Expose only published group data after testing authentication with the intended client. Verify a member can read, a non-member cannot read, and mutation tools are unavailable.
@@ -57,7 +57,7 @@
 - [x] Applied PostgreSQL schema revision 3. Health reports `e7a651a` and readiness confirms database connectivity through testing CloudFront.
 - [x] Verified live testing-client sign-in, demo cohort claims, wrong-client and ID-token denial, three-user group/course access and removal, private document isolation, and idempotent PDF upload with a queued job and authorized download. Temporary test Cognito users were removed.
 - [ ] Verify email delivery and confirmation with team-controlled inboxes. Synthetic test accounts exercised sign-in without sending email.
-- [ ] Connect the queued document jobs to the custom processor, then implement review, publication and MCP. The placeholder worker has no event trigger.
+- [ ] Connect the queued document jobs to the custom processor, then implement review, publication and MCP. New S3 uploads trigger the category placeholder. Jobs stay queued until extraction is implemented.
 - [ ] Approve production promotion once the testing slice is verified.
 
 Personal profile, learning-personality and experimental graph documents are private per Cognito subject. They are separate from published course knowledge. Their versioned JSON API is in the backend runbook.
