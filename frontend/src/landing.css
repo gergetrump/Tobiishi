@@ -130,3 +130,24 @@ body {
   color: #254d39;
   border: 1px solid currentColor;
 }
+
+.demo-workspace {
+  display: grid;
+  gap: 2rem;
+}
+
+.demo-workspace form + form {
+  margin-top: 1.5rem;
+}
+
+.demo-user-id {
+  display: grid;
+  gap: 0.35rem;
+  margin-bottom: 0.9rem;
+}
+
+.demo-workspace :is(input, textarea, select) {
+  box-sizing: border-box;
+  width: 100%;
+  font: inherit;
+}
