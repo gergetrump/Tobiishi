@@ -7,6 +7,8 @@ import { cognitoUserPoolsTokenProvider } from "aws-amplify/auth/cognito";
 import { sharedInMemoryStorage } from "aws-amplify/utils";
 import { useEffect, useState, type FormEvent } from "react";
 import AccountDetails from "./AccountDetails";
+import Profile from "./Profile";
+import Groups from "./features/groups/Groups";
 
 const userPoolId = import.meta.env.VITE_COGNITO_USER_POOL_ID;
 const userPoolClientId = import.meta.env.VITE_COGNITO_CLIENT_ID;
@@ -154,6 +156,12 @@ export default function App() {
         {claims ? (
           <>
             <AccountDetails claims={claims} />
+            {typeof claims.sub === "string" && (
+              <div className="demo-workspace">
+                <Profile subject={claims.sub} />
+                <Groups subject={claims.sub} />
+              </div>
+            )}
             <button disabled={busy} onClick={() => run(async () => {
               await signOut();
               setClaims(undefined);

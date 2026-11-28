@@ -26,3 +26,13 @@ GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
 Call `renderMathInElement` on the content container after it renders. The font packages expose the CSS families `Newsreader Variable`, `Fraunces Variable`, and `Geist Variable`. Use `getDocument` from the same package and worker version. When integrating the full PDF viewer, test representative PDFs and configure any character maps, standard fonts, and WASM assets it needs. The Vite build serves imported library assets from the same site. YouTube embeds and thumbnails still require browser access to YouTube.
 
 Push or merge frontend changes into `testing` to deploy to the testing site. Promote through a PR into `main`. See the [hosting guide](../infra/terraform/hosting/README.md).
+
+## Testing demo
+
+On the testing site, sign in to edit your display name, bio, and profile picture. Save, then use **Reload saved profile** to verify persistence. The app crops the picture to a square and stores a small JPEG in the private profile document.
+
+To test an invitation with two accounts:
+
+1. Have the second account sign in and share its **Your user ID for invitations** value with the group owner.
+2. As the owner, create a study group, select it under **Invite a user**, and enter the second account's ID.
+3. Share the generated invitation link. The second account opens it, signs in, and clicks **Accept invitation**. The group should appear as **Member**.
