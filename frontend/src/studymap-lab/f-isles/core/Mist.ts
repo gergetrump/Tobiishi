@@ -11,9 +11,10 @@ export interface MistZone {
 
 const SIZE = 256;
 /** How far the mist field reaches beyond the map bounds (world units). */
-const MARGIN = 60;
-/** Width of the soft mist band along the map border (world units, measured inwards). */
-const BORDER_WIDTH = 18;
+const MARGIN = 80;
+/** The map border stays completely clear this far beyond the bounds, then thickens into mist over BORDER_WIDTH. */
+const CLEAR_BEYOND = 8;
+const BORDER_WIDTH = 22;
 
 /**
  * Soft mist over the borders of the map and over areas that are not generated yet. A small blurred density texture in
@@ -49,15 +50,15 @@ export class Mist {
         const x = minX + ((i + 0.5) / SIZE) * extent;
         const z = minZ + ((j + 0.5) / SIZE) * extent;
         const inside = Math.min(x - bounds.minX, bounds.maxX - x, z - bounds.minZ, bounds.maxZ - z);
-        let m = 1 - smoothstep(0, BORDER_WIDTH, inside);
+        let m = smoothstep(CLEAR_BEYOND, CLEAR_BEYOND + BORDER_WIDTH, -inside);
         for (const zone of zones) {
           const d = Math.hypot(x - zone.x, z - zone.z);
-          m = Math.max(m, 1 - smoothstep(zone.radius * 0.45, zone.radius, d));
+          m = Math.max(m, 1 - smoothstep(zone.radius * 0.6, zone.radius, d));
         }
         raw[j * SIZE + i] = m;
       }
     }
-    const soft = boxBlur(boxBlur(raw, SIZE, 3), SIZE, 3);
+    const soft = boxBlur(boxBlur(raw, SIZE, 2), SIZE, 2);
     for (let o = 0; o < raw.length; o++) this.data[o] = Math.round(Math.min(1, soft[o]) * 255);
     this.texture.needsUpdate = true;
   }

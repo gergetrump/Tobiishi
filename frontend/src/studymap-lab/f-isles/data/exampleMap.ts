@@ -180,13 +180,22 @@ export function buildExampleMap(): MapData {
   for (const t of tiles) { minX = Math.min(minX, t.x); maxX = Math.max(maxX, t.x); minZ = Math.min(minZ, t.z); maxZ = Math.max(maxZ, t.z); }
   const m = HEX_SIZE * 4;
   void levelsById;
+  // Ungenerated areas: mist over the two largest landmasses that carry no level yet (stand-ins for future courses)
+  const fogZones: MapData["fogZones"] = [];
+  const levelLandmasses = new Set([...levelTile.values()].map((i) => tiles[i].landmass));
+  const spare = [...new Set(tiles.map((t) => t.landmass))].filter((lm) => !levelLandmasses.has(lm));
+  spare.sort((a, b) => tiles.filter((t) => t.landmass === b).length - tiles.filter((t) => t.landmass === a).length);
+  for (const lm of spare.slice(0, 2)) {
+    const land = tiles.filter((t) => t.landmass === lm);
+    const cx = land.reduce((s, t) => s + t.x, 0) / land.length;
+    const cz = land.reduce((s, t) => s + t.z, 0) / land.length;
+    const r = Math.max(...land.map((t) => Math.hypot(t.x - cx, t.z - cz))) + 6;
+    fogZones.push({ x: cx, z: cz, radius: r });
+  }
+
   return {
     tiles, byKey, island: exampleIsland, progress: PROGRESS, available, levelTile, roads, ships: NOTES,
-    // two ungenerated areas: one off the north-east corner, one off the south-west corner
-    fogZones: [
-      { x: maxX - 6, z: minZ + 8, radius: 34 },
-      { x: minX + 10, z: maxZ - 10, radius: 30 },
-    ],
+    fogZones,
     bounds: { minX: minX - m, maxX: maxX + m, minZ: minZ - m, maxZ: maxZ + m },
   };
 }

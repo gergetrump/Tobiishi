@@ -1,6 +1,6 @@
 import * as THREE from "three/webgpu";
 import {
-  Fn, Loop, atan, color, cos, float, fract, fwidth, max, mix, positionWorld, screenUV, sin, smoothstep, step, texture, uniform,
+  Fn, Loop, atan, color, cos, float, fract, fwidth, max, mix, positionWorld, screenUV, select, sin, smoothstep, step, texture, uniform,
   uniformArray, vec2, vec4, viewportTexture,
 } from "three/tsl";
 import { hashBlur } from "three/addons/tsl/display/hashBlur.js";
@@ -108,7 +108,9 @@ export class Water {
       const shore = step(p.shoreEdge, b);
       // rain splashes and ice from the weather
       const weather = waterWeather(ctx);
-      const rainAndIce = max(weather.splashesNode(positionWorld.xz), weather.iceNode(positionWorld.xz, b));
+      // ice only exists when it freezes (its formula divides by the ice ratio)
+      const ice = select(weather.iceRatio.greaterThan(0.0001), weather.iceNode(positionWorld.xz, b), float(0));
+      const rainAndIce = max(weather.splashesNode(positionWorld.xz), ice);
       return max(max(max(ring, shore), this.boatRings()), rainAndIce);
     })();
   }
