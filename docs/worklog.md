@@ -6,8 +6,8 @@ Owner: Codex
 
 - Confirmed the live preview had upload, review, and search but no graph view. Added a bounded, course-scoped published graph read and a visible graph panel. Members can inspect typed relationships, select items, and see citations; unpublished proposals stay out of the graph.
 - Files: `backend/app/routes/knowledge.py`, `backend/app/services/queries.py`, `backend/tests/test_knowledge_retrieval.py`, `backend/README.md`, `frontend/src/features/knowledge/GraphPreview.tsx`, `frontend/src/features/knowledge/PublishedGraph.tsx`, `frontend/src/features/groups/Groups.tsx`, `frontend/src/landing.css`, `infra/terraform/preview/README.md`, `docs/worklog.md`.
-- Checks: four database-backed knowledge retrieval tests passed against disposable PostgreSQL with pgvector. Normal and preview-mode Vite builds passed; the preview bundle contains the graph panel. Python compile, React component review, and Git whitespace checks passed. Reviewed the two documentation edits for the new endpoint and panel.
-- Open: GitHub backend CI, preview deployment approval, and live graph endpoint verification.
+- Checks: four database-backed knowledge retrieval tests passed against disposable PostgreSQL with pgvector. Normal and preview-mode Vite builds passed; the preview bundle contains the graph panel. Python compile, React component review, and Git whitespace checks passed. Reviewed the two documentation edits for the new endpoint and panel. GitHub backend tests, Terraform validation, and preview deployment all passed at `92e417d`. Independent live requests returned that revision from `/api/healthz`, a 401 for the unsigned graph endpoint, and a served JS bundle containing the new graph labels.
+- Open: a signed-in visual check with published sample nodes remains for a group member, because this workspace has no disposable Cognito test account or available browser host. The graph stays empty until a review batch is published.
 
 ## 2026-11-28 — Prepare live preview access
 
