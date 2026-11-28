@@ -6,6 +6,7 @@ import {
 import { hashBlur } from "three/addons/tsl/display/hashBlur.js";
 import type { Ctx } from "../context";
 import type { LandField } from "./LandField";
+import { waterWeather } from "./waterWeather";
 import { DefaultMaterial } from "../material/DefaultMaterial";
 import { WATER_Y } from "../constants";
 
@@ -105,7 +106,10 @@ export class Water {
       const ring = float(1).sub(smoothstep(width.mul(0.5).sub(aa), width.mul(0.5).add(aa), edge)).mul(step(0.01, width)).mul(reach);
 
       const shore = step(p.shoreEdge, b);
-      return max(max(ring, shore), this.boatRings());
+      // rain splashes and ice from the weather
+      const weather = waterWeather(ctx);
+      const rainAndIce = max(weather.splashesNode(positionWorld.xz), weather.iceNode(positionWorld.xz, b));
+      return max(max(max(ring, shore), this.boatRings()), rainAndIce);
     })();
   }
 

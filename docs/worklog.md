@@ -190,3 +190,14 @@ Owner: Claude
 - The example map (`data/exampleMap.ts`, seeded, ~190 tiles, 14 levels) uses the prototype's Island/Level/LevelProgress shapes. Map generation (spline roads between levels) is the next task.
 - Checks: strict `tsc --noEmit` with a scratch config is clean; `npm run build` passes (the lab page is only served by the dev server, as for the earlier lab designs); browser screenshots at several zooms and times of day, narrow phone width with very long text, hover lift and drag pan verified with synthetic pointer events; no console errors. Real-GPU frame rate was not measured (headless runs at the 60 fps vsync cap).
 - Open: ambient sound clips are not shipped (licence unclear), so the map is silent until files are added to `frontend/public/studymap-lab/f/sounds/`; music tracks go in `public/studymap-lab/f/music/` and `playlist.json`; credits still to be added; earlier lab designs (b, d, e) left untouched.
+
+## 2026-11-28 — Hex map: water rebuild, weather, performance
+
+Owner: Claude
+
+- Work now lives on `feature/hexmap-isles` (agents used short-lived worktree branches, merged back; tag `hexmap-water-v1` marks the previous custom water shader).
+- Water rebuilt as a seabed plane plus one transparent surface: foam mask (shore line, thin tapered strokes travelling in towards the land, gentle rings around boats, rain splashes, ice) over a blurred copy of the scene below; foam also casts shadows onto the seabed. Boat wakes behind boats are intentionally not drawn yet.
+- Weather ported: year cycle, weather properties (rain timing, wind, clouds, electric field), wind-driven grass, rain/snow streaks, wind lines, leaves, lightning, and a temporary weather group in the debug bar (`?rain=`, `?snow=`, `?wind=`, `?lightning=`, `?year=`).
+- Performance: cheaper blur loops, pixel budget with adaptive resolution, parallel shader compile during loading. Verified in headless Chrome only; Firefox load time on a visible tab still to be confirmed.
+- Checks: strict `tsc --noEmit` (scratch config) clean after each merge; screenshots at several times of day and with forced rain; no console errors in headless Chrome.
+- Open: Firefox timing, snow ground layer (skipped), ambient sound files and music tracks, credits.
