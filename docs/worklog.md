@@ -211,3 +211,13 @@ Owner: Claude
 - Files: `f-isles/ui/LevelMarkers.ts` (new), `ui/Ui.ts`, `audio/Audio.ts`, `main.ts` (one line), this log. Generator untouched.
 - Checks: strict `tsc --noEmit` (scratch config) clean; `npm run build` passes; headless Chrome with WebGPU: screenshots at desktop and 360 px width with 0/50/100 % and locked levels, a very long title, 14 levels on screen, hover banner on top of neighbouring badges, markers hidden when zoomed far out, Enter calls `onOpen`; no console errors.
 - Open: building tint/windows (`Buildings.ts`) do not update on `setProgress` (needs a rebuild of the world); sounds only judged by code, not by ear; badge font is a system handwriting stack (no font shipped); overlapping rings between very close levels not specially handled.
+
+## 2026-11-29 — Hex map: course-driven generator and slider panel
+
+Owner: Claude
+
+- Research (`docs/hexmap-generation-research.md`) judged the teammate's notes (`frontend/MAP_GENERATION_NOTES.md`): island size from topic count, assets from biome and elevation, roads as an overlay and start/finish marks are valid; a single level chain and per-tile biome rolls are weak; elevation must come before climate and biome.
+- Added `f-isles/data/generateMap.ts`: per course a level graph (lectures left to right with meandering depth, optional exercises branching off a lecture), a landmass grown around that graph, integer elevation with steps of at most one, smooth temperature and moisture fields, a biome table (new `sand` and `snow` biomes), A* roads, then an archipelago arrangement (clusters, gaps, one outlier from 5 courses). Deterministic from the seed.
+- Added `ui/MapControls.ts`: course-count slider and seed (regenerate by reload, state kept in the query string) and one progress slider per course (updates rings, cards and unlocks live through `ui.setProgress`). Merged the UI branch (diamond badges, rings, hover banner, sounds).
+- Checks: strict `tsc --noEmit` (scratch config) and `npm run build` pass; the generator was run headless for 1 to 12 courses and several seeds (tile counts 15 to 19 per level, biome mix varies per island); screenshots in headless Chrome with WebGPU showed the islands, roads, ring fill and badges.
+- Open: house tint, windows and flags do not follow live progress (Buildings is built once); a live rebuild instead of a reload on course changes; legibility of locked badges at small zoom; start pointer and finish flag; level spacing tuning (about 15 to 19 tiles per level, target 10 to 16).

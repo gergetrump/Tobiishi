@@ -78,6 +78,16 @@ function progressFor(levels: Level[], pct: number): ProgressByLevel {
   return out;
 }
 
+/** Progress of every level for the given per-course percentages (used to update progress without regenerating). */
+export function progressForMap(map: MapData, progressPct: number[]): ProgressByLevel {
+  const out: ProgressByLevel = {};
+  map.courses?.forEach((c, i) => {
+    const levels = map.island.levels.filter((l) => c.levelIds.includes(l.id));
+    Object.assign(out, progressFor(levels, progressPct[i] ?? 0));
+  });
+  return out;
+}
+
 /* ---------- geometry helpers (distances in hex widths) ---------- */
 
 const SZ = 1 / Math.sqrt(3);

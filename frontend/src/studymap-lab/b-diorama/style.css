@@ -1,0 +1,34 @@
+:root { --cream:#f3ecd9; --ink:#3b3a33; --muted:#7c7a6c; --sage:#8cbf8a; --card:#fffaf0ee; --line:#e2d8bd; }
+* { box-sizing: border-box; }
+html, body { margin:0; height:100%; overflow:hidden; background:var(--cream); color:var(--ink); font:14px/1.4 ui-rounded, "Nunito", system-ui, sans-serif; }
+#app { position:fixed; inset:0; touch-action:none; }
+canvas { display:block; width:100%; height:100%; outline:none; }
+.vignette { position:fixed; inset:0; pointer-events:none; box-shadow: inset 0 0 120px 30px #cfc4a055; }
+.hud { position:fixed; left:16px; top:14px; right:16px; pointer-events:none; display:flex; flex-wrap:wrap; gap:8px 14px; align-items:center; }
+.hud h1 { margin:0; font-size:17px; font-weight:800; letter-spacing:.2px; }
+.legend { display:flex; flex-wrap:wrap; gap:6px; }
+.legend span { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:2px 9px; font-size:12px; max-width:100%; overflow-wrap:anywhere; }
+.legend i { display:inline-block; width:9px; height:9px; border-radius:3px; margin-right:6px; vertical-align:baseline; }
+.hint { position:fixed; left:16px; bottom:12px; color:var(--muted); font-size:12px; pointer-events:none; max-width:calc(100% - 32px); }
+.label { position:fixed; left:0; top:0; pointer-events:none; transform:translate(-50%,-100%); background:var(--card); border:1px solid var(--line); border-radius:9px; padding:2px 8px; font-size:12px; font-weight:700; max-width:150px; text-align:center; overflow-wrap:anywhere; box-shadow:0 2px 8px #6b5f3a22; opacity:0; transition:opacity .15s; will-change:transform; }
+.label.on { opacity:1; }
+.panel { position:fixed; right:16px; top:16px; bottom:16px; width:300px; background:var(--card); border:1px solid var(--line); border-radius:18px; padding:16px; overflow-y:auto; box-shadow:0 10px 30px #6b5f3a30; transform:translateX(120%); transition:transform .25s ease; backdrop-filter:blur(6px); }
+.panel.open { transform:none; }
+.panel h2 { margin:0 28px 4px 0; font-size:19px; overflow-wrap:anywhere; }
+.panel .close { position:absolute; right:10px; top:10px; width:30px; height:30px; border:0; border-radius:10px; background:#0000000a; cursor:pointer; font-size:16px; }
+.panel .sub { color:var(--muted); font-size:12px; margin-bottom:10px; overflow-wrap:anywhere; }
+.panel h3 { margin:14px 0 6px; font-size:12px; text-transform:uppercase; letter-spacing:.6px; color:var(--muted); }
+.bar { height:10px; border-radius:6px; background:#0000000f; overflow:hidden; } .bar b { display:block; height:100%; border-radius:6px; background:var(--sage); }
+.chips { display:flex; flex-wrap:wrap; gap:6px; }
+.chip { border:1px solid var(--line); background:#fff; border-radius:10px; padding:3px 9px; font:inherit; font-size:12px; cursor:pointer; text-align:left; overflow-wrap:anywhere; max-width:100%; }
+.chip:hover { background:#f3ecd9; }
+.levels { display:grid; grid-template-columns:repeat(auto-fill,minmax(34px,1fr)); gap:6px; }
+.lv { height:34px; border-radius:10px; border:1px solid var(--line); display:grid; place-items:center; font-weight:800; color:var(--muted); background:#fff; }
+.lv.done { background:var(--sage); color:#fff; border-color:transparent; }
+.none { color:var(--muted); font-size:12px; }
+@media (max-width: 640px) {
+  .panel { left:10px; right:10px; top:auto; bottom:10px; width:auto; max-height:46vh; transform:translateY(120%); }
+  .panel.open { transform:none; }
+  .hint { display:none; }
+  .hud h1 { font-size:15px; }
+}
