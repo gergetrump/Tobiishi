@@ -58,11 +58,11 @@ resource "aws_cognito_user_pool" "app" {
   }
 
   password_policy {
-    minimum_length    = 12
-    require_lowercase = true
-    require_uppercase = true
-    require_numbers   = true
-    require_symbols   = true
+    minimum_length    = 8
+    require_lowercase = false
+    require_uppercase = false
+    require_numbers   = false
+    require_symbols   = false
   }
 }
 
