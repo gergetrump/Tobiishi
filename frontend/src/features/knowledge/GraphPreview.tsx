@@ -3,7 +3,7 @@ import { api } from "../../api/client";
 import PublishedGraph, { type GraphData } from "./PublishedGraph";
 
 type Course = { id: string; name: string };
-type Material = { id: string; filename: string; status: string; error?: string; next_page: number; total_pages: number };
+type Material = { id: string; filename: string; status: string; attempts: number; error?: string; next_page: number; total_pages: number };
 type Citation = { source_id: string; quote?: string; region?: number[] };
 type ProposalItem = { id: string; action: string; title: string; content: string; citations: Citation[] };
 type Proposal = { items: ProposalItem[]; links: { source_id: string; target_id: string }[]; notices: string[] };
@@ -174,6 +174,7 @@ export default function GraphPreview({ groupId }: { groupId: string }) {
       <button type="button" disabled={busy} onClick={() => run(refresh)}>Refresh processing and review</button>
       <ul>{materials.map(material => <li key={material.id}>{material.filename}: {material.status}
         {material.total_pages ? ` (${Math.min(material.next_page - 1, material.total_pages)}/${material.total_pages} pages processed)` : ""}
+        {material.attempts > 0 && material.status !== "succeeded" ? ` · attempt ${material.attempts}` : ""}
         {material.error && <p role="alert">{material.error}</p>}</li>)}</ul>
       <h4>Review batches</h4>
       {batches.length === 0 && <p>No batches yet.</p>}

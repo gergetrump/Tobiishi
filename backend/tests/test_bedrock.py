@@ -108,6 +108,15 @@ class BedrockTests(TestCase):
             with self.assertRaisesRegex(ValueError,'provided uploaded page'):
                 generate_page(material,1,source,'A supports B.',b'image',[],Budget())
 
+    def test_page_generation_uses_larger_output_only_after_truncation(self):
+        material,source=uuid4(),uuid4()
+        generated=GeneratedPage(transcription='',classification='administrative',items=[],links=[],notices=[])
+        with patch('app.services.generation.structured',side_effect=[
+            ValueError('Model output was truncated; page or answer requires retry/review.'),generated]) as call:
+            _,proposal=generate_page(material,1,source,'Course logistics',b'image',[],Budget())
+        self.assertEqual([entry.kwargs['max_tokens'] for entry in call.call_args_list],[2000,4000])
+        self.assertEqual(proposal.items,[])
+
     def test_no_uncited_or_unsourced_official_solutions(self):
         item={'id':str(uuid4()),'kind':'exercise','title':'Task','content':'Calculate','solution':'42',
               'citations':[{'source_id':str(uuid4()),'quote':'Calculate'}]}

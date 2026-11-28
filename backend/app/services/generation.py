@@ -52,7 +52,12 @@ def generate_page(material_id, number, source_id, native_text, image, candidates
     payload = {'page': number, 'source_id': str(source_id), 'native_text': native_text[:50000],
                'candidates': candidates, 'source_labels': source_labels or {},
                'draft_references': draft_references or []}
-    result = structured(GeneratedPage, EXTRACTION_PROMPT, payload, image=image, budget=budget, max_tokens=4000)
+    try:
+        result = structured(GeneratedPage, EXTRACTION_PROMPT, payload, image=image, budget=budget, max_tokens=2000)
+    except ValueError as exc:
+        if 'Model output was truncated' not in str(exc):
+            raise
+        result = structured(GeneratedPage, EXTRACTION_PROMPT, payload, image=image, budget=budget, max_tokens=4000)
     if len(native_text) > 50000:
         result.notices.append('Native text exceeded the page context limit; visual interpretation may omit details. Review this page.')
     allowed = {str(row['id']): row for row in candidates}
