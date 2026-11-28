@@ -55,11 +55,26 @@ function Workspace({ subject, inviteToken, clearInvite }: {
   const [profileComplete, setProfileComplete] = useState<boolean>();
   const hasInvite = Boolean(inviteToken) || new URLSearchParams(location.search).has("invite");
 
+  const [view, setView] = useState<"profile" | "groups">("profile");
+  useEffect(() => {
+    if (hasInvite) setView("groups");
+  }, [hasInvite]);
+
   return (
     <div className="demo-workspace">
-      <Profile onLoad={setProfileComplete} onSave={() => setProfileComplete(true)} hasInvite={hasInvite} />
       {profileComplete && (
-        <Groups subject={subject} inviteToken={inviteToken} clearInvite={clearInvite} />
+        <nav className="auth-actions" aria-label="Account sections">
+          <button type="button" aria-pressed={view === "profile"} onClick={() => setView("profile")}>Profile</button>
+          <button type="button" aria-pressed={view === "groups"} onClick={() => setView("groups")}>Study groups</button>
+        </nav>
+      )}
+      <div hidden={profileComplete && view === "groups"}>
+        <Profile onLoad={setProfileComplete} onSave={() => setProfileComplete(true)} hasInvite={hasInvite} />
+      </div>
+      {profileComplete && (
+        <div hidden={view !== "groups"}>
+          <Groups subject={subject} inviteToken={inviteToken} clearInvite={clearInvite} />
+        </div>
       )}
     </div>
   );

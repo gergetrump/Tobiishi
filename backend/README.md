@@ -74,3 +74,9 @@ Node weights can represent understanding and edge weights can represent relation
 6. For an app rollback after a compatible migration, reapply the previous vetted package and SHA using the current infrastructure configuration. Keep the schema in place. Review any incompatible change and recovery plan separately.
 
 The hosting stack's ignored `backend.auto.tfvars` sets `testing_api_origin` to the DNS hostname from the backend stack's `api_origin` output. Keep that input in place for future hosting plans.
+
+### Study group configuration
+
+Members can read `GET /api/groups/{group_id}/configuration`. Owners can replace the name, description and ordered topic list with `PUT` at the same path. Send the most recent revision and preserve the UUID of each retained topic. The server assigns the next revision and returns HTTP 409 if another editor has saved since the client read it.
+
+A future AI editor can read the snapshot and propose changes keyed by topic UUID for owner review. This endpoint enforces owner writes, including when a reviewed proposal is submitted. AI access and the review interface are future work.
