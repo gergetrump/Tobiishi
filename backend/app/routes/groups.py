@@ -1,1 +1,254 @@
-# Expose routes for study groups, course settings, invitations, and membership.
+from hashlib import sha256
+from secrets import token_urlsafe
+from typing import Annotated
+from uuid import UUID, uuid4
+
+from fastapi import APIRouter, Depends, HTTPException, Response
+from psycopg.types.json import Jsonb
+from pydantic import BaseModel, Field, StringConstraints, field_validator
+
+from app.auth import access_claims, identity_claims
+from app.db import connect
+
+router = APIRouter(prefix="/api/groups")
+invite_router = APIRouter(prefix="/api/invites")
+Identity = Annotated[dict, Depends(access_claims)]
+
+
+class NameInput(BaseModel):
+    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
+
+
+class InviteInput(BaseModel):
+    user_sub: UUID
+
+
+def require_member(conn, group_id: UUID, sub: str):
+    if not conn.execute(
+        "SELECT 1 FROM study_group_members WHERE group_id = %s AND user_sub = %s",
+        (group_id, sub),
+    ).fetchone():
+        raise HTTPException(status_code=404, detail="Study group not found.")
+
+
+def require_owner(conn, group_id: UUID, sub: str):
+    if not conn.execute(
+        "SELECT 1 FROM study_groups WHERE id = %s AND owner_sub = %s FOR UPDATE",
+        (group_id, sub),
+    ).fetchone():
+        raise HTTPException(status_code=404, detail="Study group not found.")
+
+
+@router.get("")
+def list_groups(claims: Identity):
+    with connect() as conn:
+        return conn.execute(
+            """SELECT g.id, g.name, g.owner_sub FROM study_groups g
+               JOIN study_group_members m ON g.id = m.group_id
+               WHERE m.user_sub = %s ORDER BY g.name, g.id""",
+            (claims["sub"],),
+        ).fetchall()
+
+
+@router.post("", status_code=201)
+def create_group(body: NameInput, claims: Identity):
+    group_id = uuid4()
+    sub = claims["sub"]
+    with connect() as conn:
+        conn.execute("INSERT INTO study_groups (id, name, owner_sub) VALUES (%s, %s, %s)", (group_id, body.name, sub))
+        conn.execute("INSERT INTO study_group_members VALUES (%s, %s)", (group_id, sub))
+    return {"id": group_id, "name": body.name, "owner_sub": sub}
+
+
+class TopicInput(NameInput):
+    id: UUID
+
+
+class GroupConfigurationInput(NameInput):
+    description: str = Field(max_length=4000)
+    topics: list[TopicInput] = Field(max_length=100)
+    revision: int = Field(ge=1, lt=2**63 - 1)
+
+    @field_validator("topics")
+    @classmethod
+    def unique_topic_ids(cls, topics: list[TopicInput]) -> list[TopicInput]:
+        if len({topic.id for topic in topics}) != len(topics):
+            raise ValueError("Topic IDs must be unique.")
+        return topics
+
+
+@router.get("/{group_id}/configuration")
+def get_configuration(group_id: UUID, claims: Identity):
+    with connect() as conn:
+        configuration = conn.execute(
+            """SELECT g.name, g.description, g.topics, g.configuration_revision AS revision
+               FROM study_groups g JOIN study_group_members m ON m.group_id = g.id
+               WHERE g.id = %s AND m.user_sub = %s""",
+            (group_id, claims["sub"]),
+        ).fetchone()
+        if configuration is None:
+            raise HTTPException(status_code=404, detail="Study group not found.")
+        return configuration
+
+
+@router.put("/{group_id}/configuration")
+def update_configuration(group_id: UUID, body: GroupConfigurationInput, claims: Identity):
+    with connect() as conn:
+        require_owner(conn, group_id, claims["sub"])
+        configuration = conn.execute(
+            """UPDATE study_groups
+               SET name = %s, description = %s, topics = %s, configuration_revision = configuration_revision + 1
+               WHERE id = %s AND configuration_revision = %s
+               RETURNING name, description, topics, configuration_revision AS revision""",
+            (body.name, body.description.strip(), Jsonb([topic.model_dump(mode="json") for topic in body.topics]),
+             group_id, body.revision),
+        ).fetchone()
+        if configuration is None:
+            raise HTTPException(status_code=409, detail="Group configuration changed. Reload before saving.")
+        return configuration
+
+
+@router.get("/{group_id}/members")
+def list_members(group_id: UUID, claims: Identity, after: UUID | None = None):
+    with connect() as conn:
+        require_member(conn, group_id, claims["sub"])
+        rows = conn.execute(
+            """SELECT target.user_sub AS id,
+                      target.user_sub = g.owner_sub AS is_owner,
+                      left(profile.document ->> 'displayName', 120) AS display_name,
+                      CASE WHEN profile.document ->> 'picture' LIKE 'data:image/jpeg;base64,%%'
+                                AND length(profile.document ->> 'picture') <= 120000
+                           THEN profile.document ->> 'picture' END AS picture
+               FROM study_group_members target
+               JOIN study_groups g ON g.id = target.group_id
+               JOIN study_group_members viewer ON viewer.group_id = g.id
+               LEFT JOIN user_documents profile ON profile.user_sub = target.user_sub AND profile.kind = 'profile'
+               WHERE target.group_id = %s AND viewer.user_sub = %s AND target.user_sub > %s
+               ORDER BY target.user_sub LIMIT 21""",
+            (group_id, claims["sub"], str(after) if after else ""),
+        ).fetchall()
+    return {"members": rows[:20], "next_cursor": rows[19]["id"] if len(rows) > 20 else None}
+
+
+@router.post("/{group_id}/invites", status_code=204)
+def invite(group_id: UUID, body: InviteInput, claims: Identity):
+    with connect() as conn:
+        require_owner(conn, group_id, claims["sub"])
+        conn.execute(
+            """INSERT INTO study_group_invites (group_id, user_sub)
+               SELECT %s::uuid, %s WHERE NOT EXISTS (
+                   SELECT 1 FROM study_group_members WHERE group_id = %s AND user_sub = %s
+               ) ON CONFLICT DO NOTHING""",
+            (group_id, str(body.user_sub), group_id, str(body.user_sub)),
+        )
+    return Response(status_code=204)
+
+
+@router.post("/{group_id}/invites/accept", status_code=204)
+def accept(group_id: UUID, claims: Identity):
+    sub = claims["sub"]
+    with connect() as conn:
+        # Serialize invitation acceptance and membership removal for this group.
+        conn.execute("SELECT id FROM study_groups WHERE id = %s FOR UPDATE", (group_id,))
+        invite = conn.execute(
+            "DELETE FROM study_group_invites WHERE group_id = %s AND user_sub = %s RETURNING user_sub",
+            (group_id, sub),
+        ).fetchone()
+        if invite:
+            conn.execute("INSERT INTO study_group_members VALUES (%s, %s) ON CONFLICT DO NOTHING", (group_id, sub))
+        else:
+            require_member(conn, group_id, sub)
+    return Response(status_code=204)
+
+
+@router.delete("/{group_id}/members/{user_sub}", status_code=204)
+def remove_member(group_id: UUID, user_sub: UUID, claims: Identity):
+    if str(user_sub) == claims["sub"]:
+        raise HTTPException(status_code=409, detail="The owner must remain a member.")
+    with connect() as conn:
+        require_owner(conn, group_id, claims["sub"])
+        params = (group_id, str(user_sub))
+        conn.execute("DELETE FROM study_group_invites WHERE group_id = %s AND user_sub = %s", params)
+        conn.execute("DELETE FROM study_group_members WHERE group_id = %s AND user_sub = %s", params)
+    return Response(status_code=204)
+
+
+@router.get("/{group_id}/courses")
+def list_courses(group_id: UUID, claims: Identity):
+    with connect() as conn:
+        require_member(conn, group_id, claims["sub"])
+        return conn.execute(
+            """SELECT c.id, c.name FROM courses c
+               JOIN study_group_members m ON m.group_id = c.group_id
+               WHERE c.group_id = %s AND m.user_sub = %s ORDER BY c.name, c.id""",
+            (group_id, claims["sub"]),
+        ).fetchall()
+
+
+@router.post("/{group_id}/courses", status_code=201)
+def create_course(group_id: UUID, body: NameInput, claims: Identity):
+    course_id = uuid4()
+    with connect() as conn:
+        require_owner(conn, group_id, claims["sub"])
+        if conn.execute("SELECT 1 FROM courses WHERE group_id=%s", (group_id,)).fetchone():
+            raise HTTPException(status_code=409, detail="This study group already has a course.")
+        conn.execute("INSERT INTO courses (id, group_id, name) VALUES (%s, %s, %s)", (course_id, group_id, body.name))
+    return {"id": course_id, "name": body.name}
+
+
+class LinkInput(BaseModel):
+    email: Annotated[str, StringConstraints(strip_whitespace=True, max_length=254, pattern=r"^[^@\s]+@[^@\s]+[.][^@\s]+$")] | None = None
+
+
+class AcceptLinkInput(BaseModel):
+    token: Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_-]{43}$")]
+
+
+@router.post("/{group_id}/invite-links", status_code=201)
+def create_invite_link(group_id: UUID, body: LinkInput, claims: Identity):
+    token = token_urlsafe(32)
+    digest = sha256(token.encode()).hexdigest()
+    email = body.email.casefold() if body.email else None
+    with connect() as conn:
+        require_owner(conn, group_id, claims["sub"])
+        conn.execute(
+            """INSERT INTO study_group_invite_links (token_hash, group_id, invited_email, expires_at)
+               VALUES (%s, %s, %s, now() + interval '7 days')""",
+            (digest, group_id, email),
+        )
+    return {"token": token}
+
+
+@invite_router.post("/accept")
+def accept_link(body: AcceptLinkInput, claims: Annotated[dict, Depends(identity_claims)]):
+    digest = sha256(body.token.encode()).hexdigest()
+    sub = claims["sub"]
+    with connect() as conn:
+        link = conn.execute(
+            """SELECT group_id, invited_email, redeemed_by, expires_at > now() AS active
+               FROM study_group_invite_links WHERE token_hash = %s FOR UPDATE""",
+            (digest,),
+        ).fetchone()
+        if not link:
+            raise HTTPException(status_code=404, detail="Invitation link not found.")
+        group_id = link["group_id"]
+        conn.execute("SELECT id FROM study_groups WHERE id = %s FOR UPDATE", (group_id,))
+        if link["redeemed_by"] == sub:
+            require_member(conn, group_id, sub)
+        else:
+            if not link["active"] or link["redeemed_by"]:
+                raise HTTPException(status_code=410, detail="This invitation has expired or was already used.")
+            if link["invited_email"]:
+                email = claims.get("email", "")
+                verified = claims.get("email_verified") in (True, "true")
+                if not verified or email.casefold() != link["invited_email"]:
+                    raise HTTPException(status_code=403, detail="Sign in with the verified email this invitation was made for.")
+            conn.execute(
+                "INSERT INTO study_group_members VALUES (%s, %s) ON CONFLICT DO NOTHING",
+                (group_id, sub),
+            )
+            conn.execute(
+                "UPDATE study_group_invite_links SET redeemed_by = %s WHERE token_hash = %s",
+                (sub, digest),
+            )
+        return conn.execute("SELECT id, name, owner_sub FROM study_groups WHERE id = %s", (group_id,)).fetchone()
