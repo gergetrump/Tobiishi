@@ -1,11 +1,11 @@
 import { Amplify } from "aws-amplify";
 import {
-  confirmResetPassword, confirmSignIn, confirmSignUp, fetchAuthSession, resendSignUpCode,
+  autoSignIn, confirmResetPassword, confirmSignIn, confirmSignUp, fetchAuthSession, resendSignUpCode,
   resetPassword, signIn, signOut, signUp,
 } from "aws-amplify/auth";
 import { cognitoUserPoolsTokenProvider } from "aws-amplify/auth/cognito";
 import { defaultStorage } from "aws-amplify/utils";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import AccountDetails from "./AccountDetails";
 import Profile from "./Profile";
 import Groups from "./features/groups/Groups";
@@ -46,7 +46,29 @@ const errors: Record<string, string> = {
   UsernameExistsException: "This email already has an account. Try signing in or resetting your password.",
 };
 
+function Workspace({ subject, inviteToken, clearInvite }: {
+  subject: string;
+  inviteToken: string;
+  clearInvite: () => void;
+}) {
+  const [profileComplete, setProfileComplete] = useState<boolean>();
+  const [completedOnboarding, setCompletedOnboarding] = useState(false);
+
+  return (
+    <div className="demo-workspace">
+      <Profile onLoad={setProfileComplete} onSave={() => {
+        if (profileComplete === false) setCompletedOnboarding(true);
+        setProfileComplete(true);
+      }} />
+      {profileComplete && (
+        <Groups subject={subject} inviteToken={inviteToken} clearInvite={clearInvite} autoJoin={completedOnboarding} />
+      )}
+    </div>
+  );
+}
+
 export default function App() {
+  const verificationPassword = useRef("");
   const [screen, setScreen] = useState<Screen>("login");
   const [email, setEmail] = useState("");
   const [claims, setClaims] = useState<Claims>();
@@ -100,6 +122,7 @@ export default function App() {
   }, [claims]);
 
   function go(next: Screen, message = "") {
+    if (next !== "verify") verificationPassword.current = "";
     setError("");
     setNotice(message);
     setScreen(next);
@@ -129,6 +152,25 @@ export default function App() {
     setClaims(profile);
   }
 
+  async function finishSignup(step: string) {
+    const password = verificationPassword.current;
+    verificationPassword.current = "";
+    try {
+      const result = step === "COMPLETE_AUTO_SIGN_IN"
+        ? await autoSignIn()
+        : password
+          ? await signIn({ username: email.trim(), password, options: { authFlowType: "USER_SRP_AUTH" } })
+          : undefined;
+      if (result?.isSignedIn) {
+        await loadAccount();
+        return;
+      }
+    } catch {
+      // Account verification has already succeeded. Keep the invite available on sign-in.
+    }
+    go("login", "Email verified. Sign in to continue.");
+  }
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
@@ -139,15 +181,21 @@ export default function App() {
     await run(async () => {
       switch (screen) {
         case "signup": {
-          const result = await signUp({ username, password, options: { userAttributes: { email: username } } });
-          if (result.isSignUpComplete) go("login", "Account created. You can sign in.");
+          const result = await signUp({
+            username, password,
+            options: { userAttributes: { email: username }, autoSignIn: { authFlowType: "USER_SRP_AUTH" } },
+          });
+          if (result.isSignUpComplete || result.nextStep.signUpStep === "COMPLETE_AUTO_SIGN_IN") {
+            await finishSignup(result.nextStep.signUpStep);
+          }
           else go("verify", "Enter the verification code sent to your email.");
           break;
         }
-        case "verify":
-          await confirmSignUp({ username, confirmationCode });
-          go("login", "Email verified. You can sign in.");
+        case "verify": {
+          const result = await confirmSignUp({ username, confirmationCode });
+          await finishSignup(result.nextStep.signUpStep);
           break;
+        }
         case "forgot": {
           try {
             const result = await resetPassword({ username });
@@ -174,7 +222,10 @@ export default function App() {
         case "login": {
           const result = await signIn({ username, password, options: { authFlowType: "USER_SRP_AUTH" } });
           if (result.isSignedIn) await loadAccount();
-          else if (result.nextStep.signInStep === "CONFIRM_SIGN_UP") go("verify", "Verify your email before signing in. You can request a new code.");
+          else if (result.nextStep.signInStep === "CONFIRM_SIGN_UP") {
+            verificationPassword.current = password;
+            go("verify", "Verify your email before signing in. You can request a new code.");
+          }
           else if (result.nextStep.signInStep === "RESET_PASSWORD") go("forgot", "Reset your password before signing in.");
           else if (result.nextStep.signInStep === "CONFIRM_SIGN_IN_WITH_NEW_PASSWORD_REQUIRED") go("temporary");
           else setError("This account requires an additional sign-in step.");
@@ -209,10 +260,7 @@ export default function App() {
           <>
             <AccountDetails claims={claims} />
             {typeof claims.sub === "string" && (
-              <div className="demo-workspace">
-                <Profile />
-                <Groups subject={claims.sub} inviteToken={inviteToken} clearInvite={() => setInviteToken("")} />
-              </div>
+              <Workspace key={claims.sub} subject={claims.sub} inviteToken={inviteToken} clearInvite={() => setInviteToken("")} />
             )}
             <button disabled={busy} onClick={() => run(async () => {
               await signOut();

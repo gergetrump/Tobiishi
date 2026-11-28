@@ -29,10 +29,10 @@ Push or merge frontend changes into `testing` to deploy to the testing site. Pro
 
 ## Testing demo
 
-On the testing site, sign in to edit your display name, bio, and profile picture. Save, then use **Reload saved profile** to verify persistence. The app crops the picture to a square and stores a small JPEG in the private profile document.
+On the testing site, new users are signed in after confirming their email code. Enter a display name to complete the profile. Bio and photo are optional, and a default avatar is shown when there is no photo. Existing users can edit these fields after signing in. Save, then use **Reload saved profile** to verify persistence. The app crops the picture to a square and stores a small JPEG in the private profile document.
 
 To test invitations with two accounts:
 
 1. Create a group and enter the recipient's email under **Invite a user**, or leave the email blank for a single-use link that any signed-in user can redeem. Copy and share the link within seven days.
-2. Open the link in a private browser window. Sign in or create an account. For an email-targeted invite, verify the invited address. Click **Join study group**.
+2. Open the link in a private browser window. Sign in or create an account. For an email-targeted invite, verify the invited address. Complete the profile if prompted to join automatically. An account with a completed profile can click **Join study group**.
 3. Expand **Members** under the group on either account. Expect to see the other account's saved display name and profile picture. Use **Refresh members** after changing a profile or membership.

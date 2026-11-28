@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { api } from "./api/client";
+import placeholder from "./assets/default-avatar.png";
 
 type ProfileDocument = { revision: number; document: Record<string, unknown> };
 const profilePath = "/me/documents/profile";
@@ -28,7 +29,10 @@ async function resizePicture(file: File): Promise<string> {
   }
 }
 
-export default function Profile() {
+export default function Profile({ onLoad, onSave }: {
+  onLoad: (complete: boolean) => void;
+  onSave: () => void;
+}) {
   const [saved, setSaved] = useState<ProfileDocument>();
   const [draft, setDraft] = useState({ displayName: "", bio: "", picture: "" });
   const [busy, setBusy] = useState(true);
@@ -49,7 +53,9 @@ export default function Profile() {
     setError("");
     setNotice("");
     try {
-      load(await api<ProfileDocument>(profilePath));
+      const profile = await api<ProfileDocument>(profilePath);
+      load(profile);
+      onLoad(Boolean(stringField(profile.document.displayName).trim()));
     } catch (failure) {
       setError((failure as Error).message);
     } finally {
@@ -61,13 +67,14 @@ export default function Profile() {
 
   async function save(event: FormEvent) {
     event.preventDefault();
-    if (!saved) return;
+    if (!saved || !draft.displayName.trim()) return;
     setBusy(true);
     setError("");
     setNotice("");
     try {
-      const document = { ...saved.document, ...draft };
+      const document = { ...saved.document, ...draft, displayName: draft.displayName.trim() };
       load(await api<ProfileDocument>(profilePath, "PUT", { revision: saved.revision, document }));
+      onSave();
       setNotice("Profile saved.");
     } catch (failure) {
       setError((failure as Error).message);
@@ -76,18 +83,22 @@ export default function Profile() {
     }
   }
 
+  const incomplete = saved && !stringField(saved.document.displayName).trim();
+
   return (
     <section aria-labelledby="profile-title">
-      <h2 id="profile-title">Your profile</h2>
+      <h2 id="profile-title">{incomplete ? "Complete your profile" : "Your profile"}</h2>
+      {incomplete && <p>Enter a display name to continue. Bio and photo are optional.</p>}
       {saved && (
         <form className="auth-form" onSubmit={save}>
           <label>Display name
-            <input value={draft.displayName} maxLength={120} onChange={event => setDraft({ ...draft, displayName: event.target.value })} />
+            <input required value={draft.displayName} maxLength={120} onChange={event => setDraft({ ...draft, displayName: event.target.value })} />
           </label>
           <label>Bio
             <textarea value={draft.bio} maxLength={1000} onChange={event => setDraft({ ...draft, bio: event.target.value })} />
           </label>
-          {draft.picture.startsWith("data:image/jpeg;base64,") && <img src={draft.picture} alt="Your profile photo" width="96" height="96" />}
+          <img src={draft.picture.startsWith("data:image/jpeg;base64,") ? draft.picture : placeholder}
+            alt={draft.picture ? "Your profile photo" : "Default profile photo"} width="96" height="96" />
           <label>Profile picture
             <input type="file" accept="image/jpeg,image/png,image/webp" disabled={busy} onChange={async event => {
               const file = event.target.files?.[0];
@@ -107,7 +118,7 @@ export default function Profile() {
             }} />
           </label>
           {draft.picture && <button type="button" disabled={busy} onClick={() => setDraft({ ...draft, picture: "" })}>Remove picture</button>}
-          <button disabled={busy}>Save profile</button>
+          <button disabled={busy || !draft.displayName.trim()}>{incomplete ? "Save and continue" : "Save profile"}</button>
         </form>
       )}
       {busy && !saved && <p role="status">Loading profile…</p>}
