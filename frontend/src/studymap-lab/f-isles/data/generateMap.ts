@@ -116,7 +116,7 @@ interface Island1 {
 }
 
 const STEP_U = 3.8;
-const R_COAST = 3.3;
+const R_COAST = 2.9;
 const WATER_T = 0.4;
 
 function generateIsland(levels: Level[], seed: number, T0: number): Island1 {

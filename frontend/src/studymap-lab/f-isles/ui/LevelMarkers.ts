@@ -3,7 +3,7 @@ import { levelState, type LevelState, type MapData } from "../data/types";
 /** First number shown on badges (L1, L2, ... / E1, E2, ...). Set to 0 for zero-indexed names. */
 export const LEVEL_NUMBER_BASE = 1;
 /** Badges and rings are shown while zoom (0 close .. 1 far) is below this; a hovered level always shows. */
-export const MARKER_MAX_ZOOM = 0.6;
+export const MARKER_MAX_ZOOM = 0.85;
 /** Ring radius in world units (a hex tile has size 2). */
 const RING_WORLD_RADIUS = 1.5;
 /** Ring and badge anchor heights above the tile top. */
