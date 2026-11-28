@@ -8,7 +8,7 @@ from psycopg.types.json import Jsonb
 from app.bedrock import Budget, LimitReached, embed
 from app.db import connect
 from app.schemas import Proposal, ResearchRequest
-from app.services.generation import generate_page
+from app.services.generation import draft_references, generate_page
 from app.services.ingestion import load_pdf, page_input
 from app.services.publication import content_hash, normalized, validate_proposal
 from app.services.queries import hybrid_search, vector_literal
@@ -171,13 +171,17 @@ def process_material(job, budget):
                 raise ValueError('Course has no members.')
             # Candidate discovery is source scoped; never uses web evidence.
             query = text[:1500] or material['filename']
-            candidates = hybrid_search(group, course, member['user_sub'], query, limit=15, budget=budget)
+            query_vector = embed(query, budget)
+            candidates = hybrid_search(group, course, member['user_sub'], query,
+                                       embedding=query_vector, limit=15, budget=budget)
             from app.services.queries import get_item
             with connect() as conn:
                 candidates = [get_item(conn, group, course, candidate['id']) for candidate in candidates]
+                references = draft_references(conn, batch['id'], proposal, query_vector)
             source_id = uuid5(material_id, f'page/{number}')
             generated, additions = generate_page(material_id, number, source_id, text, image, candidates, budget,
-                source_labels={k:material[k] for k in ('origin','document_type','filename')})
+                source_labels={k:material[k] for k in ('origin','document_type','filename')},
+                draft_references=references)
             with connect() as conn:
                 fence(conn, 'processing_jobs', 'material_id', material_id, lease)
                 batch = conn.execute('SELECT * FROM proposal_batches WHERE material_id=%s FOR UPDATE', (material_id,)).fetchone()

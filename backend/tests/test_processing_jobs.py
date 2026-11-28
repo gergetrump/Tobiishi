@@ -76,7 +76,7 @@ class ProcessingTests(GraphFixture, TestCase):
             return result,proposal
         with patch('app.worker.load_pdf',side_effect=document),patch('app.worker.hybrid_search',return_value=[]),\
              patch('app.worker.generate_page',side_effect=scanned_generation) as generate,\
-             patch('app.worker.embed',side_effect=[RuntimeError('transient')]):
+             patch('app.worker.embed',side_effect=[VECTOR, RuntimeError('transient')]):
             first = claim('processing_jobs')
             with self.assertRaises(RuntimeError):
                 process_material(first,Budget(seconds=20,calls=50,tokens=100000))
@@ -95,6 +95,49 @@ class ProcessingTests(GraphFixture, TestCase):
             proposal = conn.execute('SELECT status,proposal FROM proposal_batches WHERE material_id=%s',(self.material,)).fetchone()
             self.assertEqual(proposal['status'],'review')
             self.assertEqual(len(proposal['proposal']['items']),1)
+
+    def test_first_upload_links_to_unpublished_items_from_earlier_pages(self):
+        self.queued()
+        texts = ['Conditional probability P(A|B)=P(A and B)/P(B).',
+                 "Bayes' theorem uses conditional probability."]
+        document = pymupdf.open()
+        for text in texts:
+            document.new_page().insert_text((40, 60), text)
+        pdf = document.tobytes()
+        document.close()
+        earlier_id = None
+
+        def generated(schema, instructions, payload, **kwargs):
+            nonlocal earlier_id
+            page = payload['page']
+            citation = {'source_id': payload['source_id'], 'quote': texts[page-1]}
+            if page == 1:
+                self.assertEqual(payload['draft_references'], [])
+                from uuid import uuid5
+                earlier_id = uuid5(self.material, '1/probability')
+                items = [{'temp_id': 'probability', 'kind': 'definition', 'title': 'Conditional probability',
+                          'content': texts[0], 'citations': [citation]}]
+                links = []
+            else:
+                self.assertIn(str(earlier_id), {str(row['id']) for row in payload['draft_references']})
+                items = [{'temp_id': 'bayes', 'kind': 'theorem', 'title': "Bayes' theorem",
+                          'content': texts[1], 'citations': [citation]}]
+                links = [{'source': 'bayes', 'target': str(earlier_id), 'type': 'requires', 'inferred': True,
+                          'rationale': 'The theorem uses the earlier definition.', 'citations': [citation]}]
+            return GeneratedPage.model_validate({'transcription': texts[page-1], 'classification': 'substantive',
+                                                  'items': items, 'links': links, 'notices': []})
+
+        with patch('app.worker.load_pdf', side_effect=lambda _: pymupdf.open(stream=pdf, filetype='pdf')),\
+             patch('app.worker.hybrid_search', return_value=[]), patch('app.worker.embed', return_value=VECTOR),\
+             patch('app.services.generation.structured', side_effect=generated),\
+             patch('app.services.deduplication.hybrid_search', return_value=[]):
+            process_material(claim('processing_jobs'), Budget(seconds=20, calls=50, tokens=100000))
+        response = self.client.post(f'{self.path}/batches/{self.material}/publish', json={'revision': 1})
+        self.assertEqual(response.status_code, 200, response.text)
+        with self.conn() as conn:
+            link = conn.execute('SELECT target_id,type FROM knowledge_links WHERE course_id=%s',
+                                (self.course,)).fetchone()
+        self.assertEqual(link, {'target_id': earlier_id, 'type': 'requires'})
 
     def test_retry_limit_and_manual_retry(self):
         self.queued()
