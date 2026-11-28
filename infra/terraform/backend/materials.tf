@@ -18,7 +18,7 @@ resource "aws_iam_role_policy" "material_objects" {
     Statement = [{
       Effect   = "Allow"
       Action   = ["s3:PutObject", "s3:GetObject", "s3:DeleteObject"]
-      Resource = "${aws_s3_bucket.materials.arn}/materials/*"
+      Resource = ["${aws_s3_bucket.materials.arn}/materials/*", "${aws_s3_bucket.materials.arn}/uploads/*"]
     }]
   })
 }
@@ -45,7 +45,7 @@ resource "aws_vpc_endpoint" "s3" {
       Effect    = "Allow"
       Principal = "*"
       Action    = ["s3:PutObject", "s3:GetObject", "s3:DeleteObject"]
-      Resource  = "${aws_s3_bucket.materials.arn}/materials/*"
+      Resource  = ["${aws_s3_bucket.materials.arn}/materials/*", "${aws_s3_bucket.materials.arn}/uploads/*"]
       Condition = { ArnEquals = { "aws:PrincipalArn" = aws_iam_role.function["api"].arn } }
       }, {
       Effect      = "Allow"
@@ -72,10 +72,35 @@ resource "aws_s3_bucket_notification" "materials" {
 
   lambda_function {
     lambda_function_arn = aws_lambda_function.function["pipeline"].arn
-    events              = ["s3:ObjectCreated:Put"]
+    events              = ["s3:ObjectCreated:Put", "s3:ObjectCreated:Copy"]
     filter_prefix       = "materials/"
     filter_suffix       = ".pdf"
   }
 
   depends_on = [aws_lambda_permission.material_created]
+}
+
+resource "aws_s3_bucket_cors_configuration" "materials" {
+  bucket = aws_s3_bucket.materials.id
+
+  cors_rule {
+    allowed_origins = ["https://d2trqxtvcco5u3.cloudfront.net"]
+    allowed_methods = ["POST"]
+    allowed_headers = ["Content-Type"]
+  }
+}
+
+resource "aws_s3_bucket_lifecycle_configuration" "staging_uploads" {
+  bucket = aws_s3_bucket.materials.id
+
+  rule {
+    id     = "team15-expire-staging-uploads"
+    status = "Enabled"
+    filter {
+      prefix = "uploads/"
+    }
+    expiration {
+      days = 1
+    }
+  }
 }
