@@ -14,6 +14,17 @@ provider "aws" {
   allowed_account_ids = ["216740421823"]
 }
 
+variable "testing_api_origin" {
+  type        = string
+  description = "API Gateway DNS hostname for the testing API."
+  default     = null
+
+  validation {
+    condition     = var.testing_api_origin == null || can(regex("^[a-z0-9]+[.]execute-api[.]eu-west-1[.]amazonaws[.]com$", var.testing_api_origin))
+    error_message = "Use the regional API Gateway hostname without a scheme."
+  }
+}
+
 locals {
   environments = toset(["testing", "production"])
 }
@@ -53,6 +64,34 @@ resource "aws_cloudfront_distribution" "site" {
     domain_name              = each.value.bucket_regional_domain_name
     origin_id                = each.value.id
     origin_access_control_id = aws_cloudfront_origin_access_control.site.id
+  }
+
+  dynamic "origin" {
+    for_each = each.key == "testing" && var.testing_api_origin != null ? [var.testing_api_origin] : []
+    content {
+      domain_name = origin.value
+      origin_id   = "team15-tobiishi-testing-api"
+
+      custom_origin_config {
+        http_port              = 80
+        https_port             = 443
+        origin_protocol_policy = "https-only"
+        origin_ssl_protocols   = ["TLSv1.2"]
+      }
+    }
+  }
+
+  dynamic "ordered_cache_behavior" {
+    for_each = each.key == "testing" && var.testing_api_origin != null ? [var.testing_api_origin] : []
+    content {
+      path_pattern             = "/api/*"
+      target_origin_id         = "team15-tobiishi-testing-api"
+      viewer_protocol_policy   = "https-only"
+      allowed_methods          = ["GET", "HEAD", "OPTIONS", "PUT", "PATCH", "POST", "DELETE"]
+      cached_methods           = ["GET", "HEAD"]
+      cache_policy_id          = "4135ea2d-6df8-44a3-9df3-4b5a84be39ad" # CachingDisabled
+      origin_request_policy_id = "b689b0a8-53d0-40ab-baf2-68738e2966ac" # AllViewerExceptHostHeader
+    }
   }
 
   default_cache_behavior {

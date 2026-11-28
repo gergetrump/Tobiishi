@@ -7,7 +7,7 @@ bundle="$(mktemp -d)"
 trap 'rm -rf "$bundle"' EXIT
 python3 -m pip install --target "$bundle" --platform manylinux2014_x86_64 \
   --implementation cp --python-version 3.12 --only-binary=:all: .
-cp -R app "$bundle/"
+curl -fsS --retry 3 https://truststore.pki.rds.amazonaws.com/eu-west-1/eu-west-1-bundle.pem -o "$bundle/app/rds-ca.pem"
 archive="$PWD/.build/api.zip"
 python3 - "$bundle" "$archive" <<'PY'
 import sys

@@ -29,6 +29,7 @@ locals {
   functions = {
     api      = "app.main.handler"
     pipeline = "app.worker.handler"
+    migrate  = "app.db.migrate"
   }
   archive = "${path.module}/../../../backend/.build/api.zip"
 }
@@ -75,13 +76,29 @@ resource "aws_lambda_function" "function" {
   filename         = local.archive
   source_code_hash = filebase64sha256(local.archive)
   memory_size      = 256
-  timeout          = 10
+  timeout          = each.key == "migrate" ? 30 : 10
 
-  environment {
-    variables = { RELEASE_SHA = var.release_sha }
+  dynamic "vpc_config" {
+    for_each = each.key == "pipeline" ? [] : [1]
+    content {
+      subnet_ids         = [for subnet in aws_subnet.lambda : subnet.id]
+      security_group_ids = [aws_security_group.app.id]
+    }
   }
 
-  depends_on = [aws_iam_role_policy.logs]
+  environment {
+    variables = merge(
+      { RELEASE_SHA = var.release_sha },
+      each.key == "api" ? { MATERIALS_BUCKET = aws_s3_bucket.materials.id } : {},
+      each.key == "pipeline" ? {} : { DB_HOST = aws_db_instance.testing.address },
+      each.key == "migrate" ? {
+        DB_ADMIN_SECRET_ARN = aws_db_instance.testing.master_user_secret[0].secret_arn
+        SECRETS_ENDPOINT    = "https://${aws_vpc_endpoint.secrets.dns_entry[0].dns_name}"
+      } : {}
+    )
+  }
+
+  depends_on = [aws_iam_role_policy.logs, aws_iam_role_policy_attachment.vpc]
 }
 
 resource "aws_apigatewayv2_api" "testing" {
@@ -151,4 +168,47 @@ resource "aws_lambda_permission" "me" {
   function_name = aws_lambda_function.function["api"].function_name
   principal     = "apigateway.amazonaws.com"
   source_arn    = "${aws_apigatewayv2_api.testing.execution_arn}/*/GET/api/me"
+}
+
+
+locals {
+  public_routes = toset(["GET /api/readyz"])
+  group_routes = toset([
+    "GET /api/me/documents/{kind}",
+    "PUT /api/me/documents/{kind}",
+    "GET /api/groups",
+    "POST /api/groups",
+    "POST /api/groups/{group_id}/invites",
+    "POST /api/groups/{group_id}/invites/accept",
+    "DELETE /api/groups/{group_id}/members/{user_sub}",
+    "POST /api/groups/{group_id}/materials",
+    "GET /api/groups/{group_id}/materials/{material_id}",
+    "GET /api/groups/{group_id}/courses",
+    "POST /api/groups/{group_id}/courses",
+  ])
+}
+
+resource "aws_apigatewayv2_route" "ready" {
+  for_each  = local.public_routes
+  api_id    = aws_apigatewayv2_api.testing.id
+  route_key = each.value
+  target    = "integrations/${aws_apigatewayv2_integration.api.id}"
+}
+
+resource "aws_apigatewayv2_route" "groups" {
+  for_each           = local.group_routes
+  api_id             = aws_apigatewayv2_api.testing.id
+  route_key          = each.value
+  target             = "integrations/${aws_apigatewayv2_integration.api.id}"
+  authorization_type = "JWT"
+  authorizer_id      = aws_apigatewayv2_authorizer.cognito.id
+}
+
+resource "aws_lambda_permission" "backend_routes" {
+  for_each      = setunion(local.public_routes, local.group_routes)
+  statement_id  = "team15-route-${substr(sha256(each.key), 0, 12)}"
+  action        = "lambda:InvokeFunction"
+  function_name = aws_lambda_function.function["api"].function_name
+  principal     = "apigateway.amazonaws.com"
+  source_arn    = "${aws_apigatewayv2_api.testing.execution_arn}/*/${replace(replace(each.key, " ", ""), "/[{][^}]+[}]/", "*")}"
 }

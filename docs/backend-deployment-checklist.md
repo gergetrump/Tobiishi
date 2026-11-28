@@ -49,3 +49,13 @@
 - [ ] Keep production data, secrets, artifacts and service permissions scoped to production. Record any planned Cognito pool sharing explicitly.
 - [ ] Obtain milestone approval, then merge `testing` into `main`. Promote the exact backend artifact tested in staging. Apply reviewed production infrastructure and migrations separately where required.
 - [ ] Check production health and readiness, its release SHA, and the authorized and denied smoke flows. Keep the previous release available and verify recovery if a rollback is needed.
+
+## Testing implementation update
+
+- [x] FastAPI health endpoint deployed through testing CloudFront on Lambda and HTTP API Gateway. No existing SSM profile was available. The serverless path replaces checklist steps for the EC2 host, VPC origin and systemd.
+- [x] Added a backend CI workflow for Python, disposable PostgreSQL tests, ZIP packaging and Terraform validation. The state owner applies reviewed plans. See the [backend runbook](../backend/README.md) for deployments and rollback.
+- [ ] Run the group, course, personal document and material smoke tests after the database migration. Keep email-verification status separate from backend testing with synthetic users.
+- [ ] Connect the queued document jobs to the custom processor, then implement review, publication and MCP. The placeholder worker has no event trigger.
+- [ ] Approve production promotion once the testing slice is verified.
+
+Personal profile, learning-personality and experimental graph documents are private per Cognito subject. They are separate from published course knowledge. Their versioned JSON API is in the backend runbook.

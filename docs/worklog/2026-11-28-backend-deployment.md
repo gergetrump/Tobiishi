@@ -12,3 +12,9 @@ Owner: Codex
 
 ## Decisions and follow-up
 - Test the API through CloudFront. Integrate PostgreSQL, course and group routes, and the document workflow in subsequent steps.
+
+## Testing delivery
+- Health deployed through API Gateway and testing CloudFront. The health body reported the first backend commit. The unsigned identity request returned 401, and the placeholder worker returned `not_implemented`.
+- Reviewed the first Lambda, CloudFront, and database plans. The CloudFront change targeted the testing distribution.
+- Implemented private PostgreSQL storage for groups, courses, invitations, and personal JSON documents, plus idempotent PDF intake and queued jobs. The graph schema remains open for experiments.
+- Added backend CI with disposable PostgreSQL, Terraform validation, and a release ZIP. Pipeline execution, review, publication and MCP remain follow-up features.
