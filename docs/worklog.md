@@ -201,3 +201,13 @@ Owner: Claude
 - Performance: cheaper blur loops, pixel budget with adaptive resolution, parallel shader compile during loading. Verified in headless Chrome only; Firefox load time on a visible tab still to be confirmed.
 - Checks: strict `tsc --noEmit` (scratch config) clean after each merge; screenshots at several times of day and with forced rain; no console errors in headless Chrome.
 - Open: Firefox timing, snow ground layer (skipped), ambient sound files and music tracks, credits.
+
+## 2026-11-29 — Hex map: level badges and progress rings
+
+Owner: Claude
+
+- Replaced the plain text chips with hand-drawn style diamond badges (`L<n>` topics, `E<n>` exercises, numbered per kind in course order; `LEVEL_NUMBER_BASE` in `ui/LevelMarkers.ts`, currently 1) and a progress ring per house (SVG overlay: glowing yellow fill, grey translucent blurred remainder with a solid edge, open at the bottom, animated). Hover expands the badge into a black banner `<percent>% : <TITLE>` (nowrap, ellipsis, opens towards the side with room) and shows an enter glyph; Enter opens the hovered (else selected) level through `onOpen` (ignored in inputs/buttons/links; locked levels just open the card). Locked levels are grey. Markers hide beyond `MARKER_MAX_ZOOM` (0.6) unless hovered, off-screen, or while dragging.
+- Public `Ui` API: `setProgress(progress, available?)` (live update, recomputes unlocks), `rebuild(world)` (after map regeneration), `onSound` hook. `AudioSystem.playUi("hover" | "select")` synthesises short WebAudio tones (respects mute); wired in `main.ts`.
+- Files: `f-isles/ui/LevelMarkers.ts` (new), `ui/Ui.ts`, `audio/Audio.ts`, `main.ts` (one line), this log. Generator untouched.
+- Checks: strict `tsc --noEmit` (scratch config) clean; `npm run build` passes; headless Chrome with WebGPU: screenshots at desktop and 360 px width with 0/50/100 % and locked levels, a very long title, 14 levels on screen, hover banner on top of neighbouring badges, markers hidden when zoomed far out, Enter calls `onOpen`; no console errors.
+- Open: building tint/windows (`Buildings.ts`) do not update on `setProgress` (needs a rebuild of the world); sounds only judged by code, not by ear; badge font is a system handwriting stack (no font shipped); overlapping rings between very close levels not specially handled.

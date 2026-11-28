@@ -5,7 +5,7 @@ export const LEVEL_NUMBER_BASE = 1;
 /** Badges and rings are shown while zoom (0 close .. 1 far) is below this; a hovered level always shows. */
 export const MARKER_MAX_ZOOM = 0.6;
 /** Ring radius in world units (a hex tile has size 2). */
-const RING_WORLD_RADIUS = 1.9;
+const RING_WORLD_RADIUS = 1.5;
 /** Ring and badge anchor heights above the tile top. */
 const RING_HEIGHT = 1.1;
 const BADGE_HEIGHT = 0.1;
@@ -26,7 +26,9 @@ export const MARKER_CSS = `
 .sm-badge[data-state=locked] .sm-lbl{color:#4a4845}
 .sm-ban{position:absolute;left:0;top:-14px;height:28px;max-width:0;box-sizing:border-box;overflow:hidden;background:#0b0b0b;color:#fff;
   clip-path:polygon(0 0,100% 3%,98% 100%,0 96%);transition:max-width .22s ease-out;pointer-events:none}
-.sm-badge[data-hover=true] .sm-ban{max-width:min(300px,calc(100vw - 80px))}
+.sm-badge[data-hover=true] .sm-ban{max-width:var(--bw,300px)}
+.sm-badge[data-flip=true] .sm-ban{left:auto;right:0}
+.sm-badge[data-flip=true] .sm-ban span{padding:0 24px 0 18px;text-align:right}
 .sm-ban span{display:block;padding:0 18px 0 24px;line-height:28px;font-size:17px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sm-badge[data-state=locked] .sm-ban{background:#3b3a38;color:#d6d3cd}
 .sm-ring{position:absolute;left:0;top:0;width:0;height:0;will-change:transform;transition:opacity .25s}
@@ -101,12 +103,12 @@ export class LevelMarkers {
         `M${rad * Math.cos(a0)} ${rad * Math.sin(a0)}A${rad} ${rad} 0 1 1 ${rad * Math.cos(a1)} ${rad * Math.sin(a1)}`;
       const common = { fill: "none", pathLength: "100" };
       svg.append(
-        svgEl("path", { ...common, d: arc(r), stroke: "rgba(205,212,225,.38)", "stroke-width": "9", filter: `url(#sm-blur-${tile})` }),
+        svgEl("path", { ...common, d: arc(r), stroke: "rgba(205,212,225,.38)", "stroke-width": "7", filter: `url(#sm-blur-${tile})` }),
         svgEl("path", { ...common, d: arc(r + 4.6), stroke: "rgba(235,240,250,.8)", "stroke-width": "1.3" }),
         svgEl("path", { ...common, d: arc(r - 4.6), stroke: "rgba(235,240,250,.65)", "stroke-width": "1.3" }),
       );
       const fill = svgEl("path", {
-        ...common, class: "fill", d: arc(r), stroke: "#ffd21a", "stroke-width": "7.5", "stroke-linecap": "round",
+        ...common, class: "fill", d: arc(r), stroke: "#ffd21a", "stroke-width": "6", "stroke-linecap": "round",
         "stroke-dasharray": "100 100", "stroke-dashoffset": "100",
       });
       svg.append(fill);
@@ -177,7 +179,13 @@ export class LevelMarkers {
       // Ring radius in the svg is 46 units, so scale = wanted pixel radius / 46
       m.ring.style.transform = `translate(${c.x.toFixed(1)}px,${c.y.toFixed(1)}px) scale(${(px / 46).toFixed(3)})`;
       const b = this.project(t.x, y + BADGE_HEIGHT, t.z);
-      m.badge.style.transform = `translate(${(b.x + px * 0.55).toFixed(1)}px,${(b.y + px * 0.38).toFixed(1)}px)`;
+      const bx = b.x + px * 0.55;
+      m.badge.style.transform = `translate(${bx.toFixed(1)}px,${(b.y + px * 0.38).toFixed(1)}px)`;
+      // Open the banner towards the side with more room, and cap it to that room
+      const room = window.innerWidth;
+      const flip = bx > room - bx;
+      if (flip !== (m.badge.dataset.flip === "true")) m.badge.dataset.flip = String(flip);
+      m.badge.style.setProperty("--bw", `${Math.max(60, Math.min(300, (flip ? bx : room - bx) - 6)).toFixed(0)}px`);
     }
   }
 
