@@ -189,3 +189,12 @@ Owner: Codex
 - Files: the merged application, infrastructure, and documentation history; this work log entry.
 - Checks: merge completed without conflicts; Git whitespace check passed. PR #4 passed both backend test jobs and Cognito/hosting Terraform validation. Production frontend deployment will be checked after the main push.
 - Open: graph backend infrastructure and migration 008 remain undeployed; the main push triggers the existing production frontend workflow. The preview pipeline is separate follow-up work.
+
+## 2026-11-28 — Reconcile final testing documentation
+
+Owner: Codex
+
+- Merged a documentation-only testing commit that arrived while the main promotion PR was running. Removed trailing whitespace from the added map notes.
+- Files: `frontend/MAP_GENERATION_NOTES.md`, `docs/worklog.md`.
+- Checks: reviewed the map notes diff and ran `git diff --check`.
+- Open: none for this documentation merge.
