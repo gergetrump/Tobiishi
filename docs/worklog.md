@@ -1,5 +1,14 @@
 # Work log
 
+## 2026-11-28 — Prepare live preview access
+
+Owner: Codex
+
+- Verified `ai-campus` reaches AWS account `216740421823`. Created the private, encrypted, versioned `team15-tobiishi-preview-state-216740421823` bucket and the exact-subject GitHub OIDC role `team15-tobiishi-preview-deploy`; attached the reviewed preview permission policy. Set the four nonsecret repository variables for state, Cognito, and role. The `preview` GitHub environment requires a reviewer before credentials are issued.
+- Files: `docs/worklog.md`; AWS bucket/role and GitHub repository configuration outside the repository.
+- Checks: AWS STS identity, S3 public-access/encryption/versioning readback, IAM trust and role-policy readback, GitHub variable/environment readback. Nova Pro profile and Titan embeddings report ACTIVE; RDS account quota currently has one instance in use out of 40.
+- Open: run the first reviewed preview deployment, correct any service-specific IAM permission gaps, verify the synthetic PDF flow, and clean up the preview on PR close. No preview stack has been applied yet.
+
 ## 2026-11-28 — Pull request preview pipeline
 
 Owner: Codex preview agent
