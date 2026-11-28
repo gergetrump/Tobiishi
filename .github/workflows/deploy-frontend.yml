@@ -1,0 +1,41 @@
+name: Deploy frontend
+
+on:
+  push:
+    branches: [testing, main]
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: frontend-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      DEPLOY_TARGET: ${{ github.ref_name == 'main' && 'production' || 'testing' }}
+      VITE_COGNITO_AUTHORITY: https://cognito-idp.eu-west-1.amazonaws.com/eu-west-1_ImaKPs6Jl
+      VITE_COGNITO_DOMAIN: https://team15-tobiishi-auth.auth.eu-west-1.amazoncognito.com
+      VITE_COGNITO_CLIENT_ID: ${{ github.ref_name == 'main' && '8qa61bmpn50pbf45e7jk43b5m' || '20shnbm2711p9ahh98mkf6u91e' }}
+      SITE_URL: ${{ github.ref_name == 'main' && 'https://d3w0khtymfj2ih.cloudfront.net/' || 'https://d2trqxtvcco5u3.cloudfront.net/' }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - run: npm ci --prefix frontend
+      - run: npm run build --prefix frontend
+      - uses: aws-actions/configure-aws-credentials@e3dd6a429d7300a6a4c196c26e071d42e0343502
+        with:
+          role-to-assume: arn:aws:iam::216740421823:role/team15-tobiishi-deploy-${{ env.DEPLOY_TARGET }}
+          aws-region: eu-west-1
+      - run: frontend/deploy.sh "$DEPLOY_TARGET"
+      - name: Verify deployed entry point
+        run: |
+          curl --fail --silent --show-error --retry 4 --retry-all-errors "$SITE_URL" -o "$RUNNER_TEMP/deployed-index.html"
+          cmp frontend/dist/index.html "$RUNNER_TEMP/deployed-index.html"

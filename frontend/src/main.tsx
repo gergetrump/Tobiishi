@@ -1,1 +1,4 @@
-// Mount the React application and configure shared frontend providers.
+import { createRoot } from "react-dom/client";
+import App from "./App";
+
+createRoot(document.getElementById("root")!).render(<App />);
