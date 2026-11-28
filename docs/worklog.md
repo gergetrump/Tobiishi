@@ -77,3 +77,11 @@ Owner: Codex
 - Checks: seven PostgreSQL integration tests passed, including member read access, owner-only writes and stale revision conflicts. The Vite build, Terraform validation, whitespace check and simulated tab, invite and owner form checks passed.
 - Reviewed the testing Terraform plan. It adds two API routes and their invoke permissions, and updates the existing Lambda packages.
 - Testing deployed backend revision `179876c` and applied database migration 005. Live synthetic accounts confirmed the saved name, description and topic UUID, stale-write rejection, member read access, and outsider denial.
+
+## 2026-11-28 — Retire the Cognito group display
+
+Owner: Codex
+
+- Confirmed the API uses Cognito for user identity and PostgreSQL for study groups, invitations and permissions. Removed the legacy Cognito group label from the account screen and updated the backend, Cognito and deployment docs.
+- The existing AWS demo group was retained to preserve its assignments. No backend or Terraform changes were required.
+- Checks: reviewed group authorization and token consumers. The frontend build and Git whitespace checks passed.

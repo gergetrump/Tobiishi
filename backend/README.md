@@ -37,7 +37,7 @@ Send a Cognito testing-client access token in `Authorization: Bearer <token>` fo
 | `POST /api/groups/{group_id}/materials` | Upload a PDF of at most 3 MiB as the raw body. Send `Content-Type: application/pdf` and a UUID in `Idempotency-Key`. Reuse that key when retrying the same body. |
 | `GET /api/groups/{group_id}/materials/{material_id}` | Read processing status and obtain a short-lived download URL. |
 
-PostgreSQL group membership is authoritative for access. The existing Cognito demo group is for coarse cohort assignment. Test with an owner, a member and an outsider. The outsider should receive HTTP 404 for resources outside their groups.
+PostgreSQL group membership is authoritative for access. Cognito supplies the authenticated user ID. The app does not use Cognito group claims. Test with an owner, a member and an outsider. The outsider should receive HTTP 404 for resources outside their groups.
 
 ### Private user documents
 
