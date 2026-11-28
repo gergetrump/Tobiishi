@@ -16,12 +16,16 @@ function buildHud(ctx: Ctx) {
   box.style.cssText =
     "position:fixed;left:50%;bottom:12px;transform:translateX(-50%);width:min(560px,calc(100vw - 24px));padding:8px 14px;box-sizing:border-box;" +
     "font:12px/1.4 system-ui,sans-serif;color:#e8e8ea;background:rgba(20,22,26,.72);border-radius:12px;" +
-    "display:flex;align-items:center;gap:12px;user-select:none;z-index:5";
+    "display:flex;flex-direction:column;gap:6px;user-select:none;z-index:5";
   box.innerHTML =
-    '<span style="white-space:nowrap">&#9728; <b data-t style="display:inline-block;min-width:3ch">0.00</b></span>' +
+    '<div style="display:flex;align-items:center;gap:12px"><span style="white-space:nowrap">&#9728; <b data-t style="display:inline-block;min-width:3ch">0.00</b></span>' +
     '<input data-slider type="range" min="0" max="1" step="0.001" value="0" style="flex:1;min-width:0;margin:0" aria-label="Time of day" />' +
     '<label style="white-space:nowrap"><input data-auto type="checkbox" checked /> auto</label>' +
-    '<span data-fps style="white-space:nowrap;min-width:6ch;text-align:right">-- fps</span>';
+    '<span data-fps style="white-space:nowrap;min-width:6ch;text-align:right">-- fps</span></div>' +
+    '<details data-weather style="font-size:11px"><summary style="cursor:pointer;white-space:nowrap">weather <b data-wsum style="font-weight:400;opacity:.7"></b></summary>' +
+    '<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px 10px;margin-top:6px">' +
+    ["rain", "snow", "wind", "lightning"].map((n) => `<label style="min-width:0">${n}<input data-w="${n}" type="range" min="0" max="1" step="0.01" value="0" style="width:100%;margin:0" aria-label="${n}" /></label>`).join("") +
+    '</div><label style="display:block;margin-top:6px;white-space:nowrap"><input data-wauto type="checkbox" checked /> weather auto</label></details>';
   document.body.append(box);
 
   const slider = box.querySelector<HTMLInputElement>("[data-slider]")!;
@@ -40,6 +44,38 @@ function buildHud(ctx: Ctx) {
     apply();
   }
 
+  // Weather debug: sliders pin a property, "weather auto" releases everything
+  const wAuto = box.querySelector<HTMLInputElement>("[data-wauto]")!;
+  const wSum = box.querySelector<HTMLElement>("[data-wsum]")!;
+  const wSliders = [...box.querySelectorAll<HTMLInputElement>("[data-w]")];
+  const weather = ctx.weather;
+  const applyWeather = () => {
+    for (const s of wSliders) {
+      const v = wAuto.checked ? null : Number(s.value);
+      if (s.dataset.w === "lightning") weather.lightningOverride = v;
+      else if (v === null) weather.setOverride(s.dataset.w as "rain", null);
+      else weather.setOverride(s.dataset.w as "rain", v);
+    }
+    if (wAuto.checked) weather.override.strength = 0;
+  };
+  for (const s of wSliders) s.addEventListener("input", () => { wAuto.checked = false; applyWeather(); });
+  wAuto.addEventListener("change", applyWeather);
+  const q = new URLSearchParams(location.search);
+  for (const s of wSliders) {
+    const v = q.get(s.dataset.w!);
+    if (v !== null && v !== "" && !Number.isNaN(Number(v))) { s.value = v; wAuto.checked = false; }
+  }
+  if (!wAuto.checked) {
+    // Only pin what the URL asked for; the other sliders stay automatic
+    for (const s of wSliders) {
+      const v = q.get(s.dataset.w!);
+      if (v === null || v === "") continue;
+      if (s.dataset.w === "lightning") weather.lightningOverride = Number(v);
+      else weather.setOverride(s.dataset.w as "rain", Number(v));
+    }
+    box.querySelector<HTMLDetailsElement>("[data-weather]")!.open = true;
+  }
+
   let last = performance.now(), frames = 0;
   ctx.ticker.events.on("tick", () => {
     if (auto.checked) slider.value = String(ctx.dayCycles.progress);
@@ -49,6 +85,10 @@ function buildHud(ctx: Ctx) {
     if (now - last >= 500) {
       fps.textContent = `${Math.round((frames * 1000) / (now - last))} fps`;
       frames = 0;
+      if (wAuto.checked) {
+        for (const s of wSliders) s.value = String(s.dataset.w === "lightning" ? 0 : Math.max(0, weather[s.dataset.w as "rain"].value));
+      }
+      wSum.textContent = `rain ${weather.rain.value.toFixed(2)} wind ${weather.wind.value.toFixed(2)} ${weather.temperature.value.toFixed(0)}\u00b0`;
       last = now;
     }
   }, 20);
