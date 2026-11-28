@@ -1,13 +1,18 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { api } from "../../api/client";
+import GroupMembers from "./GroupMembers";
 
 type StudyGroup = { id: string; name: string; owner_sub: string };
 
-export default function Groups({ subject }: { subject: string }) {
+export default function Groups({ subject, inviteToken, clearInvite }: {
+  subject: string;
+  inviteToken: string;
+  clearInvite: () => void;
+}) {
   const [groups, setGroups] = useState<StudyGroup[]>([]);
   const [groupName, setGroupName] = useState("");
   const [inviteGroup, setInviteGroup] = useState("");
-  const [inviteSubject, setInviteSubject] = useState("");
+  const [inviteEmail, setInviteEmail] = useState("");
   const [joinId, setJoinId] = useState(() => new URLSearchParams(location.search).get("invite") ?? "");
   const [inviteLink, setInviteLink] = useState("");
   const [busy, setBusy] = useState(true);
@@ -49,7 +54,10 @@ export default function Groups({ subject }: { subject: string }) {
       <h2 id="groups-title">Study groups</h2>
       {groups.length ? (
         <ul>{groups.map(group => (
-          <li key={group.id}>{group.name} ({group.owner_sub === subject ? "Owner" : "Member"})</li>
+          <li key={group.id}>
+            <strong>{group.name}</strong> ({group.owner_sub === subject ? "Owner" : "Member"})
+            <GroupMembers groupId={group.id} subject={subject} />
+          </li>
         ))}</ul>
       ) : <p>{busy ? "Loading groups…" : "No study groups to display."}</p>}
       <form className="auth-form" onSubmit={event => run(event, async () => {
@@ -68,11 +76,13 @@ export default function Groups({ subject }: { subject: string }) {
       {owned.length > 0 && (
         <form className="auth-form" onSubmit={event => run(event, async () => {
           setInviteLink("");
-          await api(`/groups/${selectedGroup}/invites`, "POST", { user_sub: inviteSubject.trim() });
+          const { token } = await api<{ token: string }>(
+            `/groups/${selectedGroup}/invite-links`, "POST", { email: inviteEmail.trim() || null },
+          );
           const link = new URL("/", location.origin);
-          link.searchParams.set("invite", selectedGroup);
+          link.hash = new URLSearchParams({ invite: token }).toString();
           setInviteLink(link.href);
-          setInviteSubject("");
+          setInviteEmail("");
           setNotice("Invitation saved. Share the link with the invited user.");
         })}>
           <h3>Invite a user</h3>
@@ -84,14 +94,29 @@ export default function Groups({ subject }: { subject: string }) {
               {owned.map(group => <option value={group.id} key={group.id}>{group.name}</option>)}
             </select>
           </label>
-          <label>Invitee’s user ID
-            <input required value={inviteSubject} onChange={event => setInviteSubject(event.target.value)} />
+          <label>Invitee’s email (optional)
+            <input type="email" maxLength={254} value={inviteEmail} onChange={event => setInviteEmail(event.target.value)} />
           </label>
-          <button disabled={busy || !inviteSubject.trim()}>Create invitation</button>
+          <p>{inviteEmail.trim() ? "The recipient must verify this email to join." : "Anyone with this link can use it once."} Links expire after seven days.</p>
+          <button disabled={busy}>Create invite link</button>
           {inviteLink && <label>Invitation link<input readOnly value={inviteLink} onFocus={event => event.target.select()} /></label>}
         </form>
       )}
-      <form className="auth-form" onSubmit={event => run(event, async () => {
+      {inviteToken && (
+        <form className="auth-form" onSubmit={event => run(event, async () => {
+          const group = await api<StudyGroup>("/invites/accept", "POST", { token: inviteToken }, "id");
+          setGroups(previous => previous.some(item => item.id === group.id) ? previous : [...previous, group]);
+          clearInvite();
+          const url = new URL(location.href);
+          url.hash = "";
+          history.replaceState(null, "", url);
+          setNotice(`Joined ${group.name}.`);
+        })}>
+          <h3>Study group invitation</h3>
+          <button disabled={busy}>Join study group</button>
+        </form>
+      )}
+      {joinId && <form className="auth-form" onSubmit={event => run(event, async () => {
         await api(`/groups/${encodeURIComponent(joinId.trim())}/invites/accept`, "POST");
         await refresh();
         setJoinId("");
@@ -105,7 +130,7 @@ export default function Groups({ subject }: { subject: string }) {
           <input required value={joinId} onChange={event => setJoinId(event.target.value)} />
         </label>
         <button disabled={busy || !joinId.trim()}>Accept invitation</button>
-      </form>
+      </form>}
       {error && <p role="alert">{error}</p>}
       {notice && <p role="status">{notice}</p>}
     </section>

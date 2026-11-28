@@ -1,13 +1,16 @@
+from hashlib import sha256
+from secrets import token_urlsafe
 from typing import Annotated
 from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, Response
 from pydantic import BaseModel, StringConstraints
 
-from app.auth import access_claims
+from app.auth import access_claims, identity_claims
 from app.db import connect
 
 router = APIRouter(prefix="/api/groups")
+invite_router = APIRouter(prefix="/api/invites")
 Identity = Annotated[dict, Depends(access_claims)]
 
 
@@ -54,6 +57,28 @@ def create_group(body: NameInput, claims: Identity):
         conn.execute("INSERT INTO study_groups VALUES (%s, %s, %s)", (group_id, body.name, sub))
         conn.execute("INSERT INTO study_group_members VALUES (%s, %s)", (group_id, sub))
     return {"id": group_id, "name": body.name, "owner_sub": sub}
+
+
+@router.get("/{group_id}/members")
+def list_members(group_id: UUID, claims: Identity, after: UUID | None = None):
+    with connect() as conn:
+        require_member(conn, group_id, claims["sub"])
+        rows = conn.execute(
+            """SELECT target.user_sub AS id,
+                      target.user_sub = g.owner_sub AS is_owner,
+                      left(profile.document ->> 'displayName', 120) AS display_name,
+                      CASE WHEN profile.document ->> 'picture' LIKE 'data:image/jpeg;base64,%%'
+                                AND length(profile.document ->> 'picture') <= 120000
+                           THEN profile.document ->> 'picture' END AS picture
+               FROM study_group_members target
+               JOIN study_groups g ON g.id = target.group_id
+               JOIN study_group_members viewer ON viewer.group_id = g.id
+               LEFT JOIN user_documents profile ON profile.user_sub = target.user_sub AND profile.kind = 'profile'
+               WHERE target.group_id = %s AND viewer.user_sub = %s AND target.user_sub > %s
+               ORDER BY target.user_sub LIMIT 21""",
+            (group_id, claims["sub"], str(after) if after else ""),
+        ).fetchall()
+    return {"members": rows[:20], "next_cursor": rows[19]["id"] if len(rows) > 20 else None}
 
 
 @router.post("/{group_id}/invites", status_code=204)
@@ -118,3 +143,61 @@ def create_course(group_id: UUID, body: NameInput, claims: Identity):
         require_owner(conn, group_id, claims["sub"])
         conn.execute("INSERT INTO courses VALUES (%s, %s, %s)", (course_id, group_id, body.name))
     return {"id": course_id, "name": body.name}
+
+
+class LinkInput(BaseModel):
+    email: Annotated[str, StringConstraints(strip_whitespace=True, max_length=254, pattern=r"^[^@\s]+@[^@\s]+[.][^@\s]+$")] | None = None
+
+
+class AcceptLinkInput(BaseModel):
+    token: Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_-]{43}$")]
+
+
+@router.post("/{group_id}/invite-links", status_code=201)
+def create_invite_link(group_id: UUID, body: LinkInput, claims: Identity):
+    token = token_urlsafe(32)
+    digest = sha256(token.encode()).hexdigest()
+    email = body.email.casefold() if body.email else None
+    with connect() as conn:
+        require_owner(conn, group_id, claims["sub"])
+        conn.execute(
+            """INSERT INTO study_group_invite_links (token_hash, group_id, invited_email, expires_at)
+               VALUES (%s, %s, %s, now() + interval '7 days')""",
+            (digest, group_id, email),
+        )
+    return {"token": token}
+
+
+@invite_router.post("/accept")
+def accept_link(body: AcceptLinkInput, claims: Annotated[dict, Depends(identity_claims)]):
+    digest = sha256(body.token.encode()).hexdigest()
+    sub = claims["sub"]
+    with connect() as conn:
+        link = conn.execute(
+            """SELECT group_id, invited_email, redeemed_by, expires_at > now() AS active
+               FROM study_group_invite_links WHERE token_hash = %s FOR UPDATE""",
+            (digest,),
+        ).fetchone()
+        if not link:
+            raise HTTPException(status_code=404, detail="Invitation link not found.")
+        group_id = link["group_id"]
+        conn.execute("SELECT id FROM study_groups WHERE id = %s FOR UPDATE", (group_id,))
+        if link["redeemed_by"] == sub:
+            require_member(conn, group_id, sub)
+        else:
+            if not link["active"] or link["redeemed_by"]:
+                raise HTTPException(status_code=410, detail="This invitation has expired or was already used.")
+            if link["invited_email"]:
+                email = claims.get("email", "")
+                verified = claims.get("email_verified") in (True, "true")
+                if not verified or email.casefold() != link["invited_email"]:
+                    raise HTTPException(status_code=403, detail="Sign in with the verified email this invitation was made for.")
+            conn.execute(
+                "INSERT INTO study_group_members VALUES (%s, %s) ON CONFLICT DO NOTHING",
+                (group_id, sub),
+            )
+            conn.execute(
+                "UPDATE study_group_invite_links SET redeemed_by = %s WHERE token_hash = %s",
+                (sub, digest),
+            )
+        return conn.execute("SELECT id, name, owner_sub FROM study_groups WHERE id = %s", (group_id,)).fetchone()

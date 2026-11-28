@@ -145,6 +145,14 @@ export default function App() {
     });
   }
 
+  const readInviteToken = () => new URLSearchParams(location.hash.slice(1)).get("invite") ?? "";
+  const [inviteToken, setInviteToken] = useState(readInviteToken);
+  useEffect(() => {
+    const update = () => setInviteToken(readInviteToken());
+    window.addEventListener("hashchange", update);
+    return () => window.removeEventListener("hashchange", update);
+  }, []);
+  const hasInvite = Boolean(inviteToken) || new URLSearchParams(location.search).has("invite");
   const needsCode = screen === "verify" || screen === "reset";
   const newPassword = screen === "signup" || screen === "reset" || screen === "temporary";
   const needsPassword = screen === "login" || newPassword;
@@ -158,8 +166,8 @@ export default function App() {
             <AccountDetails claims={claims} />
             {typeof claims.sub === "string" && (
               <div className="demo-workspace">
-                <Profile subject={claims.sub} />
-                <Groups subject={claims.sub} />
+                <Profile />
+                <Groups subject={claims.sub} inviteToken={inviteToken} clearInvite={() => setInviteToken("")} />
               </div>
             )}
             <button disabled={busy} onClick={() => run(async () => {
@@ -171,6 +179,9 @@ export default function App() {
         ) : (
           <>
             <h1 id="landing-title">{titles[screen]}</h1>
+            {hasInvite && screen === "login" && (
+              <p>Sign in or create an account to join the study group you were invited to.</p>
+            )}
             {configured ? (
               <>
                 <form key={screen} className="auth-form" onSubmit={submit}>

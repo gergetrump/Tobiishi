@@ -28,7 +28,7 @@ async function resizePicture(file: File): Promise<string> {
   }
 }
 
-export default function Profile({ subject }: { subject: string }) {
+export default function Profile() {
   const [saved, setSaved] = useState<ProfileDocument>();
   const [draft, setDraft] = useState({ displayName: "", bio: "", picture: "" });
   const [busy, setBusy] = useState(true);
@@ -79,9 +79,6 @@ export default function Profile({ subject }: { subject: string }) {
   return (
     <section aria-labelledby="profile-title">
       <h2 id="profile-title">Your profile</h2>
-      <label className="demo-user-id">Your user ID for invitations
-        <input value={subject} readOnly onFocus={event => event.target.select()} />
-      </label>
       {saved && (
         <form className="auth-form" onSubmit={save}>
           <label>Display name

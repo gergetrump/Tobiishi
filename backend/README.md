@@ -27,6 +27,9 @@ Send a Cognito testing-client access token in `Authorization: Bearer <token>` fo
 | `GET /api/readyz` | Verify database connectivity and the schema. |
 | `GET /api/me` | Read your Cognito subject for invitations. |
 | `GET /api/groups`, `POST /api/groups` | List your study groups or create one with `{"name":"Study group"}`. |
+| `GET /api/groups/{group_id}/members` | List member display names and profile photos for a group you belong to. Use the returned `next_cursor` as `?after=` for another page. |
+| `POST /api/groups/{group_id}/invite-links` | As owner, create a seven-day single-use link with an optional `{"email":"member@example.org"}` restriction. |
+| `POST /api/invites/accept` | Accept a link with `{"token":"<invite token>"}`. This route takes the testing-client Cognito **ID token** to verify the recipient's email. |
 | `POST /api/groups/{group_id}/invites` | As owner, invite a user with `{"user_sub":"<their Cognito subject>"}`. |
 | `POST /api/groups/{group_id}/invites/accept` | Accept an invite addressed to you. |
 | `DELETE /api/groups/{group_id}/members/{user_sub}` | As owner, revoke access for a member. |
