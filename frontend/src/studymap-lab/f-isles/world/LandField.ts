@@ -47,7 +47,7 @@ export class LandField {
         const t = map.tiles[ti];
         this.land[o] = 1;
         data[o * 4] = half(t.height / maxH);
-        grass[o] = t.biome === "bare" || t.biome === "rocky" ? 0 : 1;
+        grass[o] = t.biome === "bare" || t.biome === "rocky" || t.biome === "sand" || t.biome === "snow" ? 0 : 1;
       }
     }
 

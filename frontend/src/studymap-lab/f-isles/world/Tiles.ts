@@ -12,6 +12,8 @@ const TINT: Record<string, [number, number, number]> = {
   pines: [0.92, 0.98, 0.9],
   rocky: [0.88, 0.9, 0.95],
   bare: [1.04, 1.0, 0.94],
+  sand: [1.16, 1.04, 0.78],
+  snow: [1.12, 1.15, 1.22],
 };
 
 /** All tiles as one instanced hex-prism mesh; heights and hover lift are applied in the vertex shader. */

@@ -269,6 +269,14 @@ export class Decor {
       case "bare":
         if (rnd() < 0.5) for (const s of scatter(1, 0.4, 1.4, 0.5)) rock(s);
         break;
+      case "sand":
+        if (rnd() < 0.3) for (const s of scatter(1, 0.4, 1.4, 0.5)) rock(s);
+        if (rnd() < 0.12) for (const s of scatter(1, 0.4, 1.2, 0.4)) bush(s);
+        break;
+      case "snow":
+        for (const s of scatter(count(1, 3), 0.3, 1.5, 0.5)) pine(s);
+        if (rnd() < 0.3) for (const s of scatter(1, 0.4, 1.4, 0.5)) rock(s);
+        break;
     }
   }
 

@@ -48,7 +48,7 @@ const PROGRESS: ProgressByLevel = {
   "prob-x": { reading: 0.2, answered: 1, total: 6, firstTry: 1, done: false },
 };
 
-const NOTES: ShipNote[] = [
+export const NOTES: ShipNote[] = [
   { id: "n1", author: "Mara", text: "Drew the eigenvector picture on a napkin and it finally clicked.", at: "2026-11-24T09:12:00Z" },
   { id: "n2", author: "Jonas", text: "Anyone up for the SVD exercises on Thursday evening?", at: "2026-11-25T17:40:00Z" },
   { id: "n3", author: "Lea", text: "Tip: say the conditional probability out loud as 'given that'. Saves me every time.", at: "2026-11-25T20:05:00Z" },

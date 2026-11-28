@@ -11,6 +11,8 @@ export interface Level {
   plannedMin: number;
   /** Level ids that should be finished first; drives the roads. */
   requires: string[];
+  /** Course (island) this level belongs to. */
+  course?: string;
 }
 
 export interface Island {
@@ -32,7 +34,7 @@ export type ProgressByLevel = Record<string, LevelProgress>;
 /** Visual state of a level building. */
 export type LevelState = "locked" | "available" | "learning" | "done";
 
-export type Biome = "forest" | "meadow" | "rocky" | "bare" | "pines";
+export type Biome = "forest" | "meadow" | "rocky" | "bare" | "pines" | "sand" | "snow";
 
 export interface Tile {
   index: number;
@@ -69,6 +71,8 @@ export interface MapData {
   tiles: Tile[];
   byKey: Map<string, number>;
   island: Island;
+  /** One entry per course island, in landmass order. */
+  courses?: { id: string; title: string; levelIds: string[] }[];
   progress: ProgressByLevel;
   /** Levels that can be opened now. */
   available: Set<string>;

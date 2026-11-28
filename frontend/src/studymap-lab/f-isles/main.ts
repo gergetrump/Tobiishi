@@ -1,7 +1,8 @@
 import * as THREE from "three/webgpu";
 import { Ctx } from "./context";
 import { worldSteps, type World } from "./world/World";
-import { buildExampleMap } from "./data/exampleMap";
+import { generateMap } from "./data/generateMap";
+import { mountMapControls, readParams } from "./ui/MapControls";
 import { View } from "./view/View";
 import { Intro } from "./world/Intro";
 import { Ui } from "./ui/Ui";
@@ -120,7 +121,8 @@ async function main() {
   const ctx = await Ctx.create(canvas);
 
   // Show the loading ring first: it needs only the camera, which the view places.
-  const map = buildExampleMap();
+  const params = readParams();
+  const map = generateMap(params);
   ctx.mist.setHexRegion(map.tiles, map.fogZones);
   const view = new View(ctx, map);
   ctx.lighting.refreshArea();
@@ -171,6 +173,12 @@ async function main() {
   // Shadows only pay off up close; far out the fog and the small size hide them
   ctx.ticker.events.on("tick", () => { ctx.lighting.light.castShadow = view.zoom < 0.95; }, 14);
   buildHud(ctx);
+  // Progress sliders: until the UI can restyle houses live, reload so buildings and rings agree
+  let reloadTimer = 0;
+  mountMapControls(params, {
+    courseTitles: map.courses!.map((c) => c.title),
+    onProgress: () => { clearTimeout(reloadTimer); reloadTimer = window.setTimeout(() => location.reload(), 300); },
+  });
   (window as any).__world = { ctx, ui, ships, audio, decor, grass, rainLines, windLines, leaves, lightnings, ...world };
   const done = intro.reveal(view);
   setTimeout(() => ui.show(), 1800);
