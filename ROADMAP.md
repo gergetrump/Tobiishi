@@ -1,6 +1,6 @@
 # Tobiishi development roadmap
 
-Updated 2026-11-28. This is the source of truth for MVP scope, implementation status, and development priorities. The [backend deployment checklist](docs/backend-deployment-checklist.md) covers infrastructure and release steps.
+Updated 2026-11-29. This is the source of truth for MVP scope, implementation status, and development priorities. The [backend deployment checklist](docs/backend-deployment-checklist.md) covers infrastructure and release steps.
 
 ## What the MVP should prove
 
@@ -16,6 +16,8 @@ One study-group member uploads a lecture PDF. The system extracts its content, p
 | Materials | Members can see the configured topics, upload PDFs up to 50 MiB directly to private S3, see categories and status in the explorer, and download files. Only the uploader can delete a file. Live tests covered cross-account access, deletion, the 50 MiB boundary and rejection just above it. |
 | Processing handoff | Finalized uploads record a queued job in PostgreSQL. S3 invokes the existing testing worker Lambda on object creation or copy. The worker routes lecture, exercise and exam notifications to placeholders. It does not claim jobs or extract content. |
 | Deployment | The testing frontend is served by CloudFront and private S3. Its FastAPI backend runs on Lambda and HTTP API Gateway with private RDS PostgreSQL and CloudWatch logs. At this review, testing branch `9c0ab13` was current and the API reported backend revision `d1dfc44` and healthy readiness. |
+
+Same-repository PRs now receive isolated full-stack previews. The production backend and merge-to-live release workflow are in review; the production frontend currently has no working `/api/*` route. Do not count the production app as deployed until a merged `main` run verifies the API, migration, and site together.
 
 [Testing site](https://d2trqxtvcco5u3.cloudfront.net/) · [Backend runbook](backend/README.md) · [Verified 50 MiB deployment](https://github.com/gergetrump/Tobiishi/actions/runs/46176713819)
 

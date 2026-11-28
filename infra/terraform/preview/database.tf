@@ -57,8 +57,9 @@ resource "aws_db_instance" "testing" {
   db_subnet_group_name                = aws_db_subnet_group.testing.name
   vpc_security_group_ids              = [aws_security_group.database.id]
   backup_retention_period             = 1
-  deletion_protection                 = false
-  skip_final_snapshot                 = true
+  deletion_protection                 = var.stack_name == "production"
+  skip_final_snapshot                 = var.stack_name != "production"
+  final_snapshot_identifier           = var.stack_name == "production" ? "${local.prefix}-db-final" : null
 }
 
 resource "aws_security_group" "secrets" {

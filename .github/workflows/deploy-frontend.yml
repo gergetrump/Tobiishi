@@ -2,7 +2,7 @@ name: Deploy frontend
 
 on:
   push:
-    branches: [testing, main]
+    branches: [testing]
 
 permissions:
   contents: read
@@ -16,10 +16,10 @@ jobs:
   deploy:
     runs-on: ubuntu-latest
     env:
-      DEPLOY_TARGET: ${{ github.ref_name == 'main' && 'production' || 'testing' }}
+      DEPLOY_TARGET: testing
       VITE_COGNITO_USER_POOL_ID: eu-west-1_ImaKPs6Jl
-      VITE_COGNITO_CLIENT_ID: ${{ github.ref_name == 'main' && '8qa61bmpn50pbf45e7jk43b5m' || '20shnbm2711p9ahh98mkf6u91e' }}
-      SITE_URL: ${{ github.ref_name == 'main' && 'https://d3w0khtymfj2ih.cloudfront.net/' || 'https://d2trqxtvcco5u3.cloudfront.net/' }}
+      VITE_COGNITO_CLIENT_ID: 20shnbm2711p9ahh98mkf6u91e
+      SITE_URL: https://d2trqxtvcco5u3.cloudfront.net/
     steps:
       - uses: actions/checkout@v6
         with:
@@ -31,7 +31,7 @@ jobs:
       - run: npm run build --prefix frontend
       - uses: aws-actions/configure-aws-credentials@e3dd6a429d7300a6a4c196c26e071d42e0343502
         with:
-          role-to-assume: arn:aws:iam::216740421823:role/team15-tobiishi-deploy-${{ env.DEPLOY_TARGET }}
+          role-to-assume: arn:aws:iam::216740421823:role/team15-tobiishi-deploy-testing
           aws-region: eu-west-1
       - run: frontend/deploy.sh "$DEPLOY_TARGET"
       - name: Verify deployed entry point
