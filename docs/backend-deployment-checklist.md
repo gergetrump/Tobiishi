@@ -54,7 +54,9 @@
 
 - [x] FastAPI health endpoint deployed through testing CloudFront on Lambda and HTTP API Gateway. No existing SSM profile was available. The serverless path replaces checklist steps for the EC2 host, VPC origin and systemd.
 - [x] Added a backend CI workflow for Python, disposable PostgreSQL tests, ZIP packaging and Terraform validation. The state owner applies reviewed plans. See the [backend runbook](../backend/README.md) for deployments and rollback.
-- [ ] Run the group, course, personal document and material smoke tests after the database migration. Keep email-verification status separate from backend testing with synthetic users.
+- [x] Applied PostgreSQL schema revision 3. Health reports `e7a651a` and readiness confirms database connectivity through testing CloudFront.
+- [x] Verified live testing-client sign-in, demo cohort claims, wrong-client and ID-token denial, three-user group/course access and removal, private document isolation, and idempotent PDF upload with a queued job and authorized download. Temporary test Cognito users were removed.
+- [ ] Verify email delivery and confirmation with team-controlled inboxes. Synthetic test accounts exercised sign-in without sending email.
 - [ ] Connect the queued document jobs to the custom processor, then implement review, publication and MCP. The placeholder worker has no event trigger.
 - [ ] Approve production promotion once the testing slice is verified.
 

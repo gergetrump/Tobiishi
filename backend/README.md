@@ -52,7 +52,7 @@ GET returns a JSON object containing `revision` and `document`. PUT accepts that
 }
 ```
 
-The graph shape and meaning of weights are open for experimentation. These endpoints expose private JSON over HTTP. Shared published course knowledge is a separate feature.
+Node weights can represent understanding and edge weights can represent relationship importance. The client can experiment with scales, direction, and graph shape. These endpoints expose private JSON over HTTP. Shared published course knowledge is a separate feature.
 
 ## Repeat a testing deployment
 
