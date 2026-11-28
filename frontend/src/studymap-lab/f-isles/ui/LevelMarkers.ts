@@ -1,48 +1,44 @@
+import * as THREE from "three/webgpu";
+import { Fn, atan, color, float, length, max, mix, select, smoothstep, step, texture, uniform, uv, vec2, vec4 } from "three/tsl";
+import type { Ctx } from "../context";
 import { levelState, type LevelState, type MapData } from "../data/types";
+import type { TileLift } from "../world/TileLift";
+import type { View } from "../view/View";
+
+/*
+ * In-scene level markers.
+ * Diamond badge, label banner and enter-key icon are a port of Bruno Simon's InteractivePoints (folio-2025,
+ * MIT, https://github.com/brunosimon/folio-2025): same shader, same reveal / conceal animation. The progress
+ * ring is original: one flat ring lying on the tile, drawn in the scene so houses hide the part behind them.
+ */
 
 /** First number shown on badges (L1, L2, ... / E1, E2, ...). Set to 0 for zero-indexed names. */
 export const LEVEL_NUMBER_BASE = 1;
-/** Badges and rings are shown while zoom (0 close .. 1 far) is below this; a hovered level always shows. */
-export const MARKER_MAX_ZOOM = 0.85;
-/** Ring radius in world units (a hex tile has size 2). */
-const RING_WORLD_RADIUS = 1.5;
-/** Ring and badge anchor heights above the tile top. */
-const RING_HEIGHT = 1.1;
-const BADGE_HEIGHT = 0.1;
+/** Markers are shown while zoom (0 close .. 1 far) is below this; a hovered level always shows. */
+export const MARKER_MAX_ZOOM = 0.9;
+export const MARKER_CSS = "";
 
-export const MARKER_CSS = `
-.sm-badge{position:absolute;left:0;top:0;width:0;height:0;will-change:transform;transition:opacity .2s;z-index:1;
-  font-family:"Bradley Hand","Segoe Print","Chalkboard SE","Marker Felt","Comic Sans MS",cursive}
-.sm-badge[data-on=false],.sm-ring[data-on=false]{opacity:0;visibility:hidden}
-.sm-badge[data-hover=true]{z-index:5}
-.sm-dia{position:absolute;left:-15px;top:-15px;width:30px;height:30px;box-sizing:border-box;border:3.5px solid #0b0b0b;background:#fff;transform:rotate(45deg) rotate(-9deg);
-  box-shadow:0 2px 5px rgba(0,0,0,.35);display:grid;place-items:center;transition:transform .18s}
-.sm-badge[data-hover=true] .sm-dia{transform:rotate(45deg) rotate(-9deg) scale(1.12)}
-.sm-lbl,.sm-ent{grid-area:1/1;transform:rotate(-45deg);font-size:13px;font-weight:700;line-height:1;color:#0b0b0b;letter-spacing:-.5px;transition:opacity .15s}
-.sm-ent{opacity:0;width:15px;height:15px}
-.sm-badge[data-hover=true] .sm-lbl{opacity:0}
-.sm-badge[data-hover=true] .sm-ent{opacity:1}
-.sm-badge[data-state=locked] .sm-dia{background:#b9b6b0;border-color:#4a4845;box-shadow:none}
-.sm-badge[data-state=locked] .sm-lbl{color:#4a4845}
-.sm-ban{position:absolute;left:0;top:-14px;height:28px;max-width:0;box-sizing:border-box;overflow:hidden;background:#0b0b0b;color:#fff;
-  clip-path:polygon(0 0,100% 3%,98% 100%,0 96%);transition:max-width .22s ease-out;pointer-events:none}
-.sm-badge[data-hover=true] .sm-ban{max-width:var(--bw,300px)}
-.sm-badge[data-flip=true] .sm-ban{left:auto;right:0}
-.sm-badge[data-flip=true] .sm-ban span{padding:0 24px 0 18px;text-align:right}
-.sm-ban span{display:block;padding:0 18px 0 24px;line-height:28px;font-size:17px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.sm-badge[data-state=locked] .sm-ban{background:#3b3a38;color:#d6d3cd}
-.sm-ring{position:absolute;left:0;top:0;width:0;height:0;will-change:transform;transition:opacity .25s}
-.sm-ring svg{position:absolute;left:-60px;top:-60px;width:120px;height:120px;overflow:visible}
-.sm-ring .fill{filter:drop-shadow(0 0 3px #ffd21a) drop-shadow(0 0 9px rgba(255,190,0,.85));transition:stroke-dashoffset .8s ease-out,opacity .3s}
-.sm-ring[data-state=locked]{opacity:.4}
-`;
+const FONT = '700 64px "Amatic SC", "Bradley Hand", "Segoe Print", "Marker Felt", cursive';
+const BADGE_UP = 0.45;
+/** Where the badge sits relative to the tile centre, towards the camera and to its right (world units). */
+const BADGE_TOWARD = 1.45;
+const BADGE_RIGHT = 0.75;
+const RING_LIFT = 0.12;
+/** Half the size of the ring plane in world units; the ring itself is RING_R of that. */
+const RING_HALF = 2.5;
+const RING_R = 0.76;
+const RING_HW = 0.1;
+const GAP_HALF = (50 * Math.PI) / 180;
+const TWO_PI = Math.PI * 2;
 
-const NS = "http://www.w3.org/2000/svg";
-const svgEl = (tag: string, attrs: Record<string, string>) => {
-  const e = document.createElementNS(NS, tag);
-  for (const k in attrs) e.setAttribute(k, attrs[k]);
-  return e;
-};
+const ACCENT = new THREE.Color("#ffd21a");
+
+/** Waits (briefly) for the badge font so the label canvases are measured with the real glyphs. */
+export async function loadMarkerFont() {
+  try {
+    await Promise.race([document.fonts.load(FONT), new Promise((r) => setTimeout(r, 1500))]);
+  } catch { /* fallback font is used */ }
+}
 
 /** 0..1 progress of a level: answered / total, or reading when it has no questions. */
 export function levelFraction(map: MapData, id: string) {
@@ -52,145 +48,414 @@ export function levelFraction(map: MapData, id: string) {
   return Math.max(0, Math.min(1, p.total ? p.answered / p.total : p.reading));
 }
 
+/* ---------- small animator with gsap-style eases ---------- */
+
+type Ease = (t: number) => number;
+const pow2out: Ease = (t) => 1 - (1 - t) * (1 - t);
+const pow2in: Ease = (t) => t * t;
+const backIn = (s: number): Ease => (t) => t * t * ((s + 1) * t - s);
+const elasticOut = (amp: number, period: number): Ease => {
+  const p1 = amp >= 1 ? amp : 1;
+  const p2 = period / (amp < 1 ? amp : 1);
+  const p3 = (p2 / TWO_PI) * (Math.asin(1 / p1) || 0);
+  return (t) => (t >= 1 ? 1 : p1 * 2 ** (-10 * t) * Math.sin(((t - p3) * TWO_PI) / p2) + 1);
+};
+
+interface Job { obj: any; key: string; from: number; to: number; dur: number; delay: number; ease: Ease; t: number; done?: () => void }
+class Animator {
+  private jobs: Job[] = [];
+  to(obj: any, key: string, to: number, dur: number, ease: Ease, delay = 0, done?: () => void) {
+    this.jobs = this.jobs.filter((j) => !(j.obj === obj && j.key === key));
+    this.jobs.push({ obj, key, from: obj[key], to, dur, delay, ease, t: 0, done });
+  }
+  update(dt: number) {
+    if (!this.jobs.length) return;
+    const finished: Job[] = [];
+    for (const j of this.jobs) {
+      j.t += dt;
+      const k = (j.t - j.delay) / j.dur;
+      if (k < 0) continue;
+      j.obj[j.key] = k >= 1 ? j.to : j.from + (j.to - j.from) * j.ease(k);
+      if (k >= 1) finished.push(j);
+    }
+    if (finished.length) {
+      this.jobs = this.jobs.filter((j) => !finished.includes(j));
+      for (const j of finished) j.done?.();
+    }
+  }
+}
+
+/* ---------- shared resources ---------- */
+
+interface Shared {
+  plane: THREE.PlaneGeometry;
+  label: THREE.PlaneGeometry;
+  ring: THREE.PlaneGeometry;
+  key: THREE.Texture;
+}
+
+const ink = (hex: string) => new THREE.Color(hex);
+const COLORS: Record<"normal" | "locked", { back: THREE.Color; line: THREE.Color; ban: THREE.Color; banText: THREE.Color }> = {
+  normal: { back: ink("#ffffff"), line: ink("#0b0b0b"), ban: ink("#0b0b0b"), banText: ink("#ffffff") },
+  locked: { back: ink("#b9b6b0"), line: ink("#3f3d3a"), ban: ink("#3b3a38"), banText: ink("#d6d3cd") },
+};
+
+type Phase = "hidden" | "concealed" | "open";
+
 interface Marker {
   tile: number;
   levelId: string;
-  badge: HTMLElement;
-  banText: HTMLElement;
-  ring: HTMLElement;
-  fill: SVGElement;
-  hidden: boolean;
+  title: string;
+  numberText: string;
+  group: THREE.Group;
+  diamond: THREE.Mesh;
+  label: THREE.Mesh;
+  num: THREE.Mesh;
+  keyIcon: THREE.Mesh;
+  ring: THREE.Mesh;
+  /** Animated scalars (copied to uniforms every frame). */
+  a: { th: number; thick: number; label: number; key: number; num: number; ring: number; fill: number };
+  u: {
+    th: any; thick: any; back: any; line: any; labelOffset: any; ban: any; banText: any; ink: any; fill: any; ringAlpha: any; dim: any;
+  };
+  labelCanvas: HTMLCanvasElement;
+  labelTexture: THREE.Texture;
+  labelText: string;
+  materials: THREE.Material[];
+  phase: Phase;
+  state: LevelState;
+  basePos: THREE.Vector3;
+  baseRing: THREE.Vector3;
 }
 
-type Project = (x: number, y: number, z: number) => { x: number; y: number; front: boolean };
-
 /**
- * Diamond badge + progress ring for every level building. DOM/SVG only; positions are written as transforms
- * from the shared tick, state (progress, lock) is refreshed by `refresh()`.
+ * Diamond badge (L1, E2 ...) with a label banner on hover, plus a progress ring lying flat around every level
+ * building. `build(map)` replaces all markers; `refresh()` re-reads progress and unlocks.
  */
 export class LevelMarkers {
   private markers = new Map<number, Marker>();
+  private anim = new Animator();
+  private root = new THREE.Group();
   private hovered = -1;
+  private enabled = false;
   private map!: MapData;
+  private shared: Shared;
+  private toward = new THREE.Vector2();
+  private right = new THREE.Vector2();
 
-  private rings = document.createElement("div");
-  private badges = document.createElement("div");
+  constructor(private ctx: Ctx, private world: { view: View; lift: TileLift }) {
+    const label = new THREE.PlaneGeometry(1, 1);
+    label.translate(0.5, 0, 0);
+    const ring = new THREE.PlaneGeometry(RING_HALF * 2, RING_HALF * 2);
+    ring.rotateX(-Math.PI / 2);
+    const key = new THREE.TextureLoader().load("/studymap-lab/f/ui/key-enter.png");
+    key.minFilter = key.magFilter = THREE.NearestFilter;
+    key.generateMipmaps = false;
+    this.shared = { plane: new THREE.PlaneGeometry(2, 2), label, ring, key };
+    this.root.visible = false;
+    ctx.scene.add(this.root);
 
-  constructor(root: HTMLElement, private project: Project) {
-    // Rings sit under every badge so a hovered badge is never covered by a neighbour's ring
-    root.append(this.rings, this.badges);
+    // Direction of the camera on the ground: badges sit on the side of the house that faces the viewer
+    const az = world.view.theta;
+    this.toward.set(Math.sin(az), Math.cos(az));
+    this.right.set(Math.cos(az), -Math.sin(az));
+
+    ctx.ticker.events.on("tick", () => this.update(ctx.ticker.delta), 31);
   }
 
   /** Replace all markers for `map` (disposes the old ones). */
   build(map: MapData) {
     this.dispose();
     this.map = map;
-    const count = { topic: LEVEL_NUMBER_BASE, exercise: LEVEL_NUMBER_BASE };
+    // numbered per course: L1, L2 ... and E1, E2 ... restart on every island
+    const counts = new Map<string, { topic: number; exercise: number }>();
     for (const level of map.island.levels) {
-      const n = count[level.kind]++;
+      const c = counts.get(level.course ?? "") ?? { topic: LEVEL_NUMBER_BASE, exercise: LEVEL_NUMBER_BASE };
+      counts.set(level.course ?? "", c);
+      const n = c[level.kind]++;
       const tile = map.levelTile.get(level.id);
       if (tile === undefined) continue;
-
-      const ring = document.createElement("div");
-      ring.className = "sm-ring";
-      ring.innerHTML =
-        '<svg viewBox="-60 -60 120 120" aria-hidden="true"><defs><filter id="sm-blur-' + tile + '" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="1.6"/></filter></defs></svg>';
-      const svg = ring.firstElementChild as SVGElement;
-      // Arc of 270 degrees, open at the bottom (the gap faces the viewer), starting at bottom-left going clockwise
-      const r = 46;
-      const a0 = (135 * Math.PI) / 180, a1 = (405 * Math.PI) / 180;
-      const arc = (rad: number) =>
-        `M${rad * Math.cos(a0)} ${rad * Math.sin(a0)}A${rad} ${rad} 0 1 1 ${rad * Math.cos(a1)} ${rad * Math.sin(a1)}`;
-      const common = { fill: "none", pathLength: "100" };
-      svg.append(
-        svgEl("path", { ...common, d: arc(r), stroke: "rgba(205,212,225,.38)", "stroke-width": "7", filter: `url(#sm-blur-${tile})` }),
-        svgEl("path", { ...common, d: arc(r + 4.6), stroke: "rgba(235,240,250,.8)", "stroke-width": "1.3" }),
-        svgEl("path", { ...common, d: arc(r - 4.6), stroke: "rgba(235,240,250,.65)", "stroke-width": "1.3" }),
-      );
-      const fill = svgEl("path", {
-        ...common, class: "fill", d: arc(r), stroke: "#ffd21a", "stroke-width": "6", "stroke-linecap": "round",
-        "stroke-dasharray": "100 100", "stroke-dashoffset": "100",
-      });
-      svg.append(fill);
-
-      const badge = document.createElement("div");
-      badge.className = "sm-badge";
-      const ban = document.createElement("div");
-      ban.className = "sm-ban";
-      const banText = document.createElement("span");
-      ban.append(banText);
-      const dia = document.createElement("div");
-      dia.className = "sm-dia";
-      const lbl = document.createElement("span");
-      lbl.className = "sm-lbl";
-      lbl.textContent = `${level.kind === "topic" ? "L" : "E"}${n}`;
-      const ent = svgEl("svg", { class: "sm-ent", viewBox: "0 0 16 16", fill: "none", stroke: "#0b0b0b", "stroke-width": "2.2", "stroke-linecap": "round", "stroke-linejoin": "round" });
-      ent.append(svgEl("path", { d: "M13 3v6H4M7 6L4 9l3 3" }));
-      dia.append(lbl, ent);
-      badge.append(ban, dia);
-
-      ring.dataset.on = badge.dataset.on = "false";
-      this.rings.append(ring);
-      this.badges.append(badge);
-      this.markers.set(tile, { tile, levelId: level.id, badge, banText, ring, fill, hidden: true });
+      this.markers.set(tile, this.create(tile, level.id, level.title, `${level.kind === "topic" ? "L" : "E"}${n}`));
     }
     this.refresh(true);
   }
+
+  private create(tile: number, levelId: string, title: string, numberText: string): Marker {
+    const t = this.map.tiles[tile];
+    const { shared } = this;
+    const materials: THREE.Material[] = [];
+
+    const a = { th: 0, thick: 0.12, label: 1, key: 0, num: 0, ring: 0, fill: 0 };
+    const u = {
+      th: uniform(0), thick: uniform(0.12), back: uniform(COLORS.normal.back.clone()), line: uniform(COLORS.normal.line.clone()),
+      labelOffset: uniform(1), ban: uniform(COLORS.normal.ban.clone()), banText: uniform(COLORS.normal.banText.clone()),
+      ink: uniform(COLORS.normal.line.clone()), fill: uniform(0), ringAlpha: uniform(0), dim: uniform(1),
+    };
+
+    const group = new THREE.Group();
+    group.visible = false;
+
+    /* label banner (canvas text, black plate, white letters) */
+    const labelText = `100% : ${title.toUpperCase()}`;
+    const height = 64;
+    const padLeft = 60, padRight = 14;
+    const measure = document.createElement("canvas").getContext("2d")!;
+    measure.font = FONT;
+    const width = Math.ceil(measure.measureText(labelText).width) + padLeft + padRight + 2;
+    const labelCanvas = document.createElement("canvas");
+    labelCanvas.width = width;
+    labelCanvas.height = height;
+    const labelTexture = new THREE.Texture(labelCanvas);
+    labelTexture.minFilter = labelTexture.magFilter = THREE.NearestFilter;
+    labelTexture.generateMipmaps = false;
+
+    const labelMaterial = new THREE.MeshBasicNodeMaterial({ transparent: true, depthTest: false });
+    // Bruno's label shader: slide the texture with `labelOffset`, discard outside 0..1
+    labelMaterial.outputNode = Fn(() => {
+      const ux = uv().x.sub(u.labelOffset);
+      const text = texture(labelTexture, vec2(ux, uv().y)).r;
+      ux.greaterThan(1).discard();
+      ux.lessThan(0).discard();
+      return vec4(mix(u.ban, u.banText, text), 1);
+    })();
+    materials.push(labelMaterial);
+    const label = new THREE.Mesh(shared.label, labelMaterial);
+    label.renderOrder = 6;
+    label.scale.set((0.75 * width) / height, 0.75, 1);
+    label.position.z = -0.01;
+    label.visible = false;
+    group.add(label);
+
+    /* diamond (Bruno's shader; the ring line sits flush with the edge) */
+    const diamondMaterial = new THREE.MeshBasicNodeMaterial({ transparent: true, depthTest: false });
+    diamondMaterial.outputNode = Fn(() => {
+      const d = max(uv().x.sub(0.5).abs(), uv().y.sub(0.5).abs()).mul(2);
+      const lineDistance = u.th.sub(d).sub(u.thick.mul(0.5)).abs();
+      const line = step(lineDistance, u.thick.mul(0.5));
+      d.greaterThan(u.th).discard();
+      return vec4(mix(u.back, u.line, line), 1);
+    })();
+    materials.push(diamondMaterial);
+    const diamond = new THREE.Mesh(shared.plane, diamondMaterial);
+    diamond.renderOrder = 7;
+    diamond.rotation.z = Math.PI * 0.25;
+    diamond.visible = false;
+    group.add(diamond);
+
+    /* number inside the diamond */
+    const numCanvas = document.createElement("canvas");
+    numCanvas.width = numCanvas.height = 256;
+    const nctx = numCanvas.getContext("2d")!;
+    nctx.fillStyle = "#000";
+    nctx.fillRect(0, 0, 256, 256);
+    nctx.fillStyle = "#fff";
+    nctx.font = `700 ${numberText.length > 2 ? 120 : 160}px "Amatic SC", "Bradley Hand", "Segoe Print", cursive`;
+    nctx.textAlign = "center";
+    nctx.textBaseline = "middle";
+    nctx.strokeStyle = "#fff";
+    nctx.lineWidth = 9;
+    nctx.lineJoin = "round";
+    nctx.strokeText(numberText, 128, 138);
+    nctx.fillText(numberText, 128, 138);
+    const numTexture = new THREE.CanvasTexture(numCanvas);
+    numTexture.minFilter = numTexture.magFilter = THREE.LinearFilter;
+    numTexture.generateMipmaps = false;
+    const numMaterial = new THREE.MeshBasicNodeMaterial({ transparent: true, depthTest: false });
+    numMaterial.outputNode = Fn(() => {
+      texture(numTexture, uv()).r.lessThan(0.5).discard();
+      return vec4(u.ink, 1);
+    })();
+    materials.push(numMaterial);
+    const num = new THREE.Mesh(shared.plane, numMaterial);
+    num.renderOrder = 8;
+    num.position.z = 0.01;
+    num.rotation.z = -0.12;
+    num.visible = false;
+    group.add(num);
+
+    /* enter-key icon, shown instead of the number while open */
+    const keyMaterial = new THREE.MeshBasicNodeMaterial({ transparent: true, depthTest: false });
+    keyMaterial.outputNode = Fn(() => {
+      const alpha = texture(shared.key, uv()).r;
+      alpha.lessThan(0.5).discard();
+      return vec4(u.ink, 1);
+    })();
+    materials.push(keyMaterial);
+    const keyIcon = new THREE.Mesh(shared.plane, keyMaterial);
+    keyIcon.renderOrder = 8;
+    keyIcon.position.z = 0.01;
+    keyIcon.scale.setScalar(0);
+    keyIcon.visible = false;
+    group.add(keyIcon);
+
+    /* progress ring: one flat shader, track and fill share the same band so the fill is flush with the bar */
+    const ringMaterial = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, depthTest: true });
+    ringMaterial.outputNode = Fn(() => {
+      const p = uv().sub(0.5);
+      const r = length(p).mul(2);
+      const e = r.sub(RING_R).abs().div(RING_HW);
+      // angle measured from the gap, which faces the camera (towards +x +z on the ground)
+      const raw = atan(p.y, p.x).add(Math.PI / 4);
+      const d = raw.sub(raw.div(TWO_PI).round().mul(TWO_PI));
+      const s = select(d.lessThan(0), d.negate().sub(GAP_HALF), d.negate().add(TWO_PI).sub(GAP_HALF)).div(TWO_PI - 2 * GAP_HALF);
+      const arc = smoothstep(GAP_HALF, GAP_HALF + 0.05, d.abs());
+      const band = smoothstep(1.0, 0.86, e);
+      const filled = step(s.add(0.0005), u.fill);
+      // track: translucent inside, a solid slightly soft border at both edges of the band
+      const border = smoothstep(0.6, 0.8, e);
+      const trackAlpha = mix(float(0.34), float(0.95), border);
+      const trackColor = mix(color("#c9d1e0"), color("#f2f5ff"), border);
+      // fill: same band, bright and over 1 so it blooms; a faint halo spills just outside
+      const fillColor = color(ACCENT).mul(1.45);
+      const halo = smoothstep(1.9, 1.0, e).mul(band.oneMinus()).mul(0.22);
+      const alpha = band.mul(mix(trackAlpha, float(0.96), filled)).add(halo.mul(filled)).mul(arc);
+      const col = mix(trackColor, fillColor, filled);
+      return vec4(col, alpha.mul(u.ringAlpha).mul(u.dim));
+    })();
+    materials.push(ringMaterial);
+    const ring = new THREE.Mesh(shared.ring, ringMaterial);
+    ring.renderOrder = 3;
+    ring.visible = false;
+    this.root.add(ring);
+    this.root.add(group);
+
+    const basePos = new THREE.Vector3(
+      t.x + this.toward.x * BADGE_TOWARD + this.right.x * BADGE_RIGHT,
+      t.height + BADGE_UP,
+      t.z + this.toward.y * BADGE_TOWARD + this.right.y * BADGE_RIGHT,
+    );
+    const baseRing = new THREE.Vector3(t.x, t.height + RING_LIFT, t.z);
+    group.position.copy(basePos);
+    ring.position.copy(baseRing);
+
+    return {
+      tile, levelId, title, numberText, group, diamond, label, num, keyIcon, ring, a, u, labelCanvas, labelTexture, labelText: "",
+      materials, phase: "hidden", state: "available", basePos, baseRing,
+    };
+  }
+
+  /* ---------- state ---------- */
 
   /** Re-read progress and lock state from the map (animates the ring unless `instant`). */
   refresh(instant = false) {
     for (const m of this.markers.values()) {
       const f = levelFraction(this.map, m.levelId);
-      const state: LevelState = levelState(this.map, m.levelId);
-      const level = this.map.island.levels.find((l) => l.id === m.levelId)!;
-      m.badge.dataset.state = m.ring.dataset.state = state;
-      m.banText.textContent = `${Math.round(f * 100)}% : ${level.title}`;
-      if (instant) m.fill.style.transition = "none";
-      m.fill.setAttribute("stroke-dashoffset", String(100 - f * 100));
-      m.fill.style.opacity = f > 0 ? "1" : "0";
-      if (instant) { void m.fill.getBoundingClientRect(); m.fill.style.transition = ""; }
+      const state = levelState(this.map, m.levelId);
+      m.state = state;
+      const c = COLORS[state === "locked" ? "locked" : "normal"];
+      m.u.back.value.copy(c.back);
+      m.u.line.value.copy(c.line);
+      m.u.ink.value.copy(c.line);
+      m.u.ban.value.copy(c.ban);
+      m.u.banText.value.copy(c.banText);
+      m.u.dim.value = state === "locked" ? 0.45 : 1;
+      this.drawLabel(m, `${Math.round(f * 100)}% : ${m.title.toUpperCase()}`);
+      if (instant) { m.a.fill = f; m.u.fill.value = f; }
+      else this.anim.to(m.a, "fill", f, 0.9, pow2out);
     }
   }
 
+  private drawLabel(m: Marker, text: string) {
+    if (m.labelText === text) return;
+    m.labelText = text;
+    const c = m.labelCanvas, g = c.getContext("2d")!;
+    g.fillStyle = "#000";
+    g.fillRect(0, 0, c.width, c.height);
+    g.font = FONT;
+    g.fillStyle = "#fff";
+    g.textAlign = "start";
+    g.textBaseline = "middle";
+    g.fillText(text, 61, c.height * 0.5 + 2);
+    m.labelTexture.needsUpdate = true;
+  }
+
   setHover(tile: number) {
-    this.hovered = tile;
-    for (const m of this.markers.values()) m.badge.dataset.hover = String(m.tile === tile);
+    this.hovered = this.markers.has(tile) ? tile : -1;
   }
 
   levelAt(tile: number) {
     return this.markers.get(tile)?.levelId;
   }
 
-  update(map: MapData, liftOf: (tile: number) => number, zoom: number, dragging: boolean) {
-    const showAll = zoom < MARKER_MAX_ZOOM && !dragging;
+  /** Markers appear (with their pop-in animation) once the map is revealed. */
+  setEnabled(on: boolean) {
+    this.enabled = on;
+    this.root.visible = true;
+  }
+
+  /** The little bounce Bruno plays when a point is used. */
+  pulse(tile: number) {
+    const m = this.markers.get(tile);
+    if (!m || m.phase !== "open") return;
+    this.anim.to(m.a, "th", 0.6, 0.1, pow2out, 0, () => this.anim.to(m.a, "th", 0.5, 1.5, elasticOut(1.3, 0.6)));
+  }
+
+  private setPhase(m: Marker, phase: Phase) {
+    if (m.phase === phase) return;
+    const from = m.phase;
+    m.phase = phase;
+    const an = this.anim, a = m.a;
+    if (phase === "open") {
+      m.diamond.visible = m.label.visible = m.group.visible = m.ring.visible = true;
+      an.to(a, "th", 0.5, 1.5, elasticOut(1.3, 0.4));
+      an.to(a, "thick", 0.1, 1.5, elasticOut(1.3, 0.4));
+      an.to(a, "label", 0, 0.6, pow2out, 0.2);
+      an.to(a, "num", 0, 0.2, pow2in);
+      an.to(a, "key", 0.34, 1.5, elasticOut(1.3, 0.8), 0.6);
+      an.to(a, "ring", 1, 0.4, pow2out);
+    } else if (phase === "concealed") {
+      m.diamond.visible = m.group.visible = m.ring.visible = true;
+      const ease = from === "hidden" ? pow2out : backIn(4.5);
+      an.to(a, "th", 0.42, 0.6, ease, 0.2);
+      an.to(a, "thick", 0.12, 0.6, ease, 0.2);
+      an.to(a, "label", -1, 0.6, pow2in);
+      an.to(a, "key", 0, 0.5, pow2in);
+      an.to(a, "num", 1, 1.2, elasticOut(1.3, 0.8), from === "hidden" ? 0.35 : 0.5);
+      an.to(a, "ring", 1, 0.5, pow2out, 0.2);
+    } else {
+      an.to(a, "th", 0, 0.6, backIn(4.5), 0, () => { if (m.phase === "hidden") m.group.visible = false; });
+      an.to(a, "thick", 0.15, 0.6, backIn(4.5));
+      an.to(a, "label", 1, 0.6, pow2in);
+      an.to(a, "key", 0, 0.4, pow2in);
+      an.to(a, "num", 0, 0.3, pow2in);
+      an.to(a, "ring", 0, 0.4, pow2in, 0, () => { if (m.phase === "hidden") m.ring.visible = false; });
+    }
+  }
+
+  private update(dt: number) {
+    this.anim.update(dt);
+    const { view, lift } = this.world;
+    const showAll = this.enabled && view.zoom < MARKER_MAX_ZOOM;
+    const q = this.ctx.camera.quaternion;
     for (const m of this.markers.values()) {
-      const t = map.tiles[m.tile];
-      const hovered = m.tile === this.hovered;
-      const y = t.height + liftOf(m.tile);
-      const c = this.project(t.x, y + RING_HEIGHT, t.z);
-      const on = c.front && (showAll || hovered);
-      if (on !== !m.hidden) {
-        m.hidden = !on;
-        m.badge.dataset.on = m.ring.dataset.on = String(on);
-      }
-      if (!on) continue;
-      const e = this.project(t.x + RING_WORLD_RADIUS, y + RING_HEIGHT, t.z);
-      const px = Math.hypot(e.x - c.x, e.y - c.y);
-      // Ring radius in the svg is 46 units, so scale = wanted pixel radius / 46
-      m.ring.style.transform = `translate(${c.x.toFixed(1)}px,${c.y.toFixed(1)}px) scale(${(px / 46).toFixed(3)})`;
-      const b = this.project(t.x, y + BADGE_HEIGHT, t.z);
-      const bx = b.x + px * 0.55;
-      m.badge.style.transform = `translate(${bx.toFixed(1)}px,${(b.y + px * 0.38).toFixed(1)}px)`;
-      // Open the banner towards the side with more room, and cap it to that room
-      const room = window.innerWidth;
-      const flip = bx > room - bx;
-      if (flip !== (m.badge.dataset.flip === "true")) m.badge.dataset.flip = String(flip);
-      m.badge.style.setProperty("--bw", `${Math.max(60, Math.min(300, (flip ? bx : room - bx) - 6)).toFixed(0)}px`);
+      const hovered = m.tile === this.hovered && this.enabled;
+      this.setPhase(m, hovered ? "open" : showAll ? "concealed" : "hidden");
+      const { a, u } = m;
+      u.th.value = a.th;
+      u.thick.value = a.thick;
+      u.labelOffset.value = a.label;
+      u.fill.value = a.fill;
+      u.ringAlpha.value = a.ring;
+      m.label.visible = Math.abs(a.label) < 0.999 && m.phase !== "hidden";
+      m.diamond.visible = a.th > 0.002;
+      m.num.visible = a.num > 0.01;
+      m.num.scale.setScalar(a.num * 0.32);
+      m.keyIcon.visible = a.key > 0.01;
+      m.keyIcon.scale.setScalar(a.key);
+      if (!m.group.visible && !m.ring.visible) continue;
+      const up = lift.value(m.tile);
+      m.group.position.set(m.basePos.x, m.basePos.y + up, m.basePos.z);
+      m.group.quaternion.copy(q);
+      m.ring.position.set(m.baseRing.x, m.baseRing.y + up, m.baseRing.z);
     }
   }
 
   dispose() {
-    for (const m of this.markers.values()) { m.badge.remove(); m.ring.remove(); }
+    for (const m of this.markers.values()) {
+      this.root.remove(m.group, m.ring);
+      m.materials.forEach((x) => x.dispose());
+      m.labelTexture.dispose();
+    }
     this.markers.clear();
     this.hovered = -1;
   }

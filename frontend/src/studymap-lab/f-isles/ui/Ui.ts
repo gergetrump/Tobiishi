@@ -38,7 +38,7 @@ export class Ui {
   onOpen: (levelId: string) => void = () => {};
   onMuteToggle: () => boolean = () => false;
   /** Hook for sound effects: "hover" when a level is hovered, "select" when one is opened. */
-  onSound: (kind: "hover" | "select") => void = () => {};
+  onSound: (kind: "hover" | "conceal" | "select") => void = () => {};
 
   private root = document.createElement("div");
   private markers: LevelMarkers;
@@ -59,7 +59,7 @@ export class Ui {
     this.root.style.visibility = "hidden";
     document.body.append(this.root);
 
-    this.markers = new LevelMarkers(this.root, (x, y, z) => this.screen(x, y, z));
+    this.markers = new LevelMarkers(ctx, world);
     this.markers.build(world.map);
 
     this.card.className = "sm-card";
@@ -132,19 +132,23 @@ export class Ui {
     if (!id) return;
     if (levelState(this.world.map, id) === "locked") { this.select(ti); return; }
     this.onSound("select");
+    this.markers.pulse(ti);
     this.onOpen(id);
   };
 
   /** The overlay stays hidden while the map loads. */
   show(visible = true) {
     this.root.style.visibility = visible ? "visible" : "hidden";
+    this.markers.setEnabled(visible);
   }
 
   private hover(i: number) {
     if (i === this.hoveredTile) return;
+    const hadLevel = this.hoveredTile >= 0 && !!this.markers.levelAt(this.hoveredTile);
     this.hoveredTile = i;
     this.markers.setHover(i);
     if (i >= 0 && this.markers.levelAt(i)) this.onSound("hover");
+    else if (hadLevel) this.onSound("conceal");
   }
 
   /** Open the card for the level on tile `i` (or close it). */
@@ -155,6 +159,7 @@ export class Ui {
     if (!level) { this.selected = -1; this.card.hidden = true; return; }
     this.selected = i;
     this.onSound("select");
+    this.markers.pulse(i);
     this.renderCard(level, map);
   }
 
@@ -205,7 +210,6 @@ export class Ui {
 
   private update() {
     const { map, view, lift } = this.world;
-    this.markers.update(map, (ti) => lift.value(ti), view.zoom, view.dragging);
     if (this.noteAnchor) {
       const p = this.noteAnchor();
       const s = this.screen(p.x, p.y + 1.6, p.z);

@@ -221,3 +221,14 @@ Owner: Claude
 - Added `ui/MapControls.ts`: course-count slider and seed (regenerate by reload, state kept in the query string) and one progress slider per course (updates rings, cards and unlocks live through `ui.setProgress`). Merged the UI branch (diamond badges, rings, hover banner, sounds).
 - Checks: strict `tsc --noEmit` (scratch config) and `npm run build` pass; the generator was run headless for 1 to 12 courses and several seeds (tile counts 15 to 19 per level, biome mix varies per island); screenshots in headless Chrome with WebGPU showed the islands, roads, ring fill and badges.
 - Open: house tint, windows and flags do not follow live progress (Buildings is built once); a live rebuild instead of a reload on course changes; legibility of locked badges at small zoom; start pointer and finish flag; level spacing tuning (about 15 to 19 tiles per level, target 10 to 16).
+
+## 2026-11-29 — Hex map: Bruno-style in-scene level markers and flat progress rings
+
+Owner: Claude
+
+- Replaced the DOM/SVG badges with in-scene markers (`ui/LevelMarkers.ts`). The diamond shader, label banner, enter-key icon and reveal/conceal animation are ported from Bruno Simon's folio-2025 `InteractivePoints` (MIT); the two paper sounds and the key icon are copied from his repo (credits in `public/studymap-lab/f/CREDITS.md`). Font: Amatic SC via a Google Fonts link in `studymap-f.html`.
+- Badges are numbered per course (L1.. / E1..), white diamond with a thick black edge as in the reference, enter glyph and black banner (`<percent>% : TITLE`) on hover, drawn on top of foliage.
+- The progress ring is one flat shader lying on the tile (track and fill share the same band, so the fill is flush), depth-tested so houses hide the back part, gap facing the camera, glowing yellow fill, translucent grey track with a solid soft border.
+- Decor: level tiles get bushes only and their neighbours no trees, so the ring stays visible.
+- Checks: strict `tsc --noEmit` (scratch config) clean; screenshots in headless Chrome with WebGPU of idle, hover (banner open) and partial progress (live slider).
+- Open: the sounds were not listened to; the licence of the two audio samples is unverified (do not ship publicly until checked); the banner does not flip to the left near the right screen edge; Amatic SC needs network (fallback font otherwise); `Ui.rebuild` is untested with the new markers.

@@ -3,6 +3,7 @@ import { Ctx } from "./context";
 import { worldSteps, type World } from "./world/World";
 import { generateMap, progressForMap } from "./data/generateMap";
 import { mountMapControls, readParams } from "./ui/MapControls";
+import { loadMarkerFont } from "./ui/LevelMarkers";
 import { View } from "./view/View";
 import { Intro } from "./world/Intro";
 import { Ui } from "./ui/Ui";
@@ -147,6 +148,7 @@ async function main() {
   intro.set(0.65);
   await frame();
   const grass = new Grass(ctx, world);
+  await loadMarkerFont();
   const ui = new Ui(ctx, world);
   ui.onOpen = (id) => console.info("open level", id);
   hide();

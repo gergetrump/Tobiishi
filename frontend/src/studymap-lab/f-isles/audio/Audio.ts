@@ -74,18 +74,19 @@ export class AudioSystem {
   }
 
   /**
-   * Synthesised interface sounds (no files): "hover" is a short soft tick, "select" a low two-note chime.
-   * Silent when muted or before the first gesture.
+   * Interface sounds. "hover" (a level opens) and "conceal" (it closes) are the paper rustles from Bruno Simon's
+   * folio (MIT repo), "select" is a short synthesised two-note chime. Silent when muted or before the first gesture.
    */
-  playUi(kind: "hover" | "select") {
+  playUi(kind: "hover" | "conceal" | "select") {
     const { ac, master } = this;
     if (!ac || !master || this.muted || ac.state !== "running") return;
+    if (kind === "hover") { this.playFile("paper-reveal.mp3", 0.45); return; }
+    if (kind === "conceal") { this.playFile("paper-conceal.mp3", 0.4); return; }
     const t0 = ac.currentTime;
-    const tone = (freq: number, to: number, start: number, len: number, peak: number, type: OscillatorType = "sine") => {
+    const tone = (freq: number, start: number, len: number, peak: number) => {
       const o = ac.createOscillator(), g = ac.createGain();
-      o.type = type;
-      o.frequency.setValueAtTime(freq, t0 + start);
-      o.frequency.exponentialRampToValueAtTime(to, t0 + start + len);
+      o.type = "triangle";
+      o.frequency.value = freq;
       g.gain.setValueAtTime(0.0001, t0 + start);
       g.gain.exponentialRampToValueAtTime(peak, t0 + start + 0.008);
       g.gain.exponentialRampToValueAtTime(0.0001, t0 + start + len);
@@ -93,8 +94,35 @@ export class AudioSystem {
       o.start(t0 + start);
       o.stop(t0 + start + len + 0.02);
     };
-    if (kind === "hover") tone(880, 1320, 0, 0.07, 0.05);
-    else { tone(392, 392, 0, 0.16, 0.07, "triangle"); tone(587, 587, 0.07, 0.22, 0.06, "triangle"); }
+    tone(392, 0, 0.16, 0.07);
+    tone(587, 0.07, 0.22, 0.06);
+  }
+
+  private fileBuffers = new Map<string, Promise<AudioBuffer | null>>();
+
+  private loadFile(name: string) {
+    const { ac } = this;
+    let p = this.fileBuffers.get(name);
+    if (!p && ac) {
+      p = fetch(SOUND_DIR + name)
+        .then((r) => (r.ok ? r.arrayBuffer() : null))
+        .then((b) => (b ? ac.decodeAudioData(b) : null))
+        .catch(() => null);
+      this.fileBuffers.set(name, p);
+    }
+    return p ?? Promise.resolve(null);
+  }
+
+  private playFile(name: string, volume: number) {
+    void this.loadFile(name).then((buf) => {
+      const { ac, master } = this;
+      if (!buf || !ac || !master || this.muted || ac.state !== "running") return;
+      const src = ac.createBufferSource(), g = ac.createGain();
+      src.buffer = buf;
+      g.gain.value = volume;
+      src.connect(g).connect(master);
+      src.start();
+    });
   }
 
   // ---- start-up on first gesture ----
@@ -131,6 +159,8 @@ export class AudioSystem {
       void this.loadLayer(name);
     }
     void this.loadPlaylist();
+    void this.loadFile("paper-reveal.mp3");
+    void this.loadFile("paper-conceal.mp3");
   }
 
   // ---- ambient layers ----

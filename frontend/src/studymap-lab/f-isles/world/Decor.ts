@@ -3,6 +3,7 @@ import {
   Fn, attribute, cos, mix, normalLocal, normalWorld, positionLocal, positionWorld, rotateUV, sin, step, texture, uv, vec2, vec3,
 } from "three/tsl";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { DIRS, key } from "../../core/hex";
 import { rng } from "../../core/rng";
 import type { Ctx } from "../context";
 import { CHUNK_TILES, HEX_SIZE } from "../constants";
@@ -245,7 +246,15 @@ export class Decor {
     if (t.levelId) {
       // building in the middle: a couple of pines or bushes on the side opposite the door
       const away = doorYaw(map, t.index) + Math.PI;
-      for (const s of scatter(count(1, 2), 1.3, 1.7, 0.4, [away, 1.1])) (rnd() < 0.7 ? pine : bush)(s);
+      // low bushes only: the progress ring lies on the ground around the house and must stay visible
+      for (const s of scatter(count(1, 2), 1.3, 1.7, 0.4, [away, 1.1])) bush(s);
+      return;
+    }
+    // a clearing around level buildings: tiles next to one get flowers, bushes and rocks, no trees
+    if (DIRS.some((d) => { const ni = map.byKey.get(key({ q: t.hex.q + d.q, r: t.hex.r + d.r })); return ni !== undefined && !!map.tiles[ni].levelId; })) {
+      flowers(count(2, 5));
+      if (rnd() < 0.4) for (const s of scatter(1, 0.4, 1.4, 0.35)) bush(s);
+      if (rnd() < 0.2) for (const s of scatter(1, 0.4, 1.4, 0.5)) rock(s);
       return;
     }
     switch (t.biome) {
