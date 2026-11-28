@@ -9,7 +9,7 @@ class CheapDOFNode extends Node {
   textureNode: any;
   start = uniform(0.2);
   end = uniform(0.5);
-  repeats = uniform(25);
+  repeats = uniform(14);
   amount = uniform(0.003);
 
   constructor(textureNode: any) {
