@@ -7,6 +7,7 @@ import { LandField } from "./LandField";
 import { TileLift } from "./TileLift";
 import { Tiles } from "./Tiles";
 import { Water } from "./Water";
+import { Seabed } from "./Seabed";
 import { Buildings } from "./Buildings";
 import { Roads } from "./Roads";
 
@@ -18,6 +19,7 @@ export interface World {
   tiles: Tiles;
   picking: Picking;
   water: Water;
+  seabed: Seabed;
   roads: Roads;
   buildings: Buildings;
 }
@@ -33,6 +35,7 @@ export function* worldSteps(ctx: Ctx, map: MapData = buildExampleMap(), view: Vi
   const tiles = new Tiles(ctx, map, lift);
   const picking = new Picking(ctx, map, view);
   yield 0.4;
+  const seabed = new Seabed(ctx, land);
   const water = new Water(ctx, land);
   yield 0.6;
   const roads = new Roads(ctx, map, lift);
@@ -45,7 +48,7 @@ export function* worldSteps(ctx: Ctx, map: MapData = buildExampleMap(), view: Vi
     ctx.canvas.style.cursor = i >= 0 && map.tiles[i].levelId ? "pointer" : "grab";
   });
   yield 1;
-  return { map, land, view, lift, tiles, picking, water, roads, buildings };
+  return { map, land, view, lift, tiles, picking, water, seabed, roads, buildings };
 }
 
 /** Synchronous variant of `worldSteps` for tests and tools. */

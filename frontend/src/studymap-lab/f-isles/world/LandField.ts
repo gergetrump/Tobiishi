@@ -57,7 +57,7 @@ export class LandField {
     for (let o = 0; o < SIZE * SIZE; o++) {
       const onLand = this.land[o] === 1;
       data[o * 4 + 1] = half(grass[o]);
-      data[o * 4 + 2] = half(onLand ? 1 : Math.max(0, 1 - smooth[o] / MAX_DIST));
+      data[o * 4 + 2] = half(onLand ? 1 : shoreRamp(smooth[o]));
       data[o * 4 + 3] = half(onLand ? 1 : 0);
     }
 
@@ -93,6 +93,20 @@ export class LandField {
 }
 
 const half = (v: number) => THREE.DataUtils.toHalfFloat(v);
+
+/**
+ * Shore closeness by distance from the coast (world units): 1 at the coast, 0 from about 12 units out. The shape
+ * (a short plateau, then a long smooth fall) is the profile the ripple and shore thresholds were tuned for.
+ */
+const RAMP_D = [0, 0.75, 2.9, 5, 6, 6.8, 8.2, 9.8, 12];
+const RAMP_B = [1, 0.95, 0.8, 0.6, 0.4, 0.23, 0.13, 0.05, 0];
+function shoreRamp(d: number): number {
+  if (d >= RAMP_D[RAMP_D.length - 1]) return 0;
+  let i = 1;
+  while (RAMP_D[i] < d) i++;
+  const t = (d - RAMP_D[i - 1]) / (RAMP_D[i] - RAMP_D[i - 1]);
+  return RAMP_B[i - 1] + (RAMP_B[i] - RAMP_B[i - 1]) * t;
+}
 
 /** Two box-blur passes (horizontal + vertical, twice) of the water cells; land stays at 0. */
 function smoothOnWater(dist: Float32Array, land: Uint8Array, n: number, radius: number): Float32Array {

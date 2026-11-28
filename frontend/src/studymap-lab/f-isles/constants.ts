@@ -9,6 +9,8 @@ export const MAX_STEP = 4;
 export const WATER_Y = -0.3;
 /** Bottom of every tile's cliff skirt. */
 export const TILE_BOTTOM = -3;
+/** Height of the ground under the sea; tile skirts reach below it. */
+export const SEABED_Y = -2.6;
 /** How far a hovered tile (and everything on it) rises. */
 export const HOVER_LIFT = 0.45;
 /** Tiles per decor / building chunk edge, used for culling and level of detail. */
