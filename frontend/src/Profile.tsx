@@ -29,9 +29,10 @@ async function resizePicture(file: File): Promise<string> {
   }
 }
 
-export default function Profile({ onLoad, onSave }: {
+export default function Profile({ onLoad, onSave, hasInvite }: {
   onLoad: (complete: boolean) => void;
   onSave: () => void;
+  hasInvite: boolean;
 }) {
   const [saved, setSaved] = useState<ProfileDocument>();
   const [draft, setDraft] = useState({ displayName: "", bio: "", picture: "" });
@@ -88,7 +89,7 @@ export default function Profile({ onLoad, onSave }: {
   return (
     <section aria-labelledby="profile-title">
       <h2 id="profile-title">{incomplete ? "Complete your profile" : "Your profile"}</h2>
-      {incomplete && <p>Enter a display name to continue. Bio and photo are optional.</p>}
+      {incomplete && <p>{hasInvite ? "Save a display name to join your invited study group." : "Enter a display name to continue."} Bio and photo are optional.</p>}
       {saved && (
         <form className="auth-form" onSubmit={save}>
           <label>Display name
@@ -118,7 +119,7 @@ export default function Profile({ onLoad, onSave }: {
             }} />
           </label>
           {draft.picture && <button type="button" disabled={busy} onClick={() => setDraft({ ...draft, picture: "" })}>Remove picture</button>}
-          <button disabled={busy || !draft.displayName.trim()}>{incomplete ? "Save and continue" : "Save profile"}</button>
+          <button disabled={busy || !draft.displayName.trim()}>{incomplete ? (hasInvite ? "Save and join study group" : "Save and continue") : "Save profile"}</button>
         </form>
       )}
       {busy && !saved && <p role="status">Loading profile…</p>}
