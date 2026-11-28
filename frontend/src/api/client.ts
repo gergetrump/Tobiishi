@@ -1,10 +1,11 @@
 import { fetchAuthSession } from "aws-amplify/auth";
 
-export async function api<T>(path: string, method = "GET", body?: unknown): Promise<T> {
+export async function api<T>(path: string, method = "GET", body?: unknown, tokenType: "access" | "id" = "access"): Promise<T> {
   const { tokens } = await fetchAuthSession();
-  if (!tokens?.accessToken) throw new Error("Sign in again to continue.");
+  const token = tokenType === "id" ? tokens?.idToken : tokens?.accessToken;
+  if (!token) throw new Error("Sign in again to continue.");
 
-  const headers = new Headers({ Authorization: `Bearer ${tokens.accessToken}` });
+  const headers = new Headers({ Authorization: `Bearer ${token}` });
   if (body !== undefined) headers.set("Content-Type", "application/json");
   const response = await fetch(`/api${path}`, {
     method,

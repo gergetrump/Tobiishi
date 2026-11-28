@@ -4,7 +4,7 @@ import {
   resetPassword, signIn, signOut, signUp,
 } from "aws-amplify/auth";
 import { cognitoUserPoolsTokenProvider } from "aws-amplify/auth/cognito";
-import { sharedInMemoryStorage } from "aws-amplify/utils";
+import { defaultStorage } from "aws-amplify/utils";
 import { useEffect, useState, type FormEvent } from "react";
 import AccountDetails from "./AccountDetails";
 import Profile from "./Profile";
@@ -16,7 +16,7 @@ const configured = Boolean(userPoolId && userPoolClientId);
 
 if (configured) {
   Amplify.configure({ Auth: { Cognito: { userPoolId, userPoolClientId } } });
-  cognitoUserPoolsTokenProvider.setKeyValueStorage(sharedInMemoryStorage);
+  cognitoUserPoolsTokenProvider.setKeyValueStorage(defaultStorage);
 }
 
 const titles = {
@@ -30,6 +30,11 @@ const titles = {
 
 type Screen = keyof typeof titles;
 type Claims = Record<string, unknown>;
+
+async function sessionClaims(forceRefresh = false): Promise<Claims | undefined> {
+  const session = await fetchAuthSession({ forceRefresh });
+  return session.tokens?.idToken?.payload;
+}
 
 const errors: Record<string, string> = {
   CodeMismatchException: "That code did not match. Check your email and try again.",
@@ -46,18 +51,52 @@ export default function App() {
   const [email, setEmail] = useState("");
   const [claims, setClaims] = useState<Claims>();
   const [busy, setBusy] = useState(false);
+  const [restoring, setRestoring] = useState(configured);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
 
   useEffect(() => {
-    if (typeof claims?.exp !== "number") return;
-    const timer = window.setTimeout(() => {
-      void signOut().catch(() => {}).finally(() => {
-        setClaims(undefined);
-        go("login", "Your session expired. Sign in again.");
-      });
-    }, Math.max(0, claims.exp * 1000 - Date.now()));
-    return () => window.clearTimeout(timer);
+    if (!configured) return;
+    let active = true;
+    sessionClaims()
+      .then(profile => { if (active) setClaims(profile); })
+      .catch(() => { if (active) setError("Couldn’t restore the session. You can try reloading or sign in again."); })
+      .finally(() => { if (active) setRestoring(false); });
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    const expiry = claims?.exp;
+    if (typeof expiry !== "number") return;
+    let active = true;
+    let timer: number;
+
+    async function refresh() {
+      try {
+        const profile = await sessionClaims(true);
+        if (!active) return;
+        setClaims(profile);
+        if (!profile) {
+          setScreen("login");
+          setNotice("Your session expired. Sign in again.");
+        }
+      } catch (failure) {
+        if (!active) return;
+        if (failure instanceof Error && failure.name === "NotAuthorizedException") {
+          setClaims(undefined);
+          setScreen("login");
+          setNotice("Your session expired. Sign in again.");
+        } else {
+          timer = window.setTimeout(refresh, 30_000);
+        }
+      }
+    }
+
+    timer = window.setTimeout(refresh, Math.max(0, expiry * 1000 - Date.now()));
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
   }, [claims]);
 
   function go(next: Screen, message = "") {
@@ -81,13 +120,13 @@ export default function App() {
   }
 
   async function loadAccount() {
-    const session = await fetchAuthSession();
-    if (!session.tokens?.idToken) {
+    const profile = await sessionClaims();
+    if (!profile) {
       setError("We couldn’t load your signed-in account. Please sign in again.");
       await signOut();
       return;
     }
-    setClaims(session.tokens.idToken.payload);
+    setClaims(profile);
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -145,6 +184,14 @@ export default function App() {
     });
   }
 
+  const readInviteToken = () => new URLSearchParams(location.hash.slice(1)).get("invite") ?? "";
+  const [inviteToken, setInviteToken] = useState(readInviteToken);
+  useEffect(() => {
+    const update = () => setInviteToken(readInviteToken());
+    window.addEventListener("hashchange", update);
+    return () => window.removeEventListener("hashchange", update);
+  }, []);
+  const hasInvite = Boolean(inviteToken) || new URLSearchParams(location.search).has("invite");
   const needsCode = screen === "verify" || screen === "reset";
   const newPassword = screen === "signup" || screen === "reset" || screen === "temporary";
   const needsPassword = screen === "login" || newPassword;
@@ -153,13 +200,18 @@ export default function App() {
     <main className="landing">
       <header className="brand">Tobiishi</header>
       <section className="landing-content" aria-labelledby="landing-title">
-        {claims ? (
+        {restoring ? (
+          <>
+            <h1 id="landing-title">Tobiishi</h1>
+            <p role="status">Restoring your session…</p>
+          </>
+        ) : claims ? (
           <>
             <AccountDetails claims={claims} />
             {typeof claims.sub === "string" && (
               <div className="demo-workspace">
-                <Profile subject={claims.sub} />
-                <Groups subject={claims.sub} />
+                <Profile />
+                <Groups subject={claims.sub} inviteToken={inviteToken} clearInvite={() => setInviteToken("")} />
               </div>
             )}
             <button disabled={busy} onClick={() => run(async () => {
@@ -171,6 +223,9 @@ export default function App() {
         ) : (
           <>
             <h1 id="landing-title">{titles[screen]}</h1>
+            {hasInvite && screen === "login" && (
+              <p>Sign in or create an account to join the study group you were invited to.</p>
+            )}
             {configured ? (
               <>
                 <form key={screen} className="auth-form" onSubmit={submit}>

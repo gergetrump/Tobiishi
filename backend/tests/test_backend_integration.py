@@ -7,7 +7,7 @@ from uuid import uuid4
 import psycopg
 from fastapi.testclient import TestClient
 
-from app.auth import access_claims
+from app.auth import access_claims, identity_claims
 from app.main import app
 
 
@@ -80,3 +80,47 @@ class BackendIntegrationTests(TestCase):
             self.assertEqual(self.client.get(f"{path}/{first.json()['id']}").json()["status"], "queued")
             self.sub = str(uuid4())
             self.assertEqual(self.client.get(f"{path}/{first.json()['id']}").status_code, 404)
+
+    def test_email_invite_and_member_profile_visibility(self):
+        group = self.client.post("/api/groups", json={"name": "Invite test"}).json()
+        path = f"/api/groups/{group['id']}"
+        photo = "data:image/jpeg;base64,fixture"
+        self.client.put("/api/me/documents/profile", json={
+            "revision": 0, "document": {"displayName": "Owner", "picture": photo, "bio": "Private"},
+        })
+        response = self.client.post(path + "/invite-links", json={"email": "Member@example.invalid"})
+        self.assertEqual(response.status_code, 201)
+        payload = {"token": response.json()["token"]}
+        app.dependency_overrides[identity_claims] = lambda: {
+            "sub": self.sub, "email": self.email, "email_verified": self.verified,
+        }
+        self.sub = str(uuid4())
+        self.email, self.verified = "other@example.invalid", True
+        self.assertEqual(self.client.get(path + "/members").status_code, 404)
+        self.assertEqual(self.client.post("/api/invites/accept", json=payload).status_code, 403)
+        self.email, self.verified = "member@example.invalid", False
+        self.assertEqual(self.client.post("/api/invites/accept", json=payload).status_code, 403)
+        self.verified = True
+        for _ in range(2):
+            self.assertEqual(self.client.post("/api/invites/accept", json=payload).status_code, 200)
+        roster = self.client.get(path + "/members").json()["members"]
+        owner = next(member for member in roster if member["is_owner"])
+        self.assertEqual(owner["display_name"], "Owner")
+        self.assertEqual(owner["picture"], photo)
+        self.assertNotIn("bio", owner)
+        self.sub = str(uuid4())
+        self.assertEqual(self.client.post("/api/invites/accept", json=payload).status_code, 410)
+        self.assertEqual(self.client.get(path + "/members").status_code, 404)
+
+    def test_open_invite_is_single_use_and_non_owners_cannot_create_links(self):
+        group = self.client.post("/api/groups", json={"name": "Open link test"}).json()
+        path = f"/api/groups/{group['id']}/invite-links"
+        response = self.client.post(path, json={})
+        self.assertEqual(response.status_code, 201)
+        payload = {"token": response.json()["token"]}
+        self.sub = str(uuid4())
+        app.dependency_overrides[identity_claims] = lambda: {"sub": self.sub}
+        self.assertEqual(self.client.post("/api/invites/accept", json=payload).status_code, 200)
+        self.assertEqual(self.client.post(path, json={}).status_code, 404)
+        self.sub = str(uuid4())
+        self.assertEqual(self.client.post("/api/invites/accept", json=payload).status_code, 410)

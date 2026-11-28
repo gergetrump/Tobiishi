@@ -31,3 +31,13 @@ Owner: Codex
 - Consolidated the substantive task history into this file, updated `AGENTS.md` and `CLAUDE.md`, and removed the per-task log files and template. This keeps the short project log in one place.
 - Checks: `git diff --check` passed; confirmed `docs/worklog.md` is the only work log file and the active instructions no longer reference the removed directory or template.
 - Open: none.
+
+## 2026-11-28 — Invite links, group roster and persistent sessions
+
+Owner: Codex
+
+- Added seven-day, single-use study group links, optionally restricted to a verified email. Added group-only display name and photo visibility. The existing ID-based API remains compatible.
+- The React app preserves invitations through account creation, restores Cognito sessions from browser storage, refreshes expiring tokens, and clears the session on sign-out. Updated the frontend and backend guides.
+- Updated the FastAPI group routes, PostgreSQL migration 004, API Gateway routes and frontend account and group screens. Reviewed the Terraform plan and deployed the testing backend at `ddc12f8`.
+- Checks: six PostgreSQL-backed tests, Vite build, Terraform validation and whitespace checks passed. A simulated UI test covered invite retention, token refresh, reload and sign-out. Live synthetic accounts verified email restrictions, one-time redemption, roster names and photos, and denial after membership removal.
+- Open: A real sign-up and email delivery check is still pending. Invite links are shared by the owner.
