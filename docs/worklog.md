@@ -105,8 +105,44 @@ Owner: Codex implementation agent; review by Codex
 - Created `feature/knowledge-graph` in an isolated worktree from current `origin/testing` at `0e4b3d3`, retaining the existing Cognito, FastAPI/Lambda, RDS, S3, group membership, and deployment patterns.
 - Carried over the reviewed feature summary, runtime evaluation, README additions, and their work log entries without replacing teammate changes.
 - Scope: backend PDF ingestion, reviewed source-backed graph changes, publication, hybrid retrieval, bounded Bedrock research, and optional read-only MCP. Frontend implementation is owned by the teammate.
-- Implemented migration 005 (pgvector/source pages/review batches/items/citations/typed links/publications/leased jobs), strict source-only multimodal Bedrock generation and semantic duplicate comparison, direct checksum-bound S3 upload, revisioned member review/atomic publication, hybrid retrieval, and bounded graph→source→AWS-web research with transient job polling. Existing legacy uploads wait for explicit course/label assignment; new course creation permits one per group without deleting existing data.
+- Implemented migration 008 (pgvector/source pages/review batches/items/citations/typed links/publications/leased jobs), strict source-only multimodal Bedrock generation and semantic duplicate comparison, direct checksum-bound S3 upload, revisioned member review/atomic publication, hybrid retrieval, and bounded graph→source→AWS-web research with transient job polling. Existing group uploads wait for explicit course/label assignment; new course creation permits one per group without deleting existing data.
 - Extended only backend APIs/services/tests/docs, Terraform pipeline networking/IAM/PrivateLink/minute schedule, Linux Lambda dependency packaging and pgvector CI. Reused existing Cognito/RDS/S3/Lambda resources. Frontend remains teammate-owned. The parent agent’s designated helper added the optional read-only MCP adapter, resource-bound Cognito verification, OAuth metadata/challenges and signed-token tests.
 - Final review added retrieval of related and recent earlier draft items, allowing relationships across PDF pages before the first batch is published. A two-page ingestion-to-publication regression covers that behavior. Added safe local configuration examples.
-- Checks: root independently ran all 54 tests against disposable PostgreSQL 16 + pgvector 0.8.7 on Python 3.13: all passed without skips (4.3 seconds). Coverage includes real migrations/application-role publication, atomicity/concurrent replay/stale revisions, source/task identity, hybrid retrieval, PDF native/scanned rendering and cross-page links, AWS adapters, checkpoint retries, semantic draft matching, bounded graph/source/web research, ephemeral private jobs, and signed-token MCP access. Host syntax compilation and whitespace checks passed. CI run 46176531412 passed the preceding 53-test revision on Python 3.12, Linux Lambda packaging and native import/render smoke, and Terraform formatting/init/validation. The cross-page regression is included in the next feature-branch CI run. Packaging passed hard Lambda size checks with a 37.06 MiB Linux ZIP (97.59 MiB extracted) and validated all five bundled AWS SDK service models offline.
+- Integrated concurrent testing work through `9c0ab13`: preserved group configuration, the material explorer, direct staging uploads and S3 category notifications. Renumbered the graph migration after teammate migrations 005–007, preserved their API routes and CORS, and prevented deletion of assigned course source PDFs.
+- Checks: root independently ran all 60 tests against a fresh disposable PostgreSQL 16 + pgvector 0.8.7 database on Python 3.13: all passed without skips (4.6 seconds), including the merged material explorer/direct-upload tests, source-retention checks, and migrations 001–008. Coverage includes real migrations/application-role publication, atomicity/concurrent replay/stale revisions, source/task identity, hybrid retrieval, PDF native/scanned rendering and cross-page links, AWS adapters, checkpoint retries, semantic draft matching, bounded graph/source/web research, ephemeral private jobs, and signed-token MCP access. Host syntax compilation and whitespace checks passed. CI run 46176961644 passed the preceding 54-test revision on Python 3.12, Linux Lambda packaging and native import/render smoke, and Terraform formatting/init/validation. The merged revision is included in the next feature-branch CI run. The resolved Terraform configuration also passed local mirror-backed init/validate without accessing state or AWS. Packaging passed hard Lambda size checks with a 37.06 MiB Linux ZIP (97.59 MiB extracted) and validated all five bundled AWS SDK service models offline.
 - Open: validate account model access/quotas, PrivateLink/IAM, S3 browser upload, representative course/scanned PDF quality, retrieval latency/cost and target-client Cognito MCP OAuth before deployment activation. MCP uses an explicit optional resource-bound OAuth configuration and trusted public Cognito signing keys; it is disabled until configured. No frontend implementation, infrastructure apply, live model call or production promotion was performed.
+## 2026-11-28 — Study group configuration
+
+Owner: Codex
+
+- Added separate Profile and Study groups views. In the group view, owners can edit the group name, description, and course topics. Members can read the saved configuration.
+- Added PostgreSQL migration 005, membership-scoped GET and owner-only PUT routes, and the configuration form. Topic UUIDs and revision checks support future concurrent editing and AI proposals.
+- Checks: seven PostgreSQL integration tests passed, including member read access, owner-only writes and stale revision conflicts. The Vite build, Terraform validation, whitespace check and simulated tab, invite and owner form checks passed.
+- Reviewed the testing Terraform plan. It adds two API routes and their invoke permissions, and updates the existing Lambda packages.
+- Testing deployed backend revision `179876c` and applied database migration 005. Live synthetic accounts confirmed the saved name, description and topic UUID, stale-write rejection, member read access, and outsider denial.
+
+## 2026-11-28 — Retire the Cognito group display
+
+Owner: Codex
+
+- Confirmed the API uses Cognito for user identity and PostgreSQL for study groups, invitations and permissions. Removed the legacy Cognito group label from the account screen and updated the backend, Cognito and deployment docs.
+- The existing AWS demo group was retained to preserve its assignments. No backend or Terraform changes were required.
+- Checks: reviewed group authorization and token consumers. The frontend build and Git whitespace checks passed.
+
+## 2026-11-28 — Group materials explorer
+
+Owner: Codex
+
+- Added the study group Materials view, configured topic list, categorized PDF uploads, shared file explorer, signed downloads, and uploader-only deletion.
+- Updated material metadata and job state using PostgreSQL migration 006. Scoped S3 delete access to the API role and materials prefix. Route new object notifications through the existing worker by category, with processing placeholders.
+- Checks: nine backend tests, Vite build, Terraform validation, Git whitespace, and a simulated explorer upload and delete passed. Reviewed the testing Terraform plan before applying.
+- Testing deployed backend revision `c1da338` and migration 006. Live synthetic accounts verified all three categories, cross-account listing and byte-for-byte downloads, outsider and non-uploader denial, S3 deletion, idempotent retries, and invalidation of issued download URLs after deletion. CloudWatch recorded an S3-triggered worker event for each category.
+
+## 2026-11-28 — Larger PDF uploads with progress
+
+Owner: Codex
+
+- Raised the app's PDF limit to 50 MiB through scoped direct-to-S3 uploads and server-side finalization. Added migration 007, staging cleanup, testing CORS and copy-event routing. The legacy binary endpoint remains compatible.
+- Added the file-size error at selection and transfer progress, verification and success states in the Materials view.
+- Checks: ten backend tests, Vite build, Terraform validation, Git whitespace and simulated progress and oversize feedback passed. Reviewed the testing Terraform plan before apply.
+- Deployed backend revision `d1dfc44` and migration 007. Live synthetic accounts confirmed 50 MiB direct S3 upload and browser CORS, rejection one byte above the limit, idempotent finalization, group visibility, downloaded size and cleanup.

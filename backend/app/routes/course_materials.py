@@ -45,7 +45,7 @@ def scoped_material(conn, group_id, course_id, material_id):
                            b.id AS batch_id,b.status AS batch_status
         FROM materials m JOIN processing_jobs j ON j.material_id=m.id
         LEFT JOIN proposal_batches b ON b.material_id=m.id
-        WHERE m.id=%s AND m.group_id=%s AND m.course_id=%s''',
+        WHERE m.id=%s AND m.group_id=%s AND m.course_id=%s AND m.deleted_at IS NULL''',
         (material_id, group_id, course_id)).fetchone()
     if not row:
         raise HTTPException(404, 'Material not found.')
@@ -56,14 +56,15 @@ def scoped_material(conn, group_id, course_id, material_id):
 def start_upload(group_id: UUID, course_id: UUID, body: Upload, claims: Identity,
                  upload_id: Annotated[UUID, Header(alias='Idempotency-Key')]):
     material_id = uuid5(group_id, f"{claims['sub']}/{upload_id}")
-    key = f'materials/{group_id}/{material_id}.pdf'
+    kind = {'exercise_sheet': 'exercise', 'past_exam': 'exam'}.get(body.document_type, 'lecture')
+    key = f'materials/{group_id}/{kind}/{material_id}.pdf'
     with connect() as conn:
         require_course(conn, group_id, course_id, claims['sub'])
         conn.execute('''INSERT INTO materials(id,group_id,uploader_sub,object_key,sha256,course_id,
-                         document_type,origin,filename,byte_size) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
+                         document_type,origin,filename,byte_size,kind) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
                          ON CONFLICT DO NOTHING''',
                      (material_id, group_id, claims['sub'], key, body.sha256, course_id,
-                      body.document_type, body.origin, body.filename, body.byte_size))
+                      body.document_type, body.origin, body.filename, body.byte_size, kind))
         existing = conn.execute('SELECT * FROM materials WHERE id=%s', (material_id,)).fetchone()
         if any(existing[k] != v for k, v in {'course_id': course_id, **body.model_dump()}.items()):
             raise HTTPException(409, 'That upload key already identifies another PDF or label set.')
@@ -101,14 +102,15 @@ def complete(group_id: UUID, course_id: UUID, material_id: UUID, claims: Identit
 def assign_legacy(group_id: UUID, course_id: UUID, material_id: UUID, body: Labels, claims: Identity):
     with connect() as conn:
         require_course(conn, group_id, course_id, claims['sub'])
-        row = conn.execute('SELECT course_id FROM materials WHERE id=%s AND group_id=%s FOR UPDATE',
+        row = conn.execute('SELECT course_id FROM materials WHERE id=%s AND group_id=%s AND deleted_at IS NULL FOR UPDATE',
                            (material_id, group_id)).fetchone()
         if not row:
             raise HTTPException(404, 'Material not found.')
         if row['course_id'] is not None:
             raise HTTPException(409, 'Material already has a course and labels.')
-        conn.execute('UPDATE materials SET course_id=%s,document_type=%s,origin=%s,filename=%s WHERE id=%s',
-                     (course_id, body.document_type, body.origin, body.filename, material_id))
+        kind = {'exercise_sheet': 'exercise', 'past_exam': 'exam'}.get(body.document_type, 'lecture')
+        conn.execute('UPDATE materials SET course_id=%s,document_type=%s,origin=%s,filename=%s,kind=%s WHERE id=%s',
+                     (course_id, body.document_type, body.origin, body.filename, kind, material_id))
         conn.execute("""UPDATE processing_jobs SET status='queued',attempts=0,error=NULL,available_at=now()
                          WHERE material_id=%s""", (material_id,))
     return {'id': material_id, 'status': 'queued'}
@@ -121,7 +123,8 @@ def materials(group_id: UUID, course_id: UUID, claims: Identity, after: UUID | N
         require_course(conn, group_id, course_id, claims['sub'])
         rows = conn.execute('''SELECT m.id,m.filename,m.document_type,m.origin,j.status,j.next_page,j.total_pages
             FROM materials m JOIN processing_jobs j ON j.material_id=m.id
-            WHERE m.group_id=%s AND m.course_id=%s AND (%s::uuid IS NULL OR m.id>%s) ORDER BY m.id LIMIT %s''',
+            WHERE m.group_id=%s AND m.course_id=%s AND m.deleted_at IS NULL
+              AND (%s::uuid IS NULL OR m.id>%s) ORDER BY m.id LIMIT %s''',
             (group_id, course_id, after, after, limit + 1)).fetchall()
     return {'materials': rows[:limit], 'next_cursor': rows[limit - 1]['id'] if len(rows) > limit else None}
 

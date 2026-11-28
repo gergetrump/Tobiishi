@@ -34,10 +34,10 @@ Send a Cognito testing-client access token in `Authorization: Bearer <token>` fo
 | `POST /api/groups/{group_id}/invites/accept` | Accept an invite addressed to you. |
 | `DELETE /api/groups/{group_id}/members/{user_sub}` | As owner, revoke access for a member. |
 | `GET /api/groups/{group_id}/courses`, `POST /api/groups/{group_id}/courses` | As a member, list courses. As owner, create a course with `{"name":"Course"}`. |
-| `POST /api/groups/{group_id}/materials` | Upload a PDF of at most 3 MiB as the raw body. Send `Content-Type: application/pdf` and a UUID in `Idempotency-Key`. Reuse that key when retrying the same body. |
+| `POST /api/groups/{group_id}/materials` | Legacy upload of a PDF of at most 3 MiB as the raw body. Send `Content-Type: application/pdf` and a UUID in `Idempotency-Key`. Reuse that key when retrying the same body. |
 | `GET /api/groups/{group_id}/materials/{material_id}` | Read processing status and obtain a short-lived download URL. |
 
-PostgreSQL group membership is authoritative for access. The existing Cognito demo group is for coarse cohort assignment. Test with an owner, a member and an outsider. The outsider should receive HTTP 404 for resources outside their groups.
+PostgreSQL group membership is authoritative for access. Cognito supplies the authenticated user ID. The app does not use Cognito group claims. Test with an owner, a member and an outsider. The outsider should receive HTTP 404 for resources outside their groups.
 
 ### Private user documents
 
@@ -77,7 +77,7 @@ The hosting stack's ignored `backend.auto.tfvars` sets `testing_api_origin` to t
 
 ## Shared course knowledge
 
-Migration `005_knowledge_graph.sql` enables RDS's `vector` extension and adds source pages, reviewed proposal batches, stable published items/relationships, publication history and leased jobs. The migration user needs extension privileges. Existing courses/materials are preserved. New course creation permits one course per study group under the existing group lock; if a group already has multiple courses, choose the intended course before rollout (no automatic merge/deletion). Existing raw-upload materials have no course or user-chosen labels and **are never processed** until a member assigns them explicitly.
+Migration `008_knowledge_graph.sql` follows the existing group configuration, material explorer, and direct-upload migrations. It enables RDS's `vector` extension and adds source pages, reviewed proposal batches, stable published items/relationships, publication history and leased jobs. The migration user needs extension privileges. Existing courses/materials are preserved. New course creation permits one course per study group under the existing group lock; if a group already has multiple courses, choose the intended course before rollout (no automatic merge/deletion). Existing group uploads have no course or user-chosen origin labels and **are never processed** until a member assigns them explicitly.
 
 The frontend teammate owns upload/review/search/chat screens and interaction design. These APIs supply both bounded synchronous research and asynchronous research; this does not decide streaming versus asynchronous chat UX.
 
@@ -116,3 +116,21 @@ Configure `BEDROCK_MODEL_ID` (default Terraform `eu.amazon.nova-pro-v1:0`), `EMB
 AWS adapter contracts were checked against [Nova tool choice](https://docs.aws.amazon.com/nova/latest/userguide/tool-choice.html), [Nova tool schema guidance](https://docs.aws.amazon.com/nova/latest/userguide/tools-troubleshooting.html), [Titan V2 embeddings](https://docs.aws.amazon.com/bedrock/latest/userguide/model-parameters-titan-embed-text.html), [AgentCore request/response](https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/web-search-api-reference.html) and [web search IAM](https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/web-search-api-get-started.html). Local synthetic PDFs and AWS stubs validate code paths; live account model availability, private endpoint access, quality on representative lecture/scanned/exercise PDFs, latency and actual pilot cost still require deployment validation.
 
 Local verification for this implementation: all 53 tests passed against disposable PostgreSQL 16 + pgvector 0.8.7 on Python 3.13, including application-role publication and signed-token MCP checks. CI additionally targets Python 3.12 and imports/renders the packaged Linux dependencies inside the AWS Lambda Python 3.12 image. Optional external MCP setup is documented in [MCP.md](MCP.md).
+### Study group configuration
+
+Members can read `GET /api/groups/{group_id}/configuration`. Owners can replace the name, description and ordered topic list with `PUT` at the same path. Send the most recent revision and preserve the UUID of each retained topic. The server assigns the next revision and returns HTTP 409 if another editor has saved since the client read it.
+
+A future AI editor can read the snapshot and propose changes keyed by topic UUID for owner review. This endpoint enforces owner writes, including when a reviewed proposal is submitted. AI access and the review interface are future work.
+
+### Group materials explorer
+
+- `GET /api/groups/{group_id}/materials` lists active files and reports the category, filename, job status and whether the current member can delete each file.
+- For uploads, set `X-Material-Type` to `lecture`, `exercise`, or `exam`, and send the original filename as a URL-encoded `X-Filename` header. Legacy uploads default to lecture.
+- `DELETE /api/groups/{group_id}/materials/{material_id}` requires the uploader to remain a group member. For unassigned files it deletes the private object, removes it from the explorer, and cancels a queued job. Deleting it again is safe. Files assigned to a course are retained as knowledge sources and return 409, preserving their original PDFs and citations.
+- S3 uploads preserve category routing and wake the durable dispatcher. Group uploads stay queued until course and origin labels are explicitly assigned; the minute schedule recovers dispatch and interrupted processing.
+
+### Direct uploads up to 50 MiB
+
+Start with `POST /api/groups/{group_id}/materials/uploads` and send the request UUID, filename, category and byte size. The response supplies a private S3 POST ticket scoped to a staging key and exact byte size. The browser uploads the bytes directly to S3, then calls `POST /api/groups/{group_id}/materials/uploads/{upload_id}/complete`.
+
+The API checks the staged size and PDF signature, copies the object into the group materials prefix, and publishes the database entry. The copy fires the same category notification as the legacy API. Reuse the request UUID for a retry. An already published upload can be finalized again without duplicating the file or queued job. Unfinished staging objects expire through the bucket lifecycle rule.

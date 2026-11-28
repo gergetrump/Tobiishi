@@ -10,6 +10,7 @@ from app.mcp import router as mcp_router
 from app.routes.groups import invite_router, router as groups_router
 from app.routes.profile import router as profile_router
 from app.routes.materials import router as materials_router
+from app.routes.material_uploads import router as material_uploads_router
 from app.routes.course_materials import router as course_materials_router
 from app.routes.knowledge import router as knowledge_router
 from app.routes.review import router as review_router
@@ -21,6 +22,7 @@ app.include_router(groups_router)
 app.include_router(invite_router)
 app.include_router(profile_router)
 app.include_router(materials_router)
+app.include_router(material_uploads_router)
 app.include_router(course_materials_router)
 app.include_router(knowledge_router)
 app.include_router(review_router)

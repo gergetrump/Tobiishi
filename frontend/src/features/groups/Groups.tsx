@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { api } from "../../api/client";
 import GroupMembers from "./GroupMembers";
+import GroupMaterials from "./GroupMaterials";
+import GroupConfiguration from "./GroupConfiguration";
 
 type StudyGroup = { id: string; name: string; owner_sub: string };
 
@@ -10,6 +12,8 @@ export default function Groups({ subject, inviteToken, clearInvite }: {
   clearInvite: () => void;
 }) {
   const [groups, setGroups] = useState<StudyGroup[]>([]);
+  const [materialsGroup, setMaterialsGroup] = useState("");
+  const [configurationGroup, setConfigurationGroup] = useState("");
   const [groupName, setGroupName] = useState("");
   const [inviteGroup, setInviteGroup] = useState("");
   const [inviteEmail, setInviteEmail] = useState("");
@@ -52,6 +56,8 @@ export default function Groups({ subject, inviteToken, clearInvite }: {
   }
 
   async function joinInvite() {
+    setConfigurationGroup("");
+    setMaterialsGroup("");
     const url = new URL(location.href);
     if (inviteToken) {
       const group = await api<StudyGroup>("/invites/accept", "POST", { token: inviteToken }, "id");
@@ -87,6 +93,32 @@ export default function Groups({ subject, inviteToken, clearInvite }: {
     if (members) members.open = true;
   }, [joinedGroupId]);
 
+  const groupWithMaterials = groups.find(group => group.id === materialsGroup);
+  if (groupWithMaterials) {
+    return (
+      <section aria-labelledby="materials-group-title">
+        <button type="button" onClick={() => setMaterialsGroup("")}>Back to study groups</button>
+        <h2 id="materials-group-title">{groupWithMaterials.name}</h2>
+        <GroupMaterials key={groupWithMaterials.id} groupId={groupWithMaterials.id} />
+      </section>
+    );
+  }
+
+  const configuredGroup = groups.find(group => group.id === configurationGroup);
+  if (configuredGroup) {
+    return (
+      <section aria-labelledby="configuration-group-title">
+        <button type="button" onClick={() => setConfigurationGroup("")}>Back to study groups</button>
+        <h2 id="configuration-group-title">{configuredGroup.name}</h2>
+        <GroupConfiguration key={configuredGroup.id} groupId={configuredGroup.id}
+          canEdit={configuredGroup.owner_sub === subject}
+          onSave={name => setGroups(previous => previous.map(
+            group => group.id === configuredGroup.id ? { ...group, name } : group,
+          ))} />
+      </section>
+    );
+  }
+
   return (
     <section aria-labelledby="groups-title">
       <h2 id="groups-title">Study groups</h2>
@@ -95,6 +127,10 @@ export default function Groups({ subject, inviteToken, clearInvite }: {
           <li key={group.id} id={`study-group-${group.id}`} tabIndex={-1}>
             <strong>{group.name}</strong> ({group.owner_sub === subject ? "Owner" : "Member"})
             <GroupMembers groupId={group.id} subject={subject} />
+            <button type="button" onClick={() => setMaterialsGroup(group.id)}>Materials</button>
+            <button type="button" onClick={() => setConfigurationGroup(group.id)}>
+              {group.owner_sub === subject ? "Configure group" : "Group details"}
+            </button>
           </li>
         ))}</ul>
       ) : <p>{busy ? "Loading groups…" : "No study groups to display."}</p>}

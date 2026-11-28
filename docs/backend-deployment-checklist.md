@@ -5,7 +5,7 @@
 - [x] Testing serves the React/Vite frontend over HTTPS through CloudFront and private S3. The root returned HTTP 200 at [the testing URL](https://d2trqxtvcco5u3.cloudfront.net/).
 - [x] Tobiishi serves its own account forms. Cognito has separate testing and production app clients on one pool and an existing `team15-tobiishi-demo-study` group. Previous checks covered the forms with mocked responses and verified that the live testing client accepts SRP requests.
 - [x] Testing commit `1899aad` passed [frontend deployment](https://github.com/gergetrump/Tobiishi/actions/runs/46166555442) and [Terraform validation](https://github.com/gergetrump/Tobiishi/actions/runs/46166555406). The Terraform workflow covers Cognito and hosting.
-- [ ] Confirm email delivery and successful sign-in with two team-controlled inboxes. Add the users to the demo Cognito group and sign in again to check fresh group claims.
+- [ ] Confirm email delivery and successful sign-in with two team-controlled inboxes.
 - [ ] Deploy the first API. Testing `/api/healthz` returned HTTP 403. The FastAPI app, routes, worker, migrations, and tests are placeholders. In account `216740421823`, read-only checks in `eu-west-1` returned no team-prefixed EC2 instances in active or stopped states, RDS DB instances, or API Gateway v2 APIs. The existing [EC2/S3 starter](../infra/terraform/README.md) is infrastructure code awaiting deployment.
 
 ## 1. Make the smallest backend runnable locally
@@ -34,12 +34,12 @@
 - [ ] Provision small private RDS PostgreSQL in the approved VPC. Restrict its security group to the app security group. Use environment-scoped credentials from an approved secret store, encrypted connections, and migration credentials separate from the application role.
 - [ ] Implement and run versioned migrations for users keyed by Cognito `sub`, study groups, memberships and roles, and courses. Confirm `/api/readyz` succeeds after migration. Seed only synthetic testing data.
 - [ ] Send the Cognito **access token** from the app to a minimal `GET /api/me`. Verify signature, issuer, expiry, `token_use=access`, and the environment's app-client ID. Confirm missing, invalid, expired, and wrong-client tokens return 401. [Cognito JWT verification](https://docs.aws.amazon.com/cognito/latest/developerguide/amazon-cognito-user-pools-using-tokens-verifying-a-jwt.html)
-- [ ] Confirm the membership model with the team. The existing proposal uses the Cognito group for the demo cohort and PostgreSQL for authoritative study-group membership and roles. If Cognito must mirror each study group, define server-side synchronization and how revocations work before exposing group management. Cognito tokens reflect membership at issuance.
-- [ ] Implement group and course creation, member invitation and acceptance, and authorization checks. Connect the frontend through the same testing origin. Use three test users: A creates a group and course, B joins and sees the same course, and C cannot access it. Confirm a removed member loses API access. When checking the demo Cognito cohort, have A and B sign in again after manual assignment and confirm both see the same claim.
+- [x] Use Cognito for authentication and PostgreSQL for study-group membership and owner roles.
+- [ ] Implement group and course creation, member invitation and acceptance, and authorization checks. Connect the frontend through the same testing origin. Use three test users: A creates a group and course, B joins and sees the same course, and C cannot access it. Confirm a removed member loses API access.
 
 ## 5. Add the study-material pipeline in small releases
 
-- [ ] **Uploads:** Store one synthetic PDF in private S3 under a server-generated key. Record metadata and a job in PostgreSQL. Verify authorized download, denied cross-group access, and safe retry.
+- [x] **Uploads:** Store one synthetic PDF in private S3 under a server-generated key. Record metadata and a job in PostgreSQL. Verify authorized download, denied cross-group access, and safe retry.
 - [ ] **Worker:** Run a separate systemd service. Claim persisted jobs with bounded retries, extract page references, and call the event-approved EU Bedrock inference profile. Verify status transitions, one completed result per job, and readable failures.
 - [ ] **Review and publication:** Create a source-backed draft, review it, and publish the graph and island revision together. Verify drafts stay private and committed revisions are visible to authorized members.
 - [ ] **Read-only MCP:** Expose only published group data after testing authentication with the intended client. Verify a member can read, a non-member cannot read, and mutation tools are unavailable.
@@ -57,7 +57,7 @@
 - [x] Applied PostgreSQL schema revision 3. Health reports `e7a651a` and readiness confirms database connectivity through testing CloudFront.
 - [x] Verified live testing-client sign-in, demo cohort claims, wrong-client and ID-token denial, three-user group/course access and removal, private document isolation, and idempotent PDF upload with a queued job and authorized download. Temporary test Cognito users were removed.
 - [ ] Verify email delivery and confirmation with team-controlled inboxes. Synthetic test accounts exercised sign-in without sending email.
-- [ ] Connect the queued document jobs to the custom processor, then implement review, publication and MCP. The placeholder worker has no event trigger.
+- [ ] Deploy and verify graph migration 008, the labelled-course processor, review/publication APIs and optional MCP configuration. Preserve the group explorer and direct staging-upload flow; assign explicit course and source labels before extraction. Verify minute-scheduled recovery alongside S3 category notifications and retain assigned source PDFs.
 - [ ] Approve production promotion once the testing slice is verified.
 
 Personal profile, learning-personality and experimental graph documents are private per Cognito subject. They are separate from published course knowledge. Their versioned JSON API is in the backend runbook.

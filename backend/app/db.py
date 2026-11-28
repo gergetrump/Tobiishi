@@ -5,6 +5,7 @@ from pathlib import Path
 
 import boto3
 import psycopg
+from botocore.config import Config
 from psycopg.rows import dict_row
 
 CA_BUNDLE = Path(__file__).with_name("rds-ca.pem")
@@ -14,7 +15,8 @@ APP_USER = "tobiishi_app"
 @cache
 def aws_client(service: str):
     endpoint = os.getenv("SECRETS_ENDPOINT") if service == "secretsmanager" else None
-    return boto3.client(service, endpoint_url=endpoint)
+    config = Config(signature_version="s3v4", s3={"addressing_style": "virtual"}) if service == "s3" else None
+    return boto3.client(service, endpoint_url=endpoint, config=config)
 
 
 def connect():

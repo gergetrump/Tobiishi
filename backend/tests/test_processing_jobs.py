@@ -170,3 +170,44 @@ class ProcessingTests(GraphFixture, TestCase):
             self.assertEqual(self.client.post(complete).json()['status'],'queued')
             body['origin']='supplementary'
             self.assertEqual(self.client.post(f'{self.path}/materials/uploads',json=body,headers={'Idempotency-Key':key}).status_code,409)
+
+    def test_group_explorer_upload_can_be_assigned_and_its_source_is_retained(self):
+        import base64, hashlib
+        pdf = synthetic_pdf()
+        group_path = f'/api/groups/{self.group}/materials'
+        s3 = Mock()
+        s3.generate_presigned_post.return_value = {'url': 'https://synthetic.invalid/upload', 'fields': {}}
+        s3.head_object.return_value = {'ContentLength': len(pdf), 'ETag': 'synthetic-etag'}
+        s3.get_object.return_value = {'Body': BytesIO(b'%PDF-')}
+        s3.copy_object.return_value = {'CopyObjectResult': {
+            'ChecksumSHA256': base64.b64encode(hashlib.sha256(pdf).digest()).decode()}}
+        with patch('app.routes.material_uploads.aws_client', return_value=s3):
+            started = self.client.post(group_path+'/uploads', json={
+                'request_id': str(uuid4()), 'filename': 'Lecture.pdf', 'kind': 'lecture', 'size_bytes': len(pdf)})
+            self.assertEqual(started.status_code, 200, started.text)
+            material_id = started.json()['id']
+            completed = self.client.post(f'{group_path}/uploads/{material_id}/complete')
+            self.assertEqual(completed.status_code, 200, completed.text)
+        assigned = self.client.post(f'{self.path}/materials/{material_id}/assign', json={
+            'filename': 'Lecture.pdf', 'document_type': 'lecture', 'origin': 'official'})
+        self.assertEqual(assigned.status_code, 202, assigned.text)
+        with self.conn() as conn:
+            row = conn.execute('SELECT course_id,document_type,origin FROM materials WHERE id=%s',
+                               (material_id,)).fetchone()
+        self.assertEqual(row, {'course_id': UUID(self.course), 'document_type': 'lecture', 'origin': 'official'})
+        with patch('app.routes.materials.aws_client') as service:
+            deleted = self.client.delete(f'{group_path}/{material_id}')
+            self.assertEqual(deleted.status_code, 409, deleted.text)
+            service.assert_not_called()
+
+    def test_deleted_explorer_material_cannot_be_assigned_to_the_graph(self):
+        path = f'/api/groups/{self.group}/materials'
+        with patch('app.routes.materials.aws_client', return_value=Mock()):
+            response = self.client.post(path, content=b'%PDF-1.7 synthetic', headers={
+                'Idempotency-Key': str(uuid4()), 'Content-Type': 'application/pdf'})
+            self.assertEqual(response.status_code, 201, response.text)
+            material_id = response.json()['id']
+            self.assertEqual(self.client.delete(f'{path}/{material_id}').status_code, 204)
+        response = self.client.post(f'{self.path}/materials/{material_id}/assign', json={
+            'filename': 'Deleted.pdf', 'document_type': 'lecture', 'origin': 'official'})
+        self.assertEqual(response.status_code, 404, response.text)

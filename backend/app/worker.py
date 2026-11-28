@@ -1,5 +1,7 @@
 """Scheduled durable PG dispatcher. Checkpoint every page and embedding, fence stale leases."""
 import time
+import logging
+from urllib.parse import unquote_plus
 from uuid import UUID, uuid4, uuid5
 
 from fastapi import HTTPException
@@ -15,6 +17,19 @@ from app.services.queries import hybrid_search, vector_literal
 
 LEASE_SECONDS = 300
 MAX_ATTEMPTS = 3
+PIPELINES = {'lecture': 'lecture', 'exercise': 'exercises-and-solutions', 'exam': 'exam'}
+
+
+def material_pipelines(event):
+    routed = []
+    for record in event.get('Records', []):
+        key = record.get('s3', {}).get('object', {}).get('key', '')
+        parts = unquote_plus(key).split('/')
+        if len(parts) == 4 and parts[0] == 'materials' and parts[2] in PIPELINES:
+            pipeline = PIPELINES[parts[2]]
+            logging.getLogger(__name__).info('Material pipeline selected: %s', pipeline)
+            routed.append(pipeline)
+    return routed
 
 
 def claim(table):
@@ -22,7 +37,7 @@ def claim(table):
         raise ValueError('Unknown job table.')
     key = 'material_id' if table == 'processing_jobs' else 'id'
     join = 'JOIN materials m ON m.id=j.material_id' if table == 'processing_jobs' else ''
-    eligible = 'AND m.course_id IS NOT NULL' if table == 'processing_jobs' else ''
+    eligible = 'AND m.course_id IS NOT NULL AND m.deleted_at IS NULL' if table == 'processing_jobs' else ''
     with connect() as conn:
         conn.execute('DELETE FROM research_jobs WHERE expires_at<=now()')
         # A killed worker is retried after its lease; exhaustion remains visible.
@@ -215,7 +230,7 @@ def process_research(job):
                          WHERE id=%s""", (Jsonb(result), job['id']))
 
 
-def handler(event, context):
+def dispatch(context):
     remaining = min(240, (context.get_remaining_time_in_millis() / 1000 - 15) if context else 240)
     # Research jobs get one fair opportunity each tick; large PDFs remain resumable.
     with connect() as conn:
@@ -224,7 +239,7 @@ def handler(event, context):
              WHERE attempts<3 AND available_at<=now() AND (status='queued' OR (status='processing' AND lease_until<now()))
             UNION ALL
             SELECT 'processing_jobs',j.available_at FROM processing_jobs j JOIN materials m ON m.id=j.material_id
-             WHERE m.course_id IS NOT NULL AND j.attempts<3 AND j.available_at<=now()
+             WHERE m.course_id IS NOT NULL AND m.deleted_at IS NULL AND j.attempts<3 AND j.available_at<=now()
                AND (j.status='queued' OR (j.status='processing' AND j.lease_until<now()))
             ) eligible ORDER BY available_at,kind LIMIT 1''').fetchone()
     kind = oldest['kind'] if oldest else 'processing_jobs'
@@ -246,3 +261,15 @@ def handler(event, context):
     except Exception:
         release('processing_jobs', job, failed=True)
     return {'status': 'dispatched', 'kind': 'material'}
+
+
+def handler(event, context):
+    # Preserve the existing S3 category routing; DB leases and the scheduled
+    # dispatcher remain authoritative if an object event precedes finalization.
+    pipelines = material_pipelines(event) if 'Records' in event else None
+    if pipelines == []:
+        return {'status': 'ignored', 'pipelines': []}
+    result = dispatch(context)
+    if pipelines is not None:
+        result['pipelines'] = pipelines
+    return result

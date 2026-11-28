@@ -6,7 +6,6 @@ ALTER TABLE materials ADD COLUMN document_type text NOT NULL DEFAULT 'other'
     CHECK (document_type IN ('lecture', 'exercise_sheet', 'past_exam', 'summary', 'other'));
 ALTER TABLE materials ADD COLUMN origin text NOT NULL DEFAULT 'supplementary'
     CHECK (origin IN ('official', 'supplementary'));
-ALTER TABLE materials ADD COLUMN filename text NOT NULL DEFAULT 'document.pdf';
 ALTER TABLE materials ADD COLUMN byte_size bigint CHECK (byte_size BETWEEN 1 AND 52428800);
 ALTER TABLE materials ADD CONSTRAINT materials_course_scope FOREIGN KEY (course_id, group_id) REFERENCES courses(id, group_id);
 ALTER TABLE materials ADD CONSTRAINT materials_full_scope UNIQUE (id, course_id, group_id);
@@ -138,4 +137,4 @@ GRANT SELECT, INSERT, UPDATE ON materials, processing_jobs, source_chunks, propo
     knowledge_items, item_citations, knowledge_links, proposal_embeddings, publications, research_jobs TO tobiishi_app;
 GRANT DELETE ON research_jobs, item_citations, knowledge_links TO tobiishi_app;
 GRANT UPDATE (graph_revision) ON courses TO tobiishi_app;
-INSERT INTO schema_revisions (revision) VALUES (5);
+INSERT INTO schema_revisions (revision) VALUES (8);
