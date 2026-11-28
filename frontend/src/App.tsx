@@ -53,16 +53,13 @@ function Workspace({ subject, inviteToken, clearInvite }: {
   clearInvite: () => void;
 }) {
   const [profileComplete, setProfileComplete] = useState<boolean>();
-  const [completedOnboarding, setCompletedOnboarding] = useState(false);
+  const hasInvite = Boolean(inviteToken) || new URLSearchParams(location.search).has("invite");
 
   return (
     <div className="demo-workspace">
-      <Profile onLoad={setProfileComplete} onSave={() => {
-        if (profileComplete === false) setCompletedOnboarding(true);
-        setProfileComplete(true);
-      }} />
+      <Profile onLoad={setProfileComplete} onSave={() => setProfileComplete(true)} hasInvite={hasInvite} />
       {profileComplete && (
-        <Groups subject={subject} inviteToken={inviteToken} clearInvite={clearInvite} autoJoin={completedOnboarding} />
+        <Groups subject={subject} inviteToken={inviteToken} clearInvite={clearInvite} />
       )}
     </div>
   );

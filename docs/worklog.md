@@ -59,3 +59,11 @@ Owner: Codex
 - Set an eight-character minimum with no required character mix in the shared Cognito pool and aligned the signup and reset forms in both environments.
 - Reviewed and applied a Terraform plan that updated only the existing user pool. No account migration was required. A temporary Cognito account accepted eight lowercase characters and rejected seven. The local build and Terraform validation passed.
 - Promoted just the policy and form patch to production independently of the testing feature history.
+
+## 2026-11-28 — Open fresh invites directly
+
+Owner: Codex
+
+- Start invite redemption when the signed-in profile already has a saved display name. When a name is missing, explain the profile requirement and label the action Save and join study group.
+- Updated the account workspace, profile prompt, group screen and frontend guide. The API still handles eligibility and one-time redemption.
+- Checks: Vite production build, Git whitespace, and simulated new and returning user invite journeys passed.

@@ -4,11 +4,10 @@ import GroupMembers from "./GroupMembers";
 
 type StudyGroup = { id: string; name: string; owner_sub: string };
 
-export default function Groups({ subject, inviteToken, clearInvite, autoJoin }: {
+export default function Groups({ subject, inviteToken, clearInvite }: {
   subject: string;
   inviteToken: string;
   clearInvite: () => void;
-  autoJoin: boolean;
 }) {
   const [groups, setGroups] = useState<StudyGroup[]>([]);
   const [groupName, setGroupName] = useState("");
@@ -75,10 +74,10 @@ export default function Groups({ subject, inviteToken, clearInvite, autoJoin }: 
 
   useEffect(() => {
     const pending = inviteToken || joinId;
-    if (!autoJoin || busy || !pending || attemptedInvite.current === pending) return;
+    if (busy || !pending || attemptedInvite.current === pending) return;
     attemptedInvite.current = pending;
     void run(null, joinInvite);
-  }, [autoJoin, busy, inviteToken, joinId]);
+  }, [busy, inviteToken, joinId]);
 
   useEffect(() => {
     if (!joinedGroupId) return;
