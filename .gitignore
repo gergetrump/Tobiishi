@@ -1,13 +1,22 @@
-# Define exclusions for secrets, local environments, dependencies, build output, and temporary files when tooling is configured.
-
-node_modules/
-dist/
+# Secrets and local environments
 .env
 .env.*
 !.env.example
 
-.venv/
+# Node
+node_modules/
+dist/
+
+# Python
 __pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+*.egg-info/
+
+# OS
+.DS_Store
+
+# Backend build artifacts
 backend/.build/
 backend/build/
-backend/*.egg-info/
