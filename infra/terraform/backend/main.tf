@@ -76,7 +76,7 @@ resource "aws_lambda_function" "function" {
   filename         = local.archive
   source_code_hash = filebase64sha256(local.archive)
   memory_size      = 256
-  timeout          = each.key == "migrate" ? 30 : 10
+  timeout          = each.key == "api" ? 29 : each.key == "migrate" ? 30 : 10
 
   dynamic "vpc_config" {
     for_each = each.key == "pipeline" ? [] : [1]
@@ -188,6 +188,8 @@ locals {
     "DELETE /api/groups/{group_id}/members/{user_sub}",
     "GET /api/groups/{group_id}/materials",
     "POST /api/groups/{group_id}/materials",
+    "POST /api/groups/{group_id}/materials/uploads",
+    "POST /api/groups/{group_id}/materials/uploads/{upload_id}/complete",
     "DELETE /api/groups/{group_id}/materials/{material_id}",
     "GET /api/groups/{group_id}/materials/{material_id}",
     "GET /api/groups/{group_id}/courses",

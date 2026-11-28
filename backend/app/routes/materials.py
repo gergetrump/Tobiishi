@@ -32,6 +32,13 @@ def list_materials(group_id: UUID, claims: Identity):
         ).fetchall()
 
 
+def material_filename(value: str) -> str:
+    filename = value.strip() or "document.pdf"
+    if len(filename) > 180 or any(char in "/\\" or ord(char) < 32 or ord(char) == 127 for char in filename):
+        raise HTTPException(status_code=422, detail="Use a file name of up to 180 characters without slashes.")
+    return filename if filename.lower().endswith(".pdf") else filename + ".pdf"
+
+
 @router.post("", status_code=201)
 def upload(
     group_id: UUID,
@@ -46,11 +53,7 @@ def upload(
     if not pdf.startswith(b"%PDF-"):
         raise HTTPException(status_code=415, detail="Upload a PDF document.")
 
-    filename = unquote(encoded_name).strip() or "document.pdf"
-    if len(filename) > 180 or any(char in "/\\" or ord(char) < 32 or ord(char) == 127 for char in filename):
-        raise HTTPException(status_code=422, detail="Use a file name of up to 180 characters without slashes.")
-    if not filename.lower().endswith(".pdf"):
-        filename += ".pdf"
+    filename = material_filename(unquote(encoded_name))
 
     sub = claims["sub"]
     material_id = uuid5(group_id, f"{sub}/{upload_id}")

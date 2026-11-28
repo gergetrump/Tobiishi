@@ -11,12 +11,53 @@ type Kind = keyof typeof categories;
 type Material = { id: string; filename: string; kind: Kind; status: string; can_delete: boolean };
 type Topic = { id: string; name: string };
 
+const maxUploadSize = 50 * 1024 * 1024;
+type SignedUpload = { url: string; fields: Record<string, string> };
+type UploadProgress = { label: string; percent?: number };
+
+function fileError(file: File): string {
+  if (file.size > maxUploadSize) {
+    return `${file.name} is ${(file.size / 1024 / 1024).toFixed(1)} MiB. The upload limit is 50 MiB.`;
+  }
+  return file.size ? "" : "Choose a nonempty PDF.";
+}
+
+function uploadToS3(ticket: SignedUpload, file: File, progress: (state: UploadProgress) => void) {
+  return new Promise<void>((resolve, reject) => {
+    const form = new FormData();
+    for (const [key, value] of Object.entries(ticket.fields)) form.append(key, value);
+    form.append("file", file);
+
+    const request = new XMLHttpRequest();
+    request.open("POST", ticket.url);
+    request.timeout = 15 * 60 * 1000;
+    request.upload.onprogress = event => {
+      const percent = event.lengthComputable ? Math.min(100, Math.floor(event.loaded / event.total * 100)) : undefined;
+      progress({ label: "Uploading to S3…", percent });
+    };
+    request.upload.onload = () => progress({ label: "Waiting for S3 to confirm the upload…" });
+    request.onload = () => {
+      if (request.status >= 200 && request.status < 300) {
+        resolve();
+      } else if (request.status === 413 || request.responseText.includes("<Code>EntityTooLarge</Code>")) {
+        reject(new Error("S3 rejected the file size. Choose a PDF of 50 MiB or less."));
+      } else {
+        reject(new Error(`S3 couldn’t accept the upload (HTTP ${request.status}). Try again.`));
+      }
+    };
+    request.onerror = () => reject(new Error("The upload connection failed. Try again."));
+    request.ontimeout = () => reject(new Error("The upload timed out. Try again on a faster connection."));
+    request.send(form);
+  });
+}
+
 export default function GroupMaterials({ groupId }: { groupId: string }) {
   const path = `/groups/${groupId}/materials`;
   const [topics, setTopics] = useState<Topic[]>();
   const [files, setFiles] = useState<Material[]>();
   const [kind, setKind] = useState<Kind>("lecture");
   const [file, setFile] = useState<File>();
+  const [progress, setProgress] = useState<UploadProgress>();
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
@@ -51,19 +92,28 @@ export default function GroupMaterials({ groupId }: { groupId: string }) {
     event.preventDefault();
     if (!file) return;
     void run(async () => {
-      if (file.size > 3 * 1024 * 1024) throw new Error("Choose a PDF of 3 MiB or less.");
+      const problem = fileError(file);
+      if (problem) throw new Error(problem);
       uploadKey.current ||= crypto.randomUUID();
-      await api(path, "POST", file, "access", {
-        "Content-Type": "application/pdf",
-        "Idempotency-Key": uploadKey.current,
-        "X-Material-Type": kind,
-        "X-Filename": encodeURIComponent(file.name),
-      });
-      setFile(undefined);
-      uploadKey.current = "";
-      if (fileInput.current) fileInput.current.value = "";
-      await refresh();
-      setNotice("File uploaded.");
+      try {
+        setProgress({ label: "Preparing upload…" });
+        const { id, upload } = await api<{ id: string; upload: SignedUpload | null }>(`${path}/uploads`, "POST", {
+          request_id: uploadKey.current, filename: file.name, kind, size_bytes: file.size,
+        });
+        if (upload) {
+          setProgress({ label: "Uploading to S3…", percent: 0 });
+          await uploadToS3(upload, file, setProgress);
+        }
+        setProgress({ label: "Verifying file and adding it to the explorer…" });
+        await api(`${path}/uploads/${id}/complete`, "POST");
+        setFile(undefined);
+        uploadKey.current = "";
+        if (fileInput.current) fileInput.current.value = "";
+        await refresh();
+        setNotice("File uploaded.");
+      } finally {
+        setProgress(undefined);
+      }
     });
   }
 
@@ -82,11 +132,24 @@ export default function GroupMaterials({ groupId }: { groupId: string }) {
             {Object.entries(categories).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
           </select>
         </label>
-        <label>PDF (up to 3 MiB)
+        <label>PDF (up to 50 MiB)
           <input type="file" ref={fileInput} accept="application/pdf,.pdf" required disabled={busy}
-            onChange={event => { setFile(event.target.files?.[0]); uploadKey.current = ""; }} />
+            onChange={event => {
+              const selected = event.target.files?.[0];
+              const problem = selected ? fileError(selected) : "";
+              setError(problem);
+              setNotice("");
+              setFile(problem ? undefined : selected);
+              uploadKey.current = "";
+            }} />
         </label>
-        <button disabled={busy || !file}>Upload file</button>
+        <button disabled={busy || !file}>{progress ? "Upload in progress" : "Upload file"}</button>
+        {progress && (
+          <div role="status">
+            <div>{progress.label}{progress.percent !== undefined ? ` ${progress.percent}%` : ""}</div>
+            {progress.percent !== undefined && <progress aria-label="Upload progress" max={100} value={progress.percent} />}
+          </div>
+        )}
       </form>
       <h3>File explorer</h3>
       <button type="button" disabled={busy} onClick={() => void run(refresh)}>Refresh files</button>
@@ -113,7 +176,7 @@ export default function GroupMaterials({ groupId }: { groupId: string }) {
           ))}
         </ul>
       ) : files && <p>No files yet.</p>}
-      {busy && <p role="status">Working…</p>}
+      {busy && !progress && <p role="status">Working…</p>}
       {error && <p role="alert">{error}</p>}
       {notice && <p role="status">{notice}</p>}
     </section>

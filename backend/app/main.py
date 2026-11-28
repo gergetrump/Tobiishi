@@ -9,12 +9,14 @@ from app.db import connect
 from app.routes.groups import invite_router, router as groups_router
 from app.routes.profile import router as profile_router
 from app.routes.materials import router as materials_router
+from app.routes.material_uploads import router as material_uploads_router
 
 app = FastAPI(title="Tobiishi API", docs_url=None, redoc_url=None, openapi_url=None)
 
 app.include_router(groups_router)
 app.include_router(invite_router)
 app.include_router(profile_router)
+app.include_router(material_uploads_router)
 app.include_router(materials_router)
 
 
@@ -27,7 +29,7 @@ def health() -> dict[str, str]:
 def readiness() -> dict[str, str]:
     try:
         with connect() as conn:
-            conn.execute("SELECT kind FROM materials LIMIT 1")
+            conn.execute("SELECT size_bytes FROM material_uploads LIMIT 1")
     except (KeyError, psycopg.Error) as exc:
         raise HTTPException(status_code=503, detail="The database is not ready.") from exc
     return {"status": "ready"}
