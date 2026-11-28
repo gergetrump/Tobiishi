@@ -3,6 +3,7 @@ import { api } from "../../api/client";
 import GroupMembers from "./GroupMembers";
 import GroupMaterials from "./GroupMaterials";
 import GroupConfiguration from "./GroupConfiguration";
+import GraphPreview from "../knowledge/GraphPreview";
 
 type StudyGroup = { id: string; name: string; owner_sub: string };
 
@@ -13,6 +14,7 @@ export default function Groups({ subject, inviteToken, clearInvite }: {
 }) {
   const [groups, setGroups] = useState<StudyGroup[]>([]);
   const [materialsGroup, setMaterialsGroup] = useState("");
+  const [knowledgeGroup, setKnowledgeGroup] = useState("");
   const [configurationGroup, setConfigurationGroup] = useState("");
   const [groupName, setGroupName] = useState("");
   const [inviteGroup, setInviteGroup] = useState("");
@@ -128,12 +130,15 @@ export default function Groups({ subject, inviteToken, clearInvite }: {
             <strong>{group.name}</strong> ({group.owner_sub === subject ? "Owner" : "Member"})
             <GroupMembers groupId={group.id} subject={subject} />
             <button type="button" onClick={() => setMaterialsGroup(group.id)}>Materials</button>
+            {import.meta.env.VITE_PREVIEW === "true" &&
+              <button type="button" onClick={() => setKnowledgeGroup(group.id)}>Course knowledge</button>}
             <button type="button" onClick={() => setConfigurationGroup(group.id)}>
               {group.owner_sub === subject ? "Configure group" : "Group details"}
             </button>
           </li>
         ))}</ul>
       ) : <p>{busy ? "Loading groups…" : "No study groups to display."}</p>}
+      {import.meta.env.VITE_PREVIEW === "true" && knowledgeGroup && <GraphPreview groupId={knowledgeGroup} />}
       <form className="auth-form" onSubmit={event => run(event, async () => {
         const group = await api<StudyGroup>("/groups", "POST", { name: groupName.trim() });
         setGroups(previous => [...previous, group]);

@@ -1,0 +1,139 @@
+name: Pull request preview
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, closed]
+
+permissions:
+  contents: read
+  id-token: write
+  deployments: write
+
+concurrency:
+  group: preview-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
+
+jobs:
+  preview:
+    if: github.event.action != 'closed' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    environment:
+      name: preview
+      url: ${{ steps.deploy.outputs.url }}
+    env:
+      PR_NUMBER: ${{ github.event.pull_request.number }}
+      TF_VAR_pr_number: ${{ github.event.pull_request.number }}
+      TF_VAR_cognito_client_id: ${{ vars.PREVIEW_COGNITO_CLIENT_ID }}
+      VITE_COGNITO_USER_POOL_ID: ${{ vars.PREVIEW_COGNITO_USER_POOL_ID }}
+      VITE_COGNITO_CLIENT_ID: ${{ vars.PREVIEW_COGNITO_CLIENT_ID }}
+      VITE_PREVIEW: 'true'
+      AWS_REGION: eu-west-1
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: '1.11.4'
+          terraform_wrapper: false
+      - name: Build application
+        run: |
+          test -n "$TF_VAR_cognito_client_id"
+          test -n "$VITE_COGNITO_USER_POOL_ID"
+          npm ci --prefix frontend
+          npm run build --prefix frontend
+          backend/package.sh
+      - uses: aws-actions/configure-aws-credentials@e3dd6a429d7300a6a4c196c26e071d42e0343502
+        with:
+          role-to-assume: ${{ vars.PREVIEW_AWS_ROLE_ARN }}
+          aws-region: eu-west-1
+      - name: Confirm account and state bucket
+        env:
+          STATE_BUCKET: ${{ vars.PREVIEW_STATE_BUCKET }}
+        run: |
+          test -n "$STATE_BUCKET"
+          test "$(aws sts get-caller-identity --query Account --output text)" = 216740421823
+          aws s3api head-bucket --bucket "$STATE_BUCKET"
+      - name: Initialize isolated state
+        env:
+          STATE_BUCKET: ${{ vars.PREVIEW_STATE_BUCKET }}
+        run: |
+          terraform -chdir=infra/terraform/preview init -input=false -lockfile=readonly \
+            -backend-config="bucket=$STATE_BUCKET" \
+            -backend-config="key=previews/pr-$PR_NUMBER.tfstate" \
+            -backend-config="region=$AWS_REGION" \
+            -backend-config="use_lockfile=true"
+      - name: Plan and apply preview
+        env:
+          TF_VAR_release_sha: ${{ github.event.pull_request.head.sha }}
+        run: |
+          terraform -chdir=infra/terraform/preview plan -input=false -out=preview.tfplan
+          terraform -chdir=infra/terraform/preview show -no-color preview.tfplan
+          terraform -chdir=infra/terraform/preview apply -input=false preview.tfplan
+      - name: Migrate isolated database
+        run: |
+          aws lambda invoke --function-name "team15-tobiishi-pr-$PR_NUMBER-migrate" \
+            "$RUNNER_TEMP/migration.json" > "$RUNNER_TEMP/invoke.json"
+          jq -e '.FunctionError == null' "$RUNNER_TEMP/invoke.json"
+          jq -e '.schema_revision == 8' "$RUNNER_TEMP/migration.json"
+      - name: Publish and verify site
+        id: deploy
+        run: |
+          bucket="$(terraform -chdir=infra/terraform/preview output -raw site_bucket)"
+          url="$(terraform -chdir=infra/terraform/preview output -raw preview_url)"
+          aws s3 cp frontend/dist/ "s3://$bucket/" --recursive --exclude index.html --only-show-errors
+          aws s3 cp frontend/dist/index.html "s3://$bucket/index.html" --cache-control no-store --only-show-errors
+          curl -fsS --retry 8 --retry-all-errors "$url" -o "$RUNNER_TEMP/index.html"
+          cmp frontend/dist/index.html "$RUNNER_TEMP/index.html"
+          curl -fsS --retry 8 --retry-all-errors "${url}api/healthz" | jq -e --arg sha "${{ github.event.pull_request.head.sha }}" '.status == "ok" and .revision == $sha'
+          curl -fsS --retry 8 --retry-all-errors "${url}api/readyz" | jq -e '.status == "ready"'
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+
+  cleanup:
+    if: github.event.action == 'closed' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    environment: preview
+    env:
+      PR_NUMBER: ${{ github.event.pull_request.number }}
+      TF_VAR_pr_number: ${{ github.event.pull_request.number }}
+      TF_VAR_cognito_client_id: ${{ vars.PREVIEW_COGNITO_CLIENT_ID }}
+      TF_VAR_release_sha: ${{ github.sha }}
+      AWS_REGION: eu-west-1
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: '1.11.4'
+          terraform_wrapper: false
+      - run: backend/package.sh
+      - uses: aws-actions/configure-aws-credentials@e3dd6a429d7300a6a4c196c26e071d42e0343502
+        with:
+          role-to-assume: ${{ vars.PREVIEW_AWS_ROLE_ARN }}
+          aws-region: eu-west-1
+      - name: Destroy only this pull request's resources
+        env:
+          STATE_BUCKET: ${{ vars.PREVIEW_STATE_BUCKET }}
+        run: |
+          test -n "$STATE_BUCKET"
+          test "$(aws sts get-caller-identity --query Account --output text)" = 216740421823
+          aws s3api head-bucket --bucket "$STATE_BUCKET"
+          terraform -chdir=infra/terraform/preview init -input=false -lockfile=readonly \
+            -backend-config="bucket=$STATE_BUCKET" \
+            -backend-config="key=previews/pr-$PR_NUMBER.tfstate" \
+            -backend-config="region=$AWS_REGION" \
+            -backend-config="use_lockfile=true"
+          if [ -z "$(terraform -chdir=infra/terraform/preview state list)" ]; then exit 0; fi
+          terraform -chdir=infra/terraform/preview destroy -input=false -auto-approve

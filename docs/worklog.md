@@ -1,5 +1,15 @@
 # Work log
 
+## 2026-11-28 — Pull request preview pipeline
+
+Owner: Codex preview agent
+
+- Added a per-PR AWS Terraform stack and GitHub workflow so same-repository feature PRs to `main` can deploy an isolated site, API, worker, PostgreSQL database, and PDF bucket, then remove them on close. Used a distinct locked remote state key per PR and account checks to avoid accidental deployment into a local or wrong-account state.
+- Added a small preview-only course-knowledge interface for synthetic lecture upload, processing status, proposal review/publication, and item search with citations. Updated `AGENTS.md` to start feature work from `main` and documented one-time state/OIDC setup, cost, and cleanup recovery.
+- Files: `.github/workflows/preview.yml`, `infra/terraform/preview/`, `frontend/src/features/knowledge/GraphPreview.tsx`, `frontend/src/features/groups/Groups.tsx`, `AGENTS.md`, `docs/worklog.md`.
+- Checks: Normal and preview Vite builds passed. Terraform formatting and YAML parsing passed. Terraform validation passed in a temporary mirror-backed directory with an empty archive placeholder; regular provider download did not finish locally. No AWS apply or live preview because the team account credentials, preview state bucket, and deploy role are unavailable in this workspace.
+- Open: provision the state bucket and scoped OIDC role; confirm Bedrock access, preview account quotas, and first live synthetic PDF. Each open preview uses its own RDS instance, VPC endpoints, and CloudFront distribution, so keep concurrent previews low.
+
 ## 2026-11-28 — Agent guidance
 
 Owner: Codex
