@@ -5,11 +5,12 @@ from unittest.mock import Mock, patch
 from uuid import UUID, uuid4
 
 import pymupdf
+from pydantic import ValidationError
 
 from app.bedrock import Budget
 from app.schemas import GeneratedPage, Proposal
 from app.services.ingestion import page_input
-from app.worker import claim, fence, process_material, release
+from app.worker import claim, failure_reason, fence, process_material, release
 from tests.graph_support import GraphFixture, VECTOR
 
 
@@ -37,6 +38,21 @@ class PDFInputTests(TestCase):
                 text,image = page_input(document,1)
                 self.assertEqual(bool(text.strip()),not scanned)
                 self.assertTrue(image.startswith(b'\x89PNG'))
+
+    def test_validation_failure_reports_field_without_model_content(self):
+        try:
+            GeneratedPage.model_validate({'transcription': 'private course text',
+                                          'classification': 'substantive',
+                                          'items': [{'temp_id': 'item'}],
+                                          'links': [], 'notices': []})
+        except ValidationError as validation:
+            try:
+                raise ValueError('Model response included private course text') from validation
+            except ValueError as wrapped:
+                reason = failure_reason(wrapped)
+        self.assertIn('items_0_', reason)
+        self.assertNotIn('private', reason)
+        self.assertRegex(reason, r'^[A-Za-z][A-Za-z0-9_]{0,63}$')
 
 
 @skipUnless(os.getenv('TOBIISHI_TEST_DATABASE_URL'), 'requires disposable pgvector PostgreSQL')

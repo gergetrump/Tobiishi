@@ -16,6 +16,8 @@ Skip administrative content, including course title and staff slides, schedules,
 preliminary chapter lists and lists of course entry requirements or prerequisite skills. A list merely naming required background is
 administrative; it does not teach those topics. Classify unreadable pages and report uncertain interpretations, omitted/truncated content,
 conflicts (including official-vs-official), and ambiguous equation/diagram readings. A substantive page MUST contain items.
+Do not create knowledge items from recurring headers, footers, lecturer names, logos, bibliography labels or a project
+caption alone. A research showcase image without an explained course concept is not substantive knowledge.
 Cite the provided source UUID with exact quotes from native_text or transcription, or normalized [left,top,right,bottom]
 image regions satisfying 0 <= left < right <= 1 and 0 <= top < bottom <= 1. When an exact quote supports a citation,
 set region to null unless a valid image box is also needed. Every item and link needs actual supporting evidence.

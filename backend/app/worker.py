@@ -6,6 +6,7 @@ from urllib.parse import unquote_plus
 from uuid import UUID, uuid4, uuid5
 
 from fastapi import HTTPException
+from pydantic import ValidationError
 from psycopg.types.json import Jsonb
 
 from app.bedrock import Budget, LimitReached, embed
@@ -19,6 +20,16 @@ from app.services.queries import hybrid_search, vector_literal
 LEASE_SECONDS = 300
 MAX_ATTEMPTS = 3
 PIPELINES = {'lecture': 'lecture', 'exercise': 'exercises-and-solutions', 'exam': 'exam'}
+
+
+def failure_reason(exc):
+    validation = exc if isinstance(exc, ValidationError) else exc.__cause__
+    if isinstance(validation, ValidationError):
+        first = validation.errors(include_input=False, include_url=False)[0]
+        path = '_'.join(str(part) for part in first['loc'])
+        return re.sub(r'[^A-Za-z0-9_]', '_',
+                      f'{validation.title}_{path}_{first["type"]}')[:63]
+    return type(exc).__name__
 
 
 def material_pipelines(event):
@@ -267,7 +278,7 @@ def dispatch(context):
     except LimitReached:
         release('processing_jobs', job)
     except Exception as exc:
-        release('processing_jobs', job, failed=True, reason=type(exc).__name__)
+        release('processing_jobs', job, failed=True, reason=failure_reason(exc))
     return {'status': 'dispatched', 'kind': 'material'}
 
 
