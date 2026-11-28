@@ -1,5 +1,14 @@
 # Work log
 
+## 2026-11-28 — Validate the live PDF-to-graph path
+
+Owner: Codex
+
+- In progress: testing the isolated preview path from an authorized introduction PDF through Bedrock proposals, uploader review, publication, and source-backed graph reads. The PDF stays outside the repository.
+- A live local AWS check confirmed Nova Pro structured calls and 1024-dimensional Titan embeddings. Sampling image-heavy and administrative PDF pages exposed malformed Nova output and an excessive per-page output budget. Kept the required item `title` in the generated tool schema, added a bounded validation retry and explicit absent-value normalization, reduced the page output bound, and made per-page classifications visible in review notices. An administrative page that also receives suggested items is classified with a visible review notice instead of silently publishing them.
+- Added preview controls to inspect source pages and processing notices, edit or reject items, and save review changes before publication. Files: `backend/app/bedrock.py`, `backend/app/schemas.py`, `backend/app/services/generation.py`, `backend/tests/test_bedrock.py`, `frontend/src/features/knowledge/GraphPreview.tsx`, `docs/worklog.md`.
+- Checks so far: all 58 PDF pages rendered with the worker's image bounds; direct Nova and Titan calls succeeded; sample image-heavy and administrative pages produced valid page proposals after fixes; 64 local backend tests passed with 40 database-dependent tests skipped, frontend Vite build passed, and Git whitespace checks passed. The complete preview upload, worker processing, human review, and graph publication are still pending.
+
 ## 2026-11-28 — Repair automatic preview credentials and cleanup
 
 Owner: Codex

@@ -29,6 +29,45 @@ class BedrockTests(TestCase):
         self.assertEqual(set(schema),{'type','properties','required'})
         self.assertEqual(request['toolConfig']['toolChoice'],{'tool':{'name':'submit'}})
 
+    def test_generated_item_title_stays_in_tool_schema_and_invalid_output_is_retried(self):
+        aws=Mock()
+        def response(value):
+            return {'stopReason':'tool_use','output':{'message':{'content':[{'toolUse':{
+                'name':'submit','input':value}}]}}}
+        aws.converse.side_effect=[
+            response({'transcription':'','classification':'administrative','items':[], 'links':[]}),
+            response({'transcription':'','classification':'administrative','items':[], 'links':[], 'notices':[]}),
+        ]
+        with patch.dict(os.environ,{'BEDROCK_MODEL_ID':'test'}),patch('app.bedrock.client',return_value=aws):
+            result=structured(GeneratedPage,'Classify page',{},budget=Budget(calls=2,tokens=30000),max_tokens=500)
+        self.assertEqual(result.classification,'administrative')
+        self.assertEqual(aws.converse.call_count,2)
+        schema=aws.converse.call_args.kwargs['toolConfig']['tools'][0]['toolSpec']['inputSchema']['json']
+        self.assertIn('title',schema['properties']['items']['items']['properties'])
+        self.assertIn('invalid',aws.converse.call_args.kwargs['messages'][0]['content'][-1]['text'])
+
+    def test_generated_item_accepts_only_explicit_absent_target_placeholders(self):
+        source=uuid4()
+        item={'temp_id':'a','kind':'definition','title':'A','content':'A is a method.',
+              'citations':[{'source_id':str(source),'quote':'A is a method.'}]}
+        for placeholder in ('', 'none', 'null', 'n/a'):
+            generated=GeneratedPage.model_validate({
+                'transcription':'A is a method.','classification':'substantive',
+                'items':[{**item,'target_id':placeholder,'solution':placeholder}],
+                'links':[],'notices':[]}).items[0]
+            self.assertIsNone(generated.target_id)
+            self.assertIsNone(generated.solution)
+        with self.assertRaises(ValidationError):
+            GeneratedPage.model_validate({'transcription':'A is a method.','classification':'substantive',
+                'items':[{**item,'target_id':'invented'}],'links':[],'notices':[]})
+
+    def test_administrative_page_excludes_conflicting_model_items_with_notice(self):
+        page=GeneratedPage.model_validate({'transcription':'Course requirements',
+            'classification':'administrative','items':[{'unexpected':'untrusted'}],
+            'links':[],'notices':[]})
+        self.assertEqual(page.items,[])
+        self.assertIn('review its classification',page.notices[0])
+
     def test_embed_is_real_titan_contract_and_rejects_invalid_vectors(self):
         aws=Mock()
         aws.invoke_model.return_value={'body':BytesIO(json.dumps({'embedding':[1.0]+[0.0]*1023}).encode())}

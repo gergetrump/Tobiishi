@@ -8,6 +8,7 @@ from functools import lru_cache
 
 import boto3
 from botocore.config import Config
+from pydantic import ValidationError
 
 
 class LimitReached(Exception):
@@ -46,7 +47,6 @@ def structured(schema, instructions, payload, *, image=None, budget=None, max_to
     encoded = json.dumps(payload, ensure_ascii=False, default=str)
     input_bound = len(encoded.encode()) + len(instructions.encode()) + len(json.dumps(schema.model_json_schema()).encode())
     input_bound += 6000 if image else 0
-    timeout = budget.reserve(input_bound + max_tokens)
     blocks = [{'text': encoded}]
     if image:
         blocks.append({'image': {'format': 'png', 'source': {'bytes': image}}})
@@ -58,29 +58,47 @@ def structured(schema, instructions, payload, *, image=None, budget=None, max_to
         if isinstance(value, dict):
             if '$ref' in value:
                 return inline(definitions[value['$ref'].rsplit('/', 1)[-1]])
-            return {k: inline(v) for k, v in value.items() if k not in ('$defs', 'title')}
+            # Keep the "title" property: removing it as if it were only JSON
+            # Schema metadata makes the model omit every generated item title.
+            return {k: inline(v) for k, v in value.items() if k != '$defs'}
         return value
     resolved = inline(original)
     tool_schema = {key: resolved[key] for key in ('type', 'properties', 'required') if key in resolved}
-    response = client('bedrock-runtime', timeout).converse(
-        modelId=os.environ['BEDROCK_MODEL_ID'],
-        system=[{'text': instructions}],
-        messages=[{'role': 'user', 'content': blocks}],
-        inferenceConfig={'temperature': 0, 'maxTokens': max_tokens},
-        toolConfig={'tools': [{'toolSpec': {'name': 'submit', 'description': 'Submit the structured result.',
-                                           'inputSchema': {'json': tool_schema}}}],
-                    'toolChoice': {'tool': {'name': 'submit'}}},
-    )
-    if response.get('stopReason') == 'max_tokens':
-        raise ValueError('Model output was truncated; page or answer requires retry/review.')
-    outputs = [block['toolUse'] for block in response['output']['message']['content'] if 'toolUse' in block]
-    if len(outputs) != 1 or outputs[0]['name'] != 'submit':
-        raise ValueError('Model did not return exactly the required structured result.')
-    usage = response.get('usage', {})
-    if 'inputTokens' in usage and 'outputTokens' in usage:
-        actual = usage['inputTokens'] + usage['outputTokens']
-        budget.used_tokens += actual - (input_bound + max_tokens)
-    return schema.model_validate(outputs[0]['input'])
+    feedback = ''
+    for attempt in range(2):
+        # A malformed tool result can be repaired within this worker unit. The
+        # feedback includes field paths and error types, never document text.
+        messages = [{'role': 'user', 'content': blocks + ([{'text': feedback}] if feedback else [])}]
+        timeout = budget.reserve(input_bound + len(feedback.encode()) + max_tokens)
+        response = client('bedrock-runtime', timeout).converse(
+            modelId=os.environ['BEDROCK_MODEL_ID'],
+            system=[{'text': instructions}],
+            messages=messages,
+            inferenceConfig={'temperature': 0, 'maxTokens': max_tokens},
+            toolConfig={'tools': [{'toolSpec': {'name': 'submit', 'description': 'Submit the structured result.',
+                                               'inputSchema': {'json': tool_schema}}}],
+                        'toolChoice': {'tool': {'name': 'submit'}}},
+        )
+        if response.get('stopReason') == 'max_tokens':
+            raise ValueError('Model output was truncated; page or answer requires retry/review.')
+        outputs = [block['toolUse'] for block in response['output']['message']['content'] if 'toolUse' in block]
+        if len(outputs) != 1 or outputs[0]['name'] != 'submit':
+            raise ValueError('Model did not return exactly the required structured result.')
+        usage = response.get('usage', {})
+        if 'inputTokens' in usage and 'outputTokens' in usage:
+            actual = usage['inputTokens'] + usage['outputTokens']
+            budget.used_tokens += actual - (input_bound + len(feedback.encode()) + max_tokens)
+        try:
+            return schema.model_validate(outputs[0]['input'])
+        except ValidationError as exc:
+            if attempt:
+                raise ValueError('Model repeatedly returned an invalid structured result; review or retry this page.') from exc
+            errors = exc.errors(include_input=False, include_url=False)
+            paths = ', '.join(f"{'.'.join(map(str, error['loc']))}: {error['type']}" for error in errors[:12])
+            feedback = (f'Your submit result was invalid. Correct these schema fields: {paths}. '
+                        'Return every required field with its proper type. Use null for absent optional values, never an empty string. '
+                        'For citations, use an exact supporting quote or a region with 0 <= left < right <= 1 and '
+                        '0 <= top < bottom <= 1. Set region to null when the quote alone is sufficient.')
 
 
 def embed(text, budget=None):
