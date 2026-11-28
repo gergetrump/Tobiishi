@@ -1,15 +1,13 @@
 import * as THREE from "three/webgpu";
 import type { Ctx } from "../context";
-import { levelState, type Level, type LevelState, type MapData, type ShipNote } from "../data/types";
+import { levelState, type Level, type LevelState, type MapData, type ProgressByLevel, type ShipNote } from "../data/types";
 import type { World } from "../world/World";
+import { LevelMarkers, MARKER_CSS, levelFraction } from "./LevelMarkers";
+
+type UiWorld = Pick<World, "map" | "view" | "picking" | "lift">;
 
 const CSS = `
 .sm-ui{position:fixed;inset:0;pointer-events:none;font:14px/1.45 system-ui,-apple-system,sans-serif;color:#2b2118;overflow:hidden}
-.sm-chip{position:absolute;left:0;top:0;max-width:170px;padding:3px 9px;border-radius:9px;background:rgba(255,248,235,.92);box-shadow:0 2px 8px rgba(20,30,60,.25);
-  font-size:12px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transform:translate(-50%,-100%);will-change:transform;transition:opacity .2s}
-.sm-chip[data-state=locked]{opacity:.7;color:#6c6258}
-.sm-chip[data-on=false]{opacity:0}
-.sm-chip[data-hover=true]{z-index:2;max-width:260px}
 .sm-card{position:absolute;left:16px;bottom:68px;width:min(340px,calc(100vw - 32px));max-height:min(55vh,420px);overflow-y:auto;pointer-events:auto;padding:14px 16px;border-radius:14px;
   background:#fbf4e6;box-shadow:0 8px 28px rgba(15,25,55,.35);overflow-wrap:anywhere}
 .sm-card[hidden]{display:none}
@@ -33,39 +31,36 @@ const STATE_TEXT: Record<LevelState, string> = {
   locked: "Locked", available: "Ready to start", learning: "In progress", done: "Completed",
 };
 
-/** Overlay: level labels, hover chip, level card, ship note card and map buttons. */
+/**
+ * Overlay: level badges + progress rings (ui/LevelMarkers.ts), level card, ship note card and map buttons. */
 export class Ui {
   /** Called when the person presses "Open level". */
   onOpen: (levelId: string) => void = () => {};
   onMuteToggle: () => boolean = () => false;
+  /** Hook for sound effects: "hover" when a level is hovered, "select" when one is opened. */
+  onSound: (kind: "hover" | "select") => void = () => {};
 
   private root = document.createElement("div");
-  private chips = new Map<number, HTMLElement>();
+  private markers: LevelMarkers;
+  private world: UiWorld;
+  private hoveredTile = -1;
   private card = document.createElement("div");
   private note = document.createElement("div");
   private noteAnchor: (() => THREE.Vector3) | null = null;
   private selected = -1;
   private v = new THREE.Vector3();
 
-  constructor(private ctx: Ctx, private world: Pick<World, "map" | "view" | "picking" | "lift">) {
+  constructor(private ctx: Ctx, world: UiWorld) {
+    this.world = world;
     const style = document.createElement("style");
-    style.textContent = CSS;
+    style.textContent = CSS + MARKER_CSS;
     document.head.append(style);
     this.root.className = "sm-ui";
     this.root.style.visibility = "hidden";
     document.body.append(this.root);
 
-    const { map } = world;
-    for (const level of map.island.levels) {
-      const ti = map.levelTile.get(level.id);
-      if (ti === undefined) continue;
-      const chip = document.createElement("div");
-      chip.className = "sm-chip";
-      chip.textContent = level.title;
-      chip.dataset.state = levelState(map, level.id);
-      this.root.append(chip);
-      this.chips.set(ti, chip);
-    }
+    this.markers = new LevelMarkers(this.root, (x, y, z) => this.screen(x, y, z));
+    this.markers.build(world.map);
 
     this.card.className = "sm-card";
     this.card.hidden = true;
@@ -84,10 +79,61 @@ export class Ui {
     });
     this.root.append(ctl);
 
-    world.picking.events.on("hover", (i: number) => this.hover(i));
-    world.picking.events.on("tap", (i: number) => this.select(i));
+    this.listen(world);
+    window.addEventListener("keydown", this.onKey);
     ctx.ticker.events.on("tick", () => this.update(), 30);
   }
+
+  private listen(world: UiWorld) {
+    const hover = (i: number) => this.hover(i);
+    const tap = (i: number) => this.select(i);
+    world.picking.events.on("hover", hover);
+    world.picking.events.on("tap", tap);
+    this.unlisten = () => { world.picking.events.off("hover", hover); world.picking.events.off("tap", tap); };
+  }
+  private unlisten = () => {};
+
+  /**
+   * Rebuild after the map was regenerated: pass the new world. Disposes and recreates every badge and ring,
+   * closes the open card and rebinds hover / tap to the new picking.
+   */
+  rebuild(world: UiWorld) {
+    this.unlisten();
+    this.world = world;
+    this.hoveredTile = -1;
+    this.selected = -1;
+    this.card.hidden = true;
+    this.hideNote();
+    this.markers.build(world.map);
+    this.listen(world);
+  }
+
+  /**
+   * Update progress live without regenerating the map. Unlocks are recomputed (a level is available when all
+   * of its `requires` are done) unless `available` is given. Rings animate; an open card is re-rendered.
+   */
+  setProgress(progress: ProgressByLevel, available?: Set<string>) {
+    const { map } = this.world;
+    map.progress = progress;
+    map.available = available ?? new Set(map.island.levels.filter((l) => l.requires.every((r) => progress[r]?.done)).map((l) => l.id));
+    this.markers.refresh();
+    const sel = this.selected >= 0 ? map.tiles[this.selected].levelId : undefined;
+    const level = sel ? map.island.levels.find((l) => l.id === sel) : undefined;
+    if (level && !this.card.hidden) this.renderCard(level, map);
+  }
+
+  /** Enter opens the hovered (else selected) level, except while typing. */
+  private onKey = (e: KeyboardEvent) => {
+    if (e.key !== "Enter" || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+    const t = e.target as HTMLElement | null;
+    if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT|BUTTON|A)$/.test(t.tagName))) return;
+    const ti = this.hoveredTile >= 0 && this.markers.levelAt(this.hoveredTile) ? this.hoveredTile : this.selected;
+    const id = ti >= 0 ? this.markers.levelAt(ti) : undefined;
+    if (!id) return;
+    if (levelState(this.world.map, id) === "locked") { this.select(ti); return; }
+    this.onSound("select");
+    this.onOpen(id);
+  };
 
   /** The overlay stays hidden while the map loads. */
   show(visible = true) {
@@ -95,7 +141,10 @@ export class Ui {
   }
 
   private hover(i: number) {
-    for (const [ti, chip] of this.chips) chip.dataset.hover = String(ti === i);
+    if (i === this.hoveredTile) return;
+    this.hoveredTile = i;
+    this.markers.setHover(i);
+    if (i >= 0 && this.markers.levelAt(i)) this.onSound("hover");
   }
 
   /** Open the card for the level on tile `i` (or close it). */
@@ -105,14 +154,14 @@ export class Ui {
     this.hideNote();
     if (!level) { this.selected = -1; this.card.hidden = true; return; }
     this.selected = i;
+    this.onSound("select");
     this.renderCard(level, map);
   }
 
   private renderCard(level: Level, map: MapData) {
     const state = levelState(map, level.id);
-    const p = map.progress[level.id];
     const missing = level.requires.filter((r) => !map.progress[r]?.done).map((r) => map.island.levels.find((l) => l.id === r)?.title ?? r);
-    const pct = p ? (p.total ? (p.answered / p.total) : p.reading) : 0;
+    const pct = levelFraction(map, level.id);
     this.card.replaceChildren();
     const x = el("button", "sm-x", "×");
     x.setAttribute("aria-label", "Close");
@@ -156,15 +205,7 @@ export class Ui {
 
   private update() {
     const { map, view, lift } = this.world;
-    const showAll = view.zoom < 0.5;
-    for (const [ti, chip] of this.chips) {
-      const t = map.tiles[ti];
-      const hovered = chip.dataset.hover === "true";
-      const s = this.screen(t.x, t.height + lift.value(ti) + 3.4, t.z);
-      const on = s.front && (showAll || hovered) && !view.dragging;
-      chip.dataset.on = String(on || (hovered && s.front));
-      if (on || hovered) chip.style.transform = `translate(${s.x}px,${s.y}px) translate(-50%,-100%)`;
-    }
+    this.markers.update(map, (ti) => lift.value(ti), view.zoom, view.dragging);
     if (this.noteAnchor) {
       const p = this.noteAnchor();
       const s = this.screen(p.x, p.y + 1.6, p.z);
