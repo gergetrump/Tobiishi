@@ -31,3 +31,15 @@ Owner: Codex
 - Consolidated the substantive task history into this file, updated `AGENTS.md` and `CLAUDE.md`, and removed the per-task log files and template. This keeps the short project log in one place.
 - Checks: `git diff --check` passed; confirmed `docs/worklog.md` is the only work log file and the active instructions no longer reference the removed directory or template.
 - Open: none.
+
+## 2026-11-28 — Standalone study frontend prototype
+
+Owner: Claude
+
+- Added two standalone pages, `frontend/prototype.html` (course map) and `frontend/prototype-lesson.html` (lesson view), registered as Vite build inputs. The login app is unchanged.
+- Added a typed `StudyApi` adapter with a mock implementation (original dummy island and lessons, learner state in `localStorage`, a canned streaming tutor) so the frontend can be iterated on while the backend is extended. See `frontend/src/prototype/README.md` for the contract and how to swap in real endpoints.
+- Lesson view: outline sidebar, pacer and clock, question sets (multiple choice, predict, numeric, table, reveal, own questions) that withhold hints and solutions until an attempt, margin tutor threads with pinned answers, and a slide peek. Tutor edits to lesson material and a PDF viewer are not included.
+- Files: `frontend/prototype*.html`, `frontend/public/prototype/`, `frontend/src/prototype/`, `frontend/vite.config.ts`, `frontend/README.md`.
+- Checks: `npm run build` succeeds. Manually checked in a browser: map renders with progress, map to lesson navigation, KaTeX rendering, answering questions with wrong-answer feedback, persistence across reload, tutor streaming, slide dialog, peek drawer, clock, and a 390px-wide viewport, with no console errors.
+- Open: reconcile the adapter shapes with `backend/app/schemas.py`; decide how learner state, lesson content and tutor replies map onto backend routes; replace `MapView` with the final map design.
+

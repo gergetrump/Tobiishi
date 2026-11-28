@@ -1,0 +1,91 @@
+/* Design tokens: the ONE source of colour, type, space, radii and motion for the lesson view. */
+:root{
+  color-scheme: light dark;
+  /* paper + ink */
+  --paper:      light-dark(#F4F5F2, #121417);
+  --paper-2:    light-dark(#ECEEEA, #191C20);
+  --paper-3:    light-dark(#FBFCFA, #1F2328);
+  --ink:        light-dark(#1A1E23, #E6E8EB);
+  --ink-2:      light-dark(#424951, #B9BFC6);
+  --ink-3:      light-dark(#6F7680, #8C939C);
+  --ink-4:      light-dark(#A4A9AF, #5A6068);
+  --rule:       light-dark(#D8DBD5, #2B3037);
+  --rule-2:     light-dark(#E4E6E1, #23272D);
+  /* the one accent: deep ink-blue */
+  --accent:     light-dark(#1D4E89, #8DB4EA);
+  --accent-2:   light-dark(#2F64A6, #A9C7F0);
+  --accent-soft:light-dark(#E2E9F2, #1B2638);
+  --on-accent:  light-dark(#FFFFFF, #0D1522);
+  /* semantic */
+  --ok:         light-dark(#2E6A4B, #8CC6A3);
+  --ok-soft:    light-dark(#E3EEE7, #17271F);
+  --help:       light-dark(#8A6A1E, #D8B76A);
+  --help-soft:  light-dark(#F1EBDC, #2A2416);
+  --bad:        light-dark(#9B4E2E, #E39C7C);
+  --bad-soft:   light-dark(#F3E5DE, #2C1D17);
+  /* pacer warmth (never red) */
+  --pace-cool:  var(--accent);
+  --pace-even:  light-dark(#59616B, #9CA3AC);
+  --pace-warm:  light-dark(#B57A1E, #E0A94F);
+  --pace-hot:   light-dark(#8C520F, #F2BE66);
+  --pace-off:   light-dark(#B3B8BE, #4D535B);
+  /* six desaturated concept hues */
+  --h1: light-dark(#94722F, #D2B474); /* class prior        */
+  --h2: light-dark(#357A73, #82C3BA); /* likelihood / theta */
+  --h3: light-dark(#7A5585, #C6A3D0); /* posterior / disc.  */
+  --h4: light-dark(#5E7A3E, #A9C68A); /* naive product      */
+  --h5: light-dark(#8A5E48, #D2A58E); /* counts / data      */
+  --h6: light-dark(#6C6F86, #ABAFC8); /* evidence P(x)      */
+  /* twelve symbol hues, 30deg apart in OKLCH: every distinct variable gets its own (x, y, theta, pi, N ...) */
+  --v1:  light-dark(oklch(0.49 0.14 25), oklch(0.74 0.119 25));
+  --v2:  light-dark(oklch(0.6 0.13 55), oklch(0.85 0.111 55));
+  --v3:  light-dark(oklch(0.49 0.12 88), oklch(0.74 0.102 88));
+  --v4:  light-dark(oklch(0.6 0.13 125), oklch(0.85 0.111 125));
+  --v5:  light-dark(oklch(0.49 0.12 155), oklch(0.74 0.102 155));
+  --v6:  light-dark(oklch(0.6 0.1 172), oklch(0.85 0.085 172));
+  --v7:  light-dark(oklch(0.49 0.12 228), oklch(0.74 0.1 228));
+  --v8:  light-dark(oklch(0.6 0.14 250), oklch(0.85 0.119 250));
+  --v9:  light-dark(oklch(0.49 0.15 280), oklch(0.74 0.128 280));
+  --v10: light-dark(oklch(0.6 0.15 312), oklch(0.85 0.128 312));
+  --v11: light-dark(oklch(0.49 0.15 342), oklch(0.74 0.128 342));
+  --v12: light-dark(oklch(0.6 0.1 5), oklch(0.85 0.085 5));
+  --shadow: 0 1px 2px light-dark(#1a1e2314, #00000066), 0 8px 28px light-dark(#1a1e231a, #00000080);
+  --scrim: light-dark(#1a1e2326, #0000008c);
+  /* type */
+  /* Google Fonts first; offline the fallbacks keep a book serif + a coding mono with similar metrics */
+  --f-text: "Newsreader Variable", "Newsreader", "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", "Source Serif 4", Georgia, "Times New Roman", serif;
+  --f-mono: "IBM Plex Mono", ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  --fs-body: 18px;
+  --lh: 1.62;
+  --fs-h1: clamp(1.75rem, 1.2rem + 1.6vw, 2.35rem);
+  --fs-h2: 1.6rem;
+  --fs-note: 15.5px;
+  --fs-ui: 12.5px;
+  --fs-ui-l: 13.5px;
+  --prose: 68ch;
+  /* space */
+  --s-1: 4px; --s-2: 8px; --s-3: 12px; --s-4: 16px; --s-5: 24px; --s-6: 32px; --s-7: 48px; --s-8: 72px;
+  --top-h: 52px;
+  --rail-w: 60px;
+  --side-w: 300px;
+  --gutter: 56px;
+  --gap-m: 44px;
+  --margin-max: 500px;
+  /* radii */
+  --r-card: 12px;
+  --r-chip: 999px;
+  --r-ctl: 8px;
+  /* motion */
+  --ease: cubic-bezier(.2, .7, .2, 1);
+  --d-ui: 180ms;
+  --d-color: 200ms;
+  --d-flip: 340ms;
+  --d-open: 400ms;
+  --d-set: 520ms;                       /* question set open/close: softer, a little longer */
+  --ease-out: cubic-bezier(.22, .61, .36, 1);
+  --d-slow: 1;
+}
+html[data-theme="light"]{color-scheme: light}
+html[data-theme="dark"]{color-scheme: dark}
+@media (prefers-reduced-motion: reduce){ :root{ --d-ui: 1ms; --d-color: 1ms; --d-flip: 1ms; --d-open: 1ms; --d-set: 1ms; } }
+@media (max-width: 760px){ :root{ --gutter: 22px; --fs-body: 17.5px; --top-h: 48px; } }

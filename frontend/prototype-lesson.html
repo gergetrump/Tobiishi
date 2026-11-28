@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en" class="bar-auto">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lesson</title>
+<script>try{var t=localStorage.getItem('study-prototype-theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);if(localStorage.getItem('study-prototype-bar')==='always')document.documentElement.classList.remove('bar-auto');}catch(e){}</script>
+<script type="module" src="/src/prototype/lesson/main.js"></script>
+</head>
+<body class="top-hidden">
+<a class="skip" href="#lesson">Skip to the lesson</a>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-menu" viewBox="0 0 20 20"><rect x="2.5" y="3.5" width="15" height="13" rx="2"/><path d="M7.5 3.5v13"/></symbol>
+  <symbol id="i-peek" viewBox="0 0 20 20"><rect x="2" y="5" width="7" height="10" rx="1.5"/><rect x="11" y="5" width="7" height="10" rx="1.5"/><path d="M2 2.5h16M2 17.5h16"/></symbol>
+  <symbol id="i-chg" viewBox="0 0 20 20"><path d="M10 2.5 2.5 6.5 10 10.5l7.5-4z"/><path d="m2.5 10 7.5 4 7.5-4"/><path d="m2.5 13.5 7.5 4 7.5-4"/></symbol>
+  <symbol id="i-play" viewBox="0 0 20 20"><path d="M6.5 4.5v11l9-5.5z"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 20 20"><path d="M7 4.5v11M13 4.5v11"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 20 20"><path d="M3 6h8M15 6h2M3 14h2M9 14h8"/><circle cx="13" cy="6" r="2"/><circle cx="7" cy="14" r="2"/></symbol>
+  <symbol id="i-theme" viewBox="0 0 20 20"><path d="M16 12.6A6.8 6.8 0 0 1 7.4 4a6.8 6.8 0 1 0 8.6 8.6z"/></symbol>
+  <symbol id="i-x" viewBox="0 0 20 20"><path d="m5 5 10 10M15 5 5 15"/></symbol>
+  <symbol id="i-left" viewBox="0 0 20 20"><path d="m12.5 4.5-5.5 5.5 5.5 5.5"/></symbol>
+  <symbol id="i-right" viewBox="0 0 20 20"><path d="m7.5 4.5 5.5 5.5-5.5 5.5"/></symbol>
+  <symbol id="i-down" viewBox="0 0 20 20"><path d="m4.5 7.5 5.5 5.5 5.5-5.5"/></symbol>
+  <symbol id="i-slide" viewBox="0 0 20 20"><rect x="2.5" y="4" width="15" height="10.5" rx="1.5"/><path d="M10 14.5v2.5M7 17h6"/></symbol>
+  <symbol id="i-back" viewBox="0 0 20 20"><path d="M10 16V4M4.5 9.5 10 4l5.5 5.5"/></symbol>
+  <symbol id="i-ask" viewBox="0 0 20 20"><path d="M3.5 4.5h13v9h-7l-4 3v-3h-2z"/></symbol>
+  <symbol id="i-pen" viewBox="0 0 20 20"><path d="m13.5 3.5 3 3-9 9H4.5v-3z"/></symbol>
+  <symbol id="i-undo" viewBox="0 0 20 20"><path d="M4.5 8.5h8a4 4 0 0 1 0 8h-3"/><path d="m7.5 5.5-3 3 3 3"/></symbol>
+  <symbol id="i-pin" viewBox="0 0 20 20"><path d="M10 17.5v-5M6 12.5h8l-1.5-3.5V4.5h-5V9z"/></symbol>
+  <symbol id="i-exam" viewBox="0 0 20 20"><path d="M5 2.5h7l3 3v12H5z"/><path d="M8 9h5M8 12h5M8 15h3"/></symbol>
+  <symbol id="i-stop" viewBox="0 0 20 20"><rect x="5.5" y="5.5" width="9" height="9" rx="1.5"/></symbol>
+</svg>
+
+<header class="top" role="banner">
+  <button class="tbtn icon" id="sbToggle" aria-label="Toggle chapter outline" aria-expanded="false" aria-controls="panel"><svg><use href="#i-menu"/></svg></button>
+  <a class="tbtn" id="mapLink" href="/prototype.html" aria-label="Back to the map"><svg><use href="#i-left"/></svg><span class="lab-wide">Map</span></a>
+  <div class="crumb"><b id="crumbT">Lesson</b><span id="crumbS"></span></div>
+  <span class="goal" id="goal"></span>
+  <button class="tbtn" id="peekBtn" aria-haspopup="dialog"><svg><use href="#i-peek"/></svg><span class="lab-wide">Peek ahead</span></button>
+  <div class="clock" id="clock">
+    <button class="tbtn icon" id="clockBtn" aria-label="Start clock (p)" title="Start / pause the clock (p)"><svg><use href="#i-play"/></svg></button>
+    <button class="tbtn" id="clockTxt" aria-describedby="pacePop"><span class="clock-t" id="clockT">0 min</span><span class="clock-gap" id="clockGap"></span></button>
+    <span class="clock-note" id="clockNote" role="status"></span>
+  </div>
+  <button class="tbtn icon" id="setBtn" popovertarget="settings" aria-label="Settings"><svg><use href="#i-gear"/></svg></button>
+  <button class="tbtn icon" id="themeBtn" aria-label="Switch light or dark"><svg><use href="#i-theme"/></svg></button>
+  <div class="top-line" id="topLine" aria-hidden="true"><i class="tl-fill"></i><i class="tl-gaps"></i><i class="tl-ghost"></i></div>
+</header>
+<div class="top-hot" id="topHot" aria-hidden="true"></div>
+
+<div class="shell">
+  <aside class="side" aria-label="Chapters">
+    <button class="sb-edge" id="sbEdge" aria-controls="panel" aria-expanded="false" aria-label="Expand the chapter outline ([)" title="Expand / collapse the outline ( [ )"><svg><use href="#i-left"/></svg></button>
+    <nav class="rail" id="rail" aria-label="Chapter numbers"></nav>
+    <div class="panel" id="panel">
+      <div class="pn-head"><p id="pnHead">Chapters</p></div>
+      <ol class="outline" id="outline"></ol>
+    </div>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+
+  <main class="main" id="main">
+    <div class="read" id="read">
+      <div class="pacer m-paused" id="pacer">
+        <div class="p-track"></div>
+        <div class="p-fill" id="pFill"></div>
+        <div class="p-gap" id="pGap"></div>
+        <div class="p-ghost" id="pGhost" title="where the plan says you should be (click to go there)"></div>
+        <div class="p-look" id="pLook" hidden title="where you are looking now (a glance does not count)"></div>
+        <div class="p-head" id="pHead"><svg viewBox="0 0 8 8"><rect x="1" y="1" width="2" height="6"/><rect x="5" y="1" width="2" height="6"/></svg></div>
+        <span class="p-lab" id="pLab" aria-hidden="true"></span>
+        <button class="p-hit" id="pHit" aria-label="Pace: details" aria-describedby="pacePop"></button>
+      </div>
+      <article class="lesson" id="lesson" tabindex="-1" aria-busy="true"><p class="plan" style="padding:48px 0">Loading the chapter…</p></article>
+      <footer class="foot" id="foot"><span id="footSrc">Lesson</span><span>Keys: <kbd>p</kbd> clock · <kbd>Enter</kbd> check / next · <kbd>1</kbd>–<kbd>9</kbd> options · <kbd>←</kbd><kbd>→</kbd> tabs</span></footer>
+    </div>
+  </main>
+</div>
+
+<div class="tip" id="tip" role="tooltip"></div>
+<button class="askbtn" id="askBtn"><svg><use href="#i-ask"/></svg>Ask the tutor</button>
+<button class="backpill" id="backPill"><svg><use href="#i-back"/></svg>Back to the question</button>
+<div class="railcard" id="railCard" role="tooltip"></div>
+<div class="pop" id="pacePop" role="tooltip"></div>
+<div class="toast" id="toast" role="status"><span id="toastTxt"></span><button class="btn sm" id="toastBtn" hidden>OK</button></div>
+<div class="banner" id="banner" role="status" hidden></div>
+
+<div id="settings" popover>
+  <h5>Settings</h5>
+  <div class="set-row"><span>Pause the clock after idle</span><div class="seg" id="idleSeg"></div></div>
+  <div class="set-row"><span>Theme</span><div class="seg" id="themeSeg"></div></div>
+  <div class="set-row"><span>Outline on wide screens</span><div class="seg" id="sbSeg"></div></div>
+  <div class="set-row"><span>Top bar</span><div class="seg" id="topSeg"></div></div>
+  <div class="set-row"><span>Auto-expand next questions</span><div class="seg" id="autoSeg"></div></div>
+  <div class="set-row"><span>Show gaps for skipped questions in the top bar</span><div class="seg" id="gapSeg"></div></div>
+  <p class="plan" id="setStore"></p>
+</div>
+
+<dialog class="peek" id="peek" aria-labelledby="pkT">
+  <div class="pk-top"><h5 id="pkT">Peek ahead</h5><p>Skim the next chapters' slides before you read them</p><button class="ibtn" id="pkClose" aria-label="Close"><svg><use href="#i-x"/></svg></button></div>
+  <div class="pk-strip" id="pkStrip"></div>
+</dialog>
+<dialog class="fallback" id="fbView" aria-labelledby="fbLab">
+  <div class="fb-top"><span id="fbLab"></span><button class="ibtn" id="fbClose" aria-label="Close"><svg><use href="#i-x"/></svg></button></div>
+  <img id="fbImg" alt="">
+</dialog>
+</body>
+</html>

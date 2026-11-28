@@ -1,3 +1,15 @@
 import { defineConfig } from "vite";
 
-export default defineConfig({ esbuild: { jsx: "automatic" } });
+export default defineConfig({
+  esbuild: { jsx: "automatic" },
+  build: {
+    rollupOptions: {
+      // The study prototype ships as two extra standalone pages next to the app; the login app stays untouched.
+      input: {
+        main: "index.html",
+        prototype: "prototype.html",
+        prototypeLesson: "prototype-lesson.html",
+      },
+    },
+  },
+});

@@ -36,3 +36,7 @@ To test an invitation with two accounts:
 1. Have the second account sign in and share its **Your user ID for invitations** value with the group owner.
 2. As the owner, create a study group, select it under **Invite a user**, and enter the second account's ID.
 3. Share the generated invitation link. The second account opens it, signs in, and clicks **Accept invitation**. The group should appear as **Member**.
+
+## Study prototype
+
+`/prototype.html` and `/prototype-lesson.html` are standalone pages with dummy data behind an API adapter, for designing the course map and lesson view independently of the backend. See [src/prototype/README.md](src/prototype/README.md).
