@@ -1,0 +1,82 @@
+import os
+from pathlib import Path
+from unittest import TestCase, skipUnless
+from unittest.mock import Mock, patch
+from uuid import uuid4
+
+import psycopg
+from fastapi.testclient import TestClient
+
+from app.auth import access_claims
+from app.main import app
+
+
+@skipUnless(os.getenv("TOBIISHI_TEST_DATABASE_URL"), "requires disposable PostgreSQL")
+class BackendIntegrationTests(TestCase):
+    @classmethod
+    def setUpClass(cls):
+        url = os.environ["TOBIISHI_TEST_DATABASE_URL"]
+        with psycopg.connect(url) as conn:
+            database = conn.execute("SELECT current_database()").fetchone()[0]
+            if database != "tobiishi_test":
+                raise RuntimeError("Use a disposable database named tobiishi_test.")
+            conn.execute("CREATE ROLE tobiishi_app")
+            conn.execute("CREATE TABLE schema_revisions (revision integer PRIMARY KEY)")
+            for script in sorted(Path(__file__).parents[1].joinpath("app/sql").glob("*.sql")):
+                conn.execute(script.read_text())
+        cls.database_env = patch.dict(os.environ, {"DATABASE_URL": url, "MATERIALS_BUCKET": "test"})
+        cls.database_env.start()
+        cls.addClassCleanup(cls.database_env.stop)
+
+    def setUp(self):
+        self.sub = str(uuid4())
+        app.dependency_overrides[access_claims] = lambda: {"sub": self.sub}
+        self.addCleanup(app.dependency_overrides.clear)
+        self.client = TestClient(app)
+        self.addCleanup(self.client.close)
+
+    def test_group_invite_course_visibility_and_removal(self):
+        owner, member, outsider = self.sub, str(uuid4()), str(uuid4())
+        created = self.client.post("/api/groups", json={"name": "Synthetic group"})
+        self.assertEqual(created.status_code, 201)
+        path = "/api/groups/" + created.json()["id"]
+        self.assertEqual(self.client.post(path + "/courses", json={"name": "Synthetic course"}).status_code, 201)
+        self.assertEqual(self.client.post(path + "/invites", json={"user_sub": member}).status_code, 204)
+
+        self.sub = outsider
+        self.assertEqual(self.client.get(path + "/courses").status_code, 404)
+        self.assertEqual(self.client.post(path + "/invites/accept").status_code, 404)
+        self.sub = member
+        self.assertEqual(self.client.post(path + "/invites/accept").status_code, 204)
+        self.assertEqual(self.client.get(path + "/courses").json()[0]["name"], "Synthetic course")
+        self.assertEqual(self.client.post(path + "/courses", json={"name": "Unauthorized"}).status_code, 404)
+        self.sub = owner
+        self.assertEqual(self.client.delete(path + "/members/" + member).status_code, 204)
+        self.sub = member
+        self.assertEqual(self.client.get(path + "/courses").status_code, 404)
+
+    def test_documents_are_private_and_require_matching_revision(self):
+        path = "/api/me/documents/knowledge-graph"
+        self.assertEqual(self.client.get(path).json(), {"revision": 0, "document": {"nodes": [], "edges": []}})
+        data = {"revision": 0, "document": {"nodes": [{"id": "a", "weight": 0.5}], "edges": []}}
+        saved = self.client.put(path, json=data)
+        self.assertEqual(saved.status_code, 200)
+        self.assertEqual(saved.json()["revision"], 1)
+        self.assertEqual(self.client.put(path, json=data).status_code, 409)
+        self.sub = str(uuid4())
+        self.assertEqual(self.client.get(path).json()["revision"], 0)
+
+    def test_upload_records_one_job_and_requires_membership(self):
+        group = self.client.post("/api/groups", json={"name": "Materials group"}).json()["id"]
+        path = f"/api/groups/{group}/materials"
+        upload = {"headers": {"Idempotency-Key": str(uuid4()), "Content-Type": "application/pdf"},
+                  "content": b"%PDF-1.7 test document"}
+        s3 = Mock()
+        s3.generate_presigned_url.return_value = "https://example.invalid/synthetic.pdf"
+        with patch("app.routes.materials.aws_client", return_value=s3):
+            first = self.client.post(path, **upload)
+            self.assertEqual(first.status_code, 201)
+            self.assertEqual(self.client.post(path, **upload).json(), first.json())
+            self.assertEqual(self.client.get(f"{path}/{first.json()['id']}").json()["status"], "queued")
+            self.sub = str(uuid4())
+            self.assertEqual(self.client.get(f"{path}/{first.json()['id']}").status_code, 404)
