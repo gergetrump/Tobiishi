@@ -17,7 +17,7 @@
       "Sid": "PreviewBuckets",
       "Effect": "Allow",
       "Action": [
-        "s3:CreateBucket", "s3:DeleteBucket", "s3:ListBucket", "s3:GetBucketLocation",
+        "s3:CreateBucket", "s3:DeleteBucket", "s3:ListBucket", "s3:GetBucketLocation", "s3:GetBucketAcl",
         "s3:GetBucketPolicy", "s3:PutBucketPolicy", "s3:DeleteBucketPolicy",
         "s3:GetBucketPublicAccessBlock", "s3:PutBucketPublicAccessBlock",
         "s3:GetBucketCORS", "s3:PutBucketCORS", "s3:DeleteBucketCORS",
@@ -64,6 +64,13 @@
         "aws:RequestTag/Application": "TobiishiPreview",
         "ec2:CreateAction": ["CreateVpc", "CreateSubnet", "CreateRouteTable", "CreateSecurityGroup", "CreateVpcEndpoint"]
       }}
+    },
+    {
+      "Sid": "CreateNetworkInsideTaggedPreviewVpc",
+      "Effect": "Allow",
+      "Action": ["ec2:CreateSubnet", "ec2:CreateRouteTable", "ec2:CreateSecurityGroup", "ec2:CreateVpcEndpoint"],
+      "Resource": "arn:aws:ec2:eu-west-1:216740421823:vpc/*",
+      "Condition": {"StringEquals": {"aws:ResourceTag/Application": "TobiishiPreview"}}
     },
     {
       "Sid": "ManageTaggedPreviewNetwork",
@@ -147,14 +154,14 @@
     {
       "Sid": "PreviewEventRules",
       "Effect": "Allow",
-      "Action": ["events:PutRule", "events:DescribeRule", "events:DeleteRule", "events:PutTargets", "events:RemoveTargets", "events:ListTargetsByRule", "events:TagResource", "events:UntagResource"],
+    "Action": ["events:PutRule", "events:DescribeRule", "events:DeleteRule", "events:PutTargets", "events:RemoveTargets", "events:ListTargetsByRule", "events:ListTagsForResource", "events:TagResource", "events:UntagResource"],
       "Resource": "arn:aws:events:eu-west-1:216740421823:rule/team15-tobiishi-pr-*"
     },
     {
       "Sid": "PreviewApiGateway",
       "Effect": "Allow",
       "Action": ["apigateway:POST", "apigateway:PATCH", "apigateway:DELETE"],
-      "Resource": ["arn:aws:apigateway:eu-west-1::/apis", "arn:aws:apigateway:eu-west-1::/apis/*"]
+      "Resource": ["arn:aws:apigateway:eu-west-1::/apis", "arn:aws:apigateway:eu-west-1::/apis/*", "arn:aws:apigateway:eu-west-1::/tags/*"]
     },
     {
       "Sid": "CreatePreviewCloudFront",
