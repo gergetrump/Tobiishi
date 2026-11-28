@@ -10,11 +10,11 @@ export interface MistZone {
 }
 
 const SIZE = 256;
-/** How far the mist field reaches beyond the map bounds (world units). */
-const MARGIN = 80;
+/** Gap between the outermost tile centre and the hexagon border (world units). */
+const HEX_MARGIN = 6;
 /** The map border stays completely clear this far beyond the bounds, then thickens into mist over BORDER_WIDTH. */
 const CLEAR_BEYOND = 8;
-const BORDER_WIDTH = 22;
+const BORDER_WIDTH = 14;
 
 /**
  * Soft mist over the borders of the map and over areas that are not generated yet. A small blurred density texture in
@@ -37,20 +37,39 @@ export class Mist {
     this.texture.needsUpdate = true;
   }
 
-  /** Describe the visible world: mist along the border of `bounds` and inside each zone. */
-  setRegion(bounds: { minX: number; maxX: number; minZ: number; maxZ: number }, zones: MistZone[] = []) {
-    const minX = bounds.minX - MARGIN, minZ = bounds.minZ - MARGIN;
-    const extent = Math.max(bounds.maxX - bounds.minX, bounds.maxZ - bounds.minZ) + MARGIN * 2;
-    this.origin.value.set(minX, minZ);
+  /**
+   * Describe the visible world: a hexagonal clear region (pointy-top, like the tiles) that just contains `points`
+   * plus a margin, mist thickening outside its border, and mist inside each zone.
+   */
+  setHexRegion(points: { x: number; z: number }[], zones: MistZone[] = []) {
+    // pointy-top hexagon: its flat sides face the six directions at multiples of 60 degrees
+    const normals = Array.from({ length: 6 }, (_, k) => ({ x: Math.cos((k * Math.PI) / 3), z: Math.sin((k * Math.PI) / 3) }));
+    let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+    for (const p of points) {
+      minX = Math.min(minX, p.x); maxX = Math.max(maxX, p.x);
+      minZ = Math.min(minZ, p.z); maxZ = Math.max(maxZ, p.z);
+    }
+    const cx = (minX + maxX) / 2, cz = (minZ + maxZ) / 2;
+    let apothem = 0;
+    for (const p of points)
+      for (const n of normals) apothem = Math.max(apothem, (p.x - cx) * n.x + (p.z - cz) * n.z);
+    apothem += HEX_MARGIN;
+
+    const reach = apothem / Math.cos(Math.PI / 6) + CLEAR_BEYOND + BORDER_WIDTH + 10;
+    const originX = cx - reach, originZ = cz - reach;
+    const extent = reach * 2;
+    this.origin.value.set(originX, originZ);
     this.extent.value = extent;
 
     const raw = new Float32Array(SIZE * SIZE);
     for (let j = 0; j < SIZE; j++) {
       for (let i = 0; i < SIZE; i++) {
-        const x = minX + ((i + 0.5) / SIZE) * extent;
-        const z = minZ + ((j + 0.5) / SIZE) * extent;
-        const inside = Math.min(x - bounds.minX, bounds.maxX - x, z - bounds.minZ, bounds.maxZ - z);
-        let m = smoothstep(CLEAR_BEYOND, CLEAR_BEYOND + BORDER_WIDTH, -inside);
+        const x = originX + ((i + 0.5) / SIZE) * extent;
+        const z = originZ + ((j + 0.5) / SIZE) * extent;
+        let far = -Infinity;
+        for (const n of normals) far = Math.max(far, (x - cx) * n.x + (z - cz) * n.z);
+        const outside = far - apothem; // > 0 beyond the hexagon's border
+        let m = smoothstep(CLEAR_BEYOND, CLEAR_BEYOND + BORDER_WIDTH, outside);
         for (const zone of zones) {
           const d = Math.hypot(x - zone.x, z - zone.z);
           m = Math.max(m, 1 - smoothstep(zone.radius * 0.6, zone.radius, d));
