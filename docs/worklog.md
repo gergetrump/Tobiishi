@@ -180,3 +180,12 @@ Owner: Codex
 - Resolved README and roadmap conflicts while retaining the graph retrieval flow, teammate summary, frontend ownership, and graph backend review status. Preserved both branches' shared work log entries.
 - Checks: Markdown links/fences, preservation of both roadmap additions, absence of conflict markers, and `git diff --check` passed. Confirmed this synchronization changes documentation only; backend and frontend code are unchanged.
 - Open: verify the pushed PR mergeability status and CI; deployment remains separate.
+
+## 2026-11-28 — Promote testing code to main
+
+Owner: Codex
+
+- Merged `testing` into a review branch from `origin/main` at the user's request. This brings the existing account, group, materials, graph backend, infrastructure, and roadmap changes into the mainline history without changing the retained `testing` branch.
+- Files: the merged application, infrastructure, and documentation history; this work log entry.
+- Checks: merge completed without conflicts; Git whitespace check passed. Pull request CI and production frontend deployment will be recorded after they run.
+- Open: graph backend infrastructure and migration 008 remain undeployed; the main push triggers the existing production frontend workflow. The preview pipeline is separate follow-up work.
