@@ -156,3 +156,27 @@ Owner: Codex
 - Updated the main MVP document and root README pointer. Recorded verified testing capabilities, the placeholder worker, missing MVP slices, acceptance criteria, and AWS options for extraction and generation.
 - Checked testing health and readiness, reviewed worker and feature stubs, and verified the EU Nova Lite profile reports ACTIVE from Ireland. Reviewed official AWS documentation for Converse, Nova document input and asynchronous Textract.
 - Open: implement the lecture worker first, then verify approved model invocation and provenance with a synthetic PDF. This task only changes documentation.
+
+## 2026-11-28 — Plan the course island processors
+
+Owner: Codex
+
+- Renamed the root source of truth to `ROADMAP.md` and updated links in the agent instructions and READMEs.
+- Documented lecture pages, exercise prerequisite placement and detached supplemental levels, and island-wide exam walkthroughs. Processor implementation remains open.
+- Checked relative Markdown links and Git whitespace.
+
+## 2026-11-28 — Plan group progress and peer help
+
+Owner: Codex
+
+- Updated `ROADMAP.md` with per-level assessments, individual group progress, completion badges, and avatar interactions for finding peer help. Implementation remains open.
+- Checked Markdown links and Git whitespace.
+
+## 2026-11-28 — Resolve knowledge graph PR documentation conflicts
+
+Owner: Codex
+
+- Merged current `testing` at `08d0f98` into `feature/knowledge-graph`, preserving its renamed `ROADMAP.md`, island pipelines, assessments, badges, and peer-help plans.
+- Resolved README and roadmap conflicts while retaining the graph retrieval flow, teammate summary, frontend ownership, and graph backend review status. Preserved both branches' shared work log entries.
+- Checks: Markdown links/fences, preservation of both roadmap additions, absence of conflict markers, and `git diff --check` passed. Confirmed this synchronization changes documentation only; backend and frontend code are unchanged.
+- Open: verify the pushed PR mergeability status and CI; deployment remains separate.
