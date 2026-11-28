@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type { User } from "oidc-client-ts";
 import { auth, signOut } from "./auth";
+import "./landing.css";
 
 let callback: Promise<User> | undefined;
 
@@ -37,27 +38,50 @@ export default function App() {
     });
   }
 
+  const groupClaim = user?.profile["cognito:groups"];
+  const groups = Array.isArray(groupClaim)
+    ? groupClaim.filter((group): group is string => typeof group === "string")
+    : [];
+
   return (
-    <main>
-      <h1>Tobiishi</h1>
-      {!auth ? (
-        <p>Set the Cognito values in the frontend environment to enable sign-in.</p>
+    <main className="landing">
+      <header className="brand">Tobiishi</header>
+      {user ? (
+        <section className="landing-content" aria-labelledby="landing-title">
+          <h1 id="landing-title">Your study space</h1>
+          <p>Signed in as <strong>{user.profile.email ?? user.profile.sub}</strong>.</p>
+          <dl className="account-details">
+            <div>
+              <dt>Email verification</dt>
+              <dd>{user.profile.email_verified === true ? "Verified" : "Unverified"}</dd>
+            </div>
+            <div>
+              <dt>Cognito groups</dt>
+              <dd>{groups.length ? (
+                <ul>{groups.map((group) => <li key={group}>{group}</li>)}</ul>
+              ) : "No groups assigned"}</dd>
+            </div>
+          </dl>
+          <button disabled={busy} onClick={() => run(signOut)}>Sign out</button>
+        </section>
       ) : (
-        <>
-          {error && <p role="alert">{error}</p>}
-          {busy && <p role="status">Loading sign-in…</p>}
-          {user ? (
+        <section className="landing-content" aria-labelledby="landing-title">
+          <h1 id="landing-title">Study together.</h1>
+          <p>A shared space for your courses and study groups.</p>
+          {auth ? (
             <>
-              <p>Signed in as {user.profile.email ?? user.profile.sub}.</p>
-              <button disabled={busy} onClick={() => run(signOut)}>Sign out</button>
+              <button disabled={busy} onClick={() => run(() => auth.signinRedirect())}>
+                Continue to sign in
+              </button>
+              <p className="signup-help">New here? Choose <strong>Sign up</strong> on the next screen, then verify your email.</p>
             </>
           ) : (
-            <button disabled={busy} onClick={() => run(() => auth.signinRedirect())}>
-              Sign in or create an account
-            </button>
+            <p role="status">Set the Cognito values in the frontend environment to enable sign-in.</p>
           )}
-        </>
+        </section>
       )}
+      {error && <p className="feedback" role="alert">{error}</p>}
+      {auth && busy && <p className="feedback" role="status">Loading sign-in…</p>}
     </main>
   );
 }

@@ -1,0 +1,92 @@
+:root {
+  font-family: system-ui, sans-serif;
+  color: #232b23;
+  background: #f5f3ea;
+}
+
+body {
+  margin: 0;
+}
+
+.landing {
+  box-sizing: border-box;
+  max-width: 66rem;
+  margin: 0 auto;
+  padding: 2rem clamp(1.25rem, 6vw, 5rem) 4rem;
+}
+
+.brand {
+  font-size: 1.125rem;
+  font-weight: 750;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid #d3d9ce;
+}
+
+.landing-content {
+  max-width: 38rem;
+  margin-top: clamp(3rem, 10vh, 8rem);
+}
+
+.landing h1 {
+  font-family: Georgia, serif;
+  font-size: clamp(2.75rem, 7vw, 5rem);
+  line-height: 1.06;
+  letter-spacing: -0.045em;
+  margin: 0 0 1.25rem;
+}
+
+.landing p {
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.landing button {
+  margin-top: 0.75rem;
+  border: 0;
+  border-radius: 0.5rem;
+  background: #254d39;
+  color: white;
+  font: inherit;
+  font-weight: 650;
+  padding: 0.85rem 1.25rem;
+  cursor: pointer;
+}
+
+.landing button:focus-visible {
+  outline: 3px solid #254d39;
+  outline-offset: 4px;
+}
+
+.landing button:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
+.signup-help,
+.feedback {
+  color: #485449;
+  font-size: 0.9rem;
+}
+
+.account-details {
+  display: grid;
+  gap: 1rem;
+  padding: 1.25rem;
+  border: 1px solid #d3d9ce;
+  border-radius: 0.65rem;
+  background: #faf9f3;
+}
+
+.account-details dt {
+  font-weight: 650;
+}
+
+.account-details dd {
+  margin: 0.25rem 0 0;
+  overflow-wrap: anywhere;
+}
+
+.account-details ul {
+  margin: 0;
+  padding-left: 1.25rem;
+}
