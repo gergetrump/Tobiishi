@@ -96,7 +96,7 @@ async function main() {
   // Compile every shader before the reveal so it does not stutter
   await ctx.renderer.compileAsync(ctx.scene, ctx.camera);
   // Shadows only pay off up close; far out the fog and the small size hide them
-  ctx.ticker.events.on("tick", () => { ctx.lighting.light.castShadow = view.zoom < 0.62; }, 14);
+  ctx.ticker.events.on("tick", () => { ctx.lighting.light.castShadow = view.zoom < 0.95; }, 14);
   buildHud(ctx);
   (window as any).__world = { ctx, ui, ships, audio, decor, grass, ...world };
   const done = intro.reveal(view);
