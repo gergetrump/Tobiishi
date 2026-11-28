@@ -1,5 +1,14 @@
 # Work log
 
+## 2026-11-28 — Make feature previews automatic
+
+Owner: Codex
+
+- Replaced the per-run `preview` reviewer gate with a trusted `main` workflow. A read-only build job may execute feature-branch code; the AWS deployment and cleanup jobs use Terraform from `main` and treat the build outputs only as files. The preview URL remains attached to the PR through a GitHub deployment. Cleanup runs automatically when the PR closes.
+- Files: `.github/workflows/preview.yml`, `infra/terraform/preview/oidc-trust-policy.json`, `infra/terraform/preview/README.md`, `docs/worklog.md`.
+- Checks: `actionlint`, YAML parse, IAM trust JSON parse, and Git whitespace checks passed. Read back the live AWS role trust and confirmed its exact immutable-subject restriction is now `refs/heads/main`. Reviewed the workflow split and artifact handling against GitHub's `pull_request_target` security guidance. The documentation reflects the new automatic flow.
+- Open: merge PR #6 to activate the trusted workflow, then verify an automatic feature PR deployment and close cleanup. Existing PR #6 preview remains live during the transition; merging it will delete its sandbox data after cleanup.
+
 ## 2026-11-28 — Add a visible published graph
 
 Owner: Codex
