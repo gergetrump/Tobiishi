@@ -1,5 +1,5 @@
 import * as THREE from "three/webgpu";
-import { Fn, atan, color, float, length, max, mix, select, smoothstep, step, texture, uniform, uv, vec2, vec4 } from "three/tsl";
+import { Fn, atan, color, cos, float, length, max, mix, select, sin, smoothstep, step, texture, uniform, uv, vec2, vec4 } from "three/tsl";
 import type { Ctx } from "../context";
 import { levelState, type LevelState, type MapData } from "../data/types";
 import type { TileLift } from "../world/TileLift";
@@ -18,25 +18,28 @@ export const LEVEL_NUMBER_BASE = 1;
 export const MARKER_MAX_ZOOM = 0.9;
 export const MARKER_CSS = "";
 
-const FONT = '700 64px "Amatic SC", "Bradley Hand", "Segoe Print", "Marker Felt", cursive';
+/** Label canvas height in pixels; text is drawn at this size so it stays sharp when the camera is close. */
+const LABEL_PX = 128;
+const NUM_PX = 512;
+const MAX_TITLE = 36;
+const FONT = `700 ${LABEL_PX}px "Amatic SC", "Bradley Hand", "Segoe Print", "Marker Felt", cursive`;
 const BADGE_UP = 0.45;
 /** Where the badge sits relative to the tile centre, towards the camera and to its right (world units). */
 const BADGE_TOWARD = 1.45;
 const BADGE_RIGHT = 0.75;
 const RING_LIFT = 0.12;
 /** Half the size of the ring plane in world units; the ring itself is RING_R of that. */
-const RING_HALF = 2.5;
-const RING_R = 0.76;
-const RING_HW = 0.1;
+const RING_HALF = 3.2;
+/** Ring centre radius and band half-width in world units (as fractions of RING_HALF below). */
+const RING_R = 1.9 / RING_HALF;
+const RING_HW = 0.25 / RING_HALF;
 const GAP_HALF = (50 * Math.PI) / 180;
 const TWO_PI = Math.PI * 2;
-
-const ACCENT = new THREE.Color("#ffd21a");
 
 /** Waits (briefly) for the badge font so the label canvases are measured with the real glyphs. */
 export async function loadMarkerFont() {
   try {
-    await Promise.race([document.fonts.load(FONT), new Promise((r) => setTimeout(r, 1500))]);
+    await Promise.race([document.fonts.load('700 64px "Amatic SC"'), new Promise((r) => setTimeout(r, 1500))]);
   } catch { /* fallback font is used */ }
 }
 
@@ -92,11 +95,15 @@ interface Shared {
   label: THREE.PlaneGeometry;
   ring: THREE.PlaneGeometry;
   key: THREE.Texture;
+  /** One texture per distinct badge text (L1, E3 ...), shared by every course. */
+  numbers: Map<string, THREE.Texture>;
 }
 
 const ink = (hex: string) => new THREE.Color(hex);
+/** Slightly over 1 so the lighting and tone mapping do not grey the white. */
+const WHITE = new THREE.Color(1.12, 1.12, 1.12);
 const COLORS: Record<"normal" | "locked", { back: THREE.Color; line: THREE.Color; ban: THREE.Color; banText: THREE.Color }> = {
-  normal: { back: ink("#ffffff"), line: ink("#0b0b0b"), ban: ink("#0b0b0b"), banText: ink("#ffffff") },
+  normal: { back: WHITE, line: ink("#000000"), ban: ink("#000000"), banText: WHITE },
   locked: { back: ink("#b9b6b0"), line: ink("#3f3d3a"), ban: ink("#3b3a38"), banText: ink("#d6d3cd") },
 };
 
@@ -151,7 +158,7 @@ export class LevelMarkers {
     const key = new THREE.TextureLoader().load("/studymap-lab/f/ui/key-enter.png");
     key.minFilter = key.magFilter = THREE.NearestFilter;
     key.generateMipmaps = false;
-    this.shared = { plane: new THREE.PlaneGeometry(2, 2), label, ring, key };
+    this.shared = { plane: new THREE.PlaneGeometry(2, 2), label, ring, key, numbers: new Map() };
     this.root.visible = false;
     ctx.scene.add(this.root);
 
@@ -175,7 +182,8 @@ export class LevelMarkers {
       const n = c[level.kind]++;
       const tile = map.levelTile.get(level.id);
       if (tile === undefined) continue;
-      this.markers.set(tile, this.create(tile, level.id, level.title, `${level.kind === "topic" ? "L" : "E"}${n}`));
+      const title = level.title.length > MAX_TITLE ? `${level.title.slice(0, MAX_TITLE - 1)}…` : level.title;
+      this.markers.set(tile, this.create(tile, level.id, title, `${level.kind === "topic" ? "L" : "E"}${n}`));
     }
     this.refresh(true);
   }
@@ -197,8 +205,8 @@ export class LevelMarkers {
 
     /* label banner (canvas text, black plate, white letters) */
     const labelText = `100% : ${title.toUpperCase()}`;
-    const height = 64;
-    const padLeft = 60, padRight = 14;
+    const height = LABEL_PX;
+    const padLeft = LABEL_PX * 0.94, padRight = LABEL_PX * 0.22;
     const measure = document.createElement("canvas").getContext("2d")!;
     measure.font = FONT;
     const width = Math.ceil(measure.measureText(labelText).width) + padLeft + padRight + 2;
@@ -206,8 +214,10 @@ export class LevelMarkers {
     labelCanvas.width = width;
     labelCanvas.height = height;
     const labelTexture = new THREE.Texture(labelCanvas);
-    labelTexture.minFilter = labelTexture.magFilter = THREE.NearestFilter;
-    labelTexture.generateMipmaps = false;
+    labelTexture.minFilter = THREE.LinearMipmapLinearFilter;
+    labelTexture.magFilter = THREE.LinearFilter;
+    labelTexture.generateMipmaps = true;
+    labelTexture.anisotropy = 4;
 
     const labelMaterial = new THREE.MeshBasicNodeMaterial({ transparent: true, depthTest: false });
     // Bruno's label shader: slide the texture with `labelOffset`, discard outside 0..1
@@ -243,23 +253,29 @@ export class LevelMarkers {
     group.add(diamond);
 
     /* number inside the diamond */
-    const numCanvas = document.createElement("canvas");
-    numCanvas.width = numCanvas.height = 256;
-    const nctx = numCanvas.getContext("2d")!;
-    nctx.fillStyle = "#000";
-    nctx.fillRect(0, 0, 256, 256);
-    nctx.fillStyle = "#fff";
-    nctx.font = `700 ${numberText.length > 2 ? 120 : 160}px "Amatic SC", "Bradley Hand", "Segoe Print", cursive`;
-    nctx.textAlign = "center";
-    nctx.textBaseline = "middle";
-    nctx.strokeStyle = "#fff";
-    nctx.lineWidth = 9;
-    nctx.lineJoin = "round";
-    nctx.strokeText(numberText, 128, 138);
-    nctx.fillText(numberText, 128, 138);
-    const numTexture = new THREE.CanvasTexture(numCanvas);
-    numTexture.minFilter = numTexture.magFilter = THREE.LinearFilter;
-    numTexture.generateMipmaps = false;
+    let numTexture = shared.numbers.get(numberText);
+    if (!numTexture) {
+      const numCanvas = document.createElement("canvas");
+      numCanvas.width = numCanvas.height = NUM_PX;
+      const nctx = numCanvas.getContext("2d")!;
+      nctx.fillStyle = "#000";
+      nctx.fillRect(0, 0, NUM_PX, NUM_PX);
+      nctx.fillStyle = "#fff";
+      nctx.strokeStyle = "#fff";
+      nctx.lineWidth = NUM_PX * 0.036;
+      nctx.lineJoin = "round";
+      nctx.font = `700 ${NUM_PX * (numberText.length > 2 ? 0.47 : 0.63)}px "Amatic SC", "Bradley Hand", "Segoe Print", cursive`;
+      nctx.textAlign = "center";
+      nctx.textBaseline = "middle";
+      nctx.strokeText(numberText, NUM_PX / 2, NUM_PX * 0.54);
+      nctx.fillText(numberText, NUM_PX / 2, NUM_PX * 0.54);
+      numTexture = new THREE.CanvasTexture(numCanvas);
+      numTexture.minFilter = THREE.LinearMipmapLinearFilter;
+      numTexture.magFilter = THREE.LinearFilter;
+      numTexture.generateMipmaps = true;
+      numTexture.anisotropy = 4;
+      shared.numbers.set(numberText, numTexture);
+    }
     const numMaterial = new THREE.MeshBasicNodeMaterial({ transparent: true, depthTest: false });
     numMaterial.outputNode = Fn(() => {
       texture(numTexture, uv()).r.lessThan(0.5).discard();
@@ -290,26 +306,33 @@ export class LevelMarkers {
 
     /* progress ring: one flat shader, track and fill share the same band so the fill is flush with the bar */
     const ringMaterial = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, depthTest: true });
+    const reveal = this.ctx.reveal;
     ringMaterial.outputNode = Fn(() => {
       const p = uv().sub(0.5);
-      const r = length(p).mul(2);
-      const e = r.sub(RING_R).abs().div(RING_HW);
       // angle measured from the gap, which faces the camera (towards +x +z on the ground)
       const raw = atan(p.y, p.x).add(Math.PI / 4);
       const d = raw.sub(raw.div(TWO_PI).round().mul(TWO_PI));
-      const s = select(d.lessThan(0), d.negate().sub(GAP_HALF), d.negate().add(TWO_PI).sub(GAP_HALF)).div(TWO_PI - 2 * GAP_HALF);
-      const arc = smoothstep(GAP_HALF, GAP_HALF + 0.05, d.abs());
-      const band = smoothstep(1.0, 0.86, e);
-      const filled = step(s.add(0.0005), u.fill);
-      // track: translucent inside, a solid slightly soft border at both edges of the band
-      const border = smoothstep(0.6, 0.8, e);
-      const trackAlpha = mix(float(0.34), float(0.95), border);
-      const trackColor = mix(color("#c9d1e0"), color("#f2f5ff"), border);
-      // fill: same band, bright and over 1 so it blooms; a faint halo spills just outside
-      const fillColor = color(ACCENT).mul(1.45);
-      const halo = smoothstep(1.9, 1.0, e).mul(band.oneMinus()).mul(0.22);
-      const alpha = band.mul(mix(trackAlpha, float(0.96), filled)).add(halo.mul(filled)).mul(arc);
-      const col = mix(trackColor, fillColor, filled);
+      const L = TWO_PI - 2 * GAP_HALF;
+      const s = select(d.lessThan(0), d.negate().sub(GAP_HALF), d.negate().add(TWO_PI).sub(GAP_HALF)).div(L);
+      const sc = s.clamp(0, 1).toVar();
+      // nearest point on the arc's centre line: distance to it gives the band with round, closed ends
+      const ac = sc.mul(-L).sub(GAP_HALF).sub(Math.PI / 4);
+      const q = vec2(cos(ac), sin(ac)).mul(RING_R * 0.5);
+      const e = length(p.sub(q)).mul(2 * RING_HALF).div(RING_HW * RING_HALF).toVar();
+      const band = smoothstep(1.0, 0.94, e);
+      const filled = step(sc.mul(0.999), u.fill).mul(step(0.002, u.fill)).toVar();
+      // track: gentle translucent grey, soft outline all the way round (ends included)
+      const border = smoothstep(0.6, 0.9, e);
+      const trackAlpha = mix(float(0.16), float(0.55), border);
+      const trackColor = mix(color("#c4cee2"), color("#e6ecfa"), border);
+      // fill: the map's reveal glow (white-hot core, coloured halo through the bloom), same band as the track
+      const core = smoothstep(0.6, 0.0, e);
+      const glow = reveal.color.mul(reveal.intensity).mul(mix(float(0.22), float(0.85), core));
+      // the glow fades out smoothly from the band edge (squared falloff, reaches zero well inside the plane)
+      const fall = float(1).sub(e.sub(1).div(2.2).clamp(0, 1));
+      const halo = fall.mul(fall).mul(0.55);
+      const alpha = max(band.mul(mix(trackAlpha, float(1), filled)), halo.mul(filled));
+      const col = mix(trackColor, glow, filled);
       return vec4(col, alpha.mul(u.ringAlpha).mul(u.dim));
     })();
     materials.push(ringMaterial);
@@ -365,7 +388,7 @@ export class LevelMarkers {
     g.fillStyle = "#fff";
     g.textAlign = "start";
     g.textBaseline = "middle";
-    g.fillText(text, 61, c.height * 0.5 + 2);
+    g.fillText(text, LABEL_PX * 0.95, c.height * 0.5 + LABEL_PX * 0.03);
     m.labelTexture.needsUpdate = true;
   }
 
@@ -458,5 +481,7 @@ export class LevelMarkers {
     }
     this.markers.clear();
     this.hovered = -1;
+    for (const t of this.shared.numbers.values()) t.dispose();
+    this.shared.numbers.clear();
   }
 }
