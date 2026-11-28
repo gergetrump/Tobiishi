@@ -1,1 +1,3 @@
-// Configure Vite development and production builds for the React frontend.
+import { defineConfig } from "vite";
+
+export default defineConfig({ esbuild: { jsx: "automatic" } });

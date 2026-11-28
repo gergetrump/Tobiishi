@@ -1,0 +1,4 @@
+vpc_id                = "vpc-REPLACE"
+subnet_id             = "subnet-REPLACE"
+instance_profile_name = "REPLACE_WITH_APPROVED_PROFILE"
+bucket_name           = "team15-tobiishi-staging-REPLACE"
