@@ -12,6 +12,7 @@ Owner: Codex
 - The third reviewed run created the CloudFront distribution and more network/API resources. It exposed multi-resource IAM checks for security group rules, VPC endpoints, an RDS subnet group, and API stage tagging. Updated the role policy for those exact dependent resources; the preview stack remains incomplete.
 - The fourth reviewed run advanced to RDS creation and security group rules. AWS requires tag-on-create permission for the generated rule resources and KMS/Secrets Manager access for the managed RDS master password. Added those scoped permissions after checking the AWS RDS documentation; retry and verification remain open.
 - The fifth reviewed run created the RDS instance and three Lambda functions, then stopped because Terraform lacked `lambda:PutFunctionConcurrency`. Confirmed all three functions are tracked in the remote state; added the scoped concurrency permissions needed for apply and destroy. The first creation took about 11 minutes; updates to this PR should reuse those resources.
+- The sixth reviewed run reused those resources but stopped during Terraform refresh on the function-version read API. Added `lambda:ListVersionsByFunction` for preview-prefixed functions; no resources were recreated in that run.
 - Open: complete the first preview deployment, verify the synthetic PDF flow, and clean up the preview on PR close. A partial PR #6 stack exists until the retry or teardown completes.
 
 ## 2026-11-28 — Pull request preview pipeline
