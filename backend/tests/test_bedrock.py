@@ -117,6 +117,26 @@ class BedrockTests(TestCase):
         self.assertEqual([entry.kwargs['max_tokens'] for entry in call.call_args_list],[2000,4000])
         self.assertEqual(proposal.items,[])
 
+    def test_draft_reference_id_cannot_be_overwritten_by_model_temp_id(self):
+        material,source,reference=uuid4(),uuid4(),uuid4()
+        evidence=[{'source_id':str(source),'quote':'A supports B.'}]
+        generated=GeneratedPage.model_validate({'transcription':'A supports B.','classification':'substantive',
+            'items':[{'temp_id':str(reference),'target_id':str(reference),'kind':'claim','title':'A','content':'A supports B.',
+                      'citations':evidence},
+                     {'temp_id':'new','kind':'claim','title':'B','content':'B follows A.',
+                      'citations':evidence}],
+            'links':[{'source':str(reference),'target':'new','type':'related_to','inferred':True,
+                      'rationale':'Shared support','citations':evidence}], 'notices':[]})
+        refs=[{'id':reference,'kind':'claim','title':'Existing A','content':'Existing A.'}]
+        with patch('app.services.generation.structured',return_value=generated):
+            _,proposal=generate_page(material,4,source,'A supports B.',b'image',[],Budget(),draft_references=refs)
+        self.assertNotEqual(proposal.items[0].id,reference)
+        self.assertEqual(proposal.links[0].source_id,reference)
+        self.assertEqual(proposal.links[0].target_id,proposal.items[1].id)
+        self.assertIn('reused an existing item ID',' '.join(proposal.notices))
+        self.assertIsNone(proposal.items[0].target_id)
+        self.assertIn('merge into an earlier draft',' '.join(proposal.notices))
+
     def test_no_uncited_or_unsourced_official_solutions(self):
         item={'id':str(uuid4()),'kind':'exercise','title':'Task','content':'Calculate','solution':'42',
               'citations':[{'source_id':str(uuid4()),'quote':'Calculate'}]}

@@ -22,7 +22,8 @@ set region to null unless a valid image box is also needed. Every item and link 
 Use one temp_id per new item, never invent UUIDs.
 Match repeated concepts to existing candidates via target_id ONLY when content means the same thing; include enriched complete
 replacement content and citations, preserve existing content; do not merge distinct exercise tasks or discard source solutions.
-For unmatched concepts create items. Relationships are requires or related_to; source/target use local temp_ids or supplied
+For unmatched concepts create items. New temp_id values must be short local labels such as item_1, never a UUID or a
+supplied draft/candidate ID. Relationships are requires or related_to; source/target use local temp_ids or supplied
 candidate UUIDs. Inferred links require explicit rationale and citations, and are proposals for human review. Prefer official
 source statements; flag disagreements rather than silently reconciling them. Earlier draft_references come from the same
 uploaded document: use their IDs as relationship endpoints when the evidence supports a connection across pages. They are
@@ -65,23 +66,35 @@ def generate_page(material_id, number, source_id, native_text, image, candidates
     names = [item.temp_id for item in result.items]
     if len(names) != len(set(names)):
         raise ValueError('Model repeated a temporary item identifier.')
-    if set(names).intersection(set(allowed) | references):
-        raise ValueError('Temporary identifiers must not shadow existing item identifiers.')
-    mapped = {name: uuid5(material_id, f'{number}/{name}') for name in names}
-    mapped.update({key: UUID(key) for key in allowed})
-    mapped.update({key: UUID(key) for key in references})
+    reserved = set(allowed) | references
+    shadowed = set(names) & reserved
+    # The model can reuse a supplied UUID as a new item's temp_id. Preserve
+    # that UUID as a link endpoint for the existing item and give the new
+    # proposal its own deterministic ID; never let it overwrite the reference.
+    new_ids = {name: uuid5(material_id, f'{number}/shadow/{index}/{name}' if name in reserved else f'{number}/{name}')
+               for index, name in enumerate(names)}
+    mapped = {key: UUID(key) for key in reserved}
+    mapped.update({name: new_ids[name] for name in names if name not in reserved})
     items = []
+    draft_merge_targets = set()
     for item in result.items:
         if item.kind == 'exercise' and item.target_id:
             raise ValueError('Assigned exercise tasks must retain their own identities.')
         if item.target_id and str(item.target_id) not in allowed:
-            raise ValueError('Model selected an item outside its supplied course candidates.')
+            if str(item.target_id) not in references:
+                raise ValueError('Model selected an item outside its supplied course candidates.')
+            draft_merge_targets.add(str(item.target_id))
         # Only the current uploaded page is eligible as NEW evidence. Existing
         # candidate citations are retained automatically during publication.
         if any(c.source_id != source_id for c in item.citations + item.solution_citations):
             raise ValueError('Generated citation is not the provided uploaded page.')
         data = item.model_dump(exclude={'temp_id'})
         target = allowed.get(str(item.target_id))
+        if str(item.target_id) in references:
+            # Earlier draft items are link context, not published merge targets.
+            # Keep this as a new proposal so exact repeats can coalesce and a
+            # reviewer can inspect any differing content.
+            data['target_id'] = None
         if target:
             from app.services.publication import normalized
             if target['kind'] != item.kind:
@@ -89,7 +102,7 @@ def generate_page(material_id, number, source_id, native_text, image, candidates
             if normalized(target['content']) not in normalized(data['content']):
                 data['content'] = target['content'] + '\n\n' + data['content']
             data['conflicts'] = list(dict.fromkeys(target.get('conflicts', []) + data['conflicts']))
-        data.update(id=mapped[item.temp_id], action='merge' if target else 'create',
+        data.update(id=new_ids[item.temp_id], action='merge' if target else 'create',
                     expected_revision=target['revision'] if target else None)
         items.append(ItemProposal.model_validate(data))
     links = []
@@ -102,4 +115,8 @@ def generate_page(material_id, number, source_id, native_text, image, candidates
                                   **link.model_dump(exclude={'source', 'target'})))
     notices = [f'Page {number}: {result.classification}.']
     notices.extend(f'Page {number}: {notice}' for notice in result.notices)
+    if shadowed:
+        notices.append(f'Page {number}: model reused an existing item ID as a temporary ID; review the new item and links.')
+    if draft_merge_targets:
+        notices.append(f'Page {number}: model requested a merge into an earlier draft item; review possible duplicates.')
     return result, Proposal(items=items, links=links, notices=notices)
