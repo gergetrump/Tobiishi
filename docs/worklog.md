@@ -1,5 +1,15 @@
 # Work log
 
+## 2026-11-28 — Repair automatic preview credentials and cleanup
+
+Owner: Codex
+
+- PR #6 merged into `main`; its automatic `pull_request_target` cleanup could not assume the preview role. Confirmed the live IAM trust still accepts only the immutable `refs/heads/main` subject and that `previews/pr-6.tfstate` remains intact. Did not widen trust to `:pull_request`.
+- Split the read-only PR build from the privileged `workflow_run` deployment and cleanup. A metadata-only `pull_request_target` close job provides reliable cleanup even when a merged PR has an empty `pull_request` payload; it makes no AWS calls or PR checkout. The trusted workflow resolves the associated PR through GitHub's commit API, checks its current state, uses Terraform only from `main`, and verifies the OIDC subject before requesting AWS credentials. Added a trusted manual cleanup retry for a closed PR.
+- Files: `.github/workflows/preview-build.yml`, `.github/workflows/preview.yml`, `infra/terraform/preview/README.md`, `docs/worklog.md`.
+- Checks: `actionlint`, YAML parsing, and Git whitespace checks passed. Live subject check, PR #6 cleanup, and automatic disposable PR deployment/URL/cleanup verification remain pending.
+- Open: complete the live checks and remove any temporary diagnostic workflow.
+
 ## 2026-11-28 — Make feature previews automatic
 
 Owner: Codex

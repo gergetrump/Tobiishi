@@ -1,0 +1,67 @@
+name: Build pull request preview
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened]
+  pull_request_target:
+    branches: [main]
+    types: [closed]
+
+permissions: {}
+
+jobs:
+  build:
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      VITE_COGNITO_USER_POOL_ID: ${{ vars.PREVIEW_COGNITO_USER_POOL_ID }}
+      VITE_COGNITO_CLIENT_ID: ${{ vars.PREVIEW_COGNITO_CLIENT_ID }}
+      VITE_PREVIEW: 'true'
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - name: Build feature branch without AWS credentials
+        env:
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          test -n "$VITE_COGNITO_USER_POOL_ID"
+          test -n "$VITE_COGNITO_CLIENT_ID"
+          test "$(git rev-parse HEAD)" = "$PR_HEAD_SHA"
+          npm ci --prefix frontend
+          npm run build --prefix frontend
+          backend/package.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: preview-build
+          path: |
+            backend/.build/api.zip
+            frontend/dist/
+          if-no-files-found: error
+          retention-days: 2
+
+  closed:
+    if: github.event_name == 'pull_request_target' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+    steps:
+      - name: Print only the decoded OIDC subject for the closed PR
+        run: |
+          curl -fsS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=sts.amazonaws.com" \
+            | python3 -c 'import base64,json,sys
+          token=json.load(sys.stdin)["value"]
+          payload=token.split(".")[1]
+          claims=json.loads(base64.urlsafe_b64decode(payload + "=" * (-len(payload) % 4)))
+          print("OIDC subject:", claims["sub"])'

@@ -1,67 +1,86 @@
 name: Pull request preview
 
 on:
-  pull_request_target:
-    branches: [main]
-    types: [opened, synchronize, reopened, closed]
+  workflow_run:
+    workflows: [Build pull request preview]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      cleanup_pr:
+        description: Closed PR number to clean up after a failed automatic run
+        required: true
+        type: number
 
 permissions: {}
 
-concurrency:
-  group: preview-${{ github.event.pull_request.number }}
-  cancel-in-progress: false
-
 jobs:
-  build:
-    if: github.event.action != 'closed' && github.event.pull_request.head.repo.full_name == github.repository
+  resolve:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.head_repository.id == github.event.repository.id
     runs-on: ubuntu-latest
     permissions:
       contents: read
-    env:
-      VITE_COGNITO_USER_POOL_ID: ${{ vars.PREVIEW_COGNITO_USER_POOL_ID }}
-      VITE_COGNITO_CLIENT_ID: ${{ vars.PREVIEW_COGNITO_CLIENT_ID }}
-      VITE_PREVIEW: 'true'
+    outputs:
+      number: ${{ steps.pr.outputs.number }}
+      head_sha: ${{ steps.pr.outputs.head_sha }}
+      state: ${{ steps.pr.outputs.state }}
     steps:
-      - uses: actions/checkout@v6
-        with:
-          ref: ${{ github.event.pull_request.head.sha }}
-          persist-credentials: false
-      - uses: actions/setup-python@v6
-        with:
-          python-version: '3.12'
-      - uses: actions/setup-node@v6
-        with:
-          node-version: 22
-      - name: Build feature branch without AWS credentials
+      - name: Resolve the PR from trusted GitHub API data
+        id: pr
         run: |
-          test -n "$VITE_COGNITO_USER_POOL_ID"
-          test -n "$VITE_COGNITO_CLIENT_ID"
-          test "$(git rev-parse HEAD)" = "${{ github.event.pull_request.head.sha }}"
-          npm ci --prefix frontend
-          npm run build --prefix frontend
-          backend/package.sh
-      - uses: actions/upload-artifact@v4
-        with:
-          name: preview-build
-          path: |
-            backend/.build/api.zip
-            frontend/dist/
-          if-no-files-found: error
-          retention-days: 2
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
+            number="${{ inputs.cleanup_pr }}"
+            [[ "$number" =~ ^[1-9][0-9]*$ ]]
+            gh api "repos/$GITHUB_REPOSITORY/pulls/$number" > "$RUNNER_TEMP/pr.json"
+            jq -e --arg repo "$GITHUB_REPOSITORY" \
+              '.state == "closed" and .base.ref == "main" and .head.repo.full_name == $repo' \
+              "$RUNNER_TEMP/pr.json" > /dev/null
+          else
+            jq -e --argjson repo_id 1475613083 \
+              '(.workflow_run.event == "pull_request" or .workflow_run.event == "pull_request_target") and
+               .workflow_run.path == ".github/workflows/preview-build.yml" and
+               .repository.id == $repo_id and .workflow_run.head_repository.id == $repo_id' \
+              "$GITHUB_EVENT_PATH" > /dev/null
+            sha="$(jq -r '.workflow_run.head_sha' "$GITHUB_EVENT_PATH")"
+            [[ "$sha" =~ ^[0-9a-f]{40}$ ]]
+            gh api "repos/$GITHUB_REPOSITORY/commits/$sha/pulls" > "$RUNNER_TEMP/pulls.json"
+            jq --arg repo "$GITHUB_REPOSITORY" --arg sha "$sha" \
+              '[.[] | select(.base.ref == "main" and .head.repo.full_name == $repo and
+                (.head.sha == $sha or .merge_commit_sha == $sha))]' \
+              "$RUNNER_TEMP/pulls.json" > "$RUNNER_TEMP/candidates.json"
+            test "$(jq length "$RUNNER_TEMP/candidates.json")" = 1
+            number="$(jq -r '.[0].number' "$RUNNER_TEMP/candidates.json")"
+            gh api "repos/$GITHUB_REPOSITORY/pulls/$number" > "$RUNNER_TEMP/pr.json"
+            jq -e --arg repo "$GITHUB_REPOSITORY" --arg sha "$sha" \
+              '.base.ref == "main" and .head.repo.full_name == $repo and
+               (.head.sha == $sha or .merge_commit_sha == $sha)' "$RUNNER_TEMP/pr.json" > /dev/null
+            if [ "$(jq -r '.workflow_run.event' "$GITHUB_EVENT_PATH")" = pull_request_target ]; then
+              jq -e '.state == "closed"' "$RUNNER_TEMP/pr.json" > /dev/null
+            fi
+          fi
+          echo "number=$number" >> "$GITHUB_OUTPUT"
+          echo "head_sha=$(jq -r '.head.sha' "$RUNNER_TEMP/pr.json")" >> "$GITHUB_OUTPUT"
+          echo "state=$(jq -r '.state' "$RUNNER_TEMP/pr.json")" >> "$GITHUB_OUTPUT"
+        env:
+          GH_TOKEN: ${{ github.token }}
 
   deploy:
-    needs: build
+    needs: resolve
+    if: github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && needs.resolve.outputs.state == 'open'
     runs-on: ubuntu-latest
+    concurrency:
+      group: preview-${{ needs.resolve.outputs.number }}
+      cancel-in-progress: false
     permissions:
       contents: read
+      actions: read
       pull-requests: read
       deployments: write
       id-token: write
     env:
-      PR_NUMBER: ${{ github.event.pull_request.number }}
-      PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-      TF_VAR_pr_number: ${{ github.event.pull_request.number }}
-      TF_VAR_release_sha: ${{ github.event.pull_request.head.sha }}
+      PR_NUMBER: ${{ needs.resolve.outputs.number }}
+      PR_HEAD_SHA: ${{ needs.resolve.outputs.head_sha }}
+      TF_VAR_pr_number: ${{ needs.resolve.outputs.number }}
+      TF_VAR_release_sha: ${{ needs.resolve.outputs.head_sha }}
       TF_VAR_cognito_client_id: ${{ vars.PREVIEW_COGNITO_CLIENT_ID }}
       AWS_REGION: eu-west-1
     steps:
@@ -73,6 +92,8 @@ jobs:
         with:
           name: preview-build
           path: staged
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
       - uses: hashicorp/setup-terraform@v4
         with:
           terraform_version: '1.11.4'
@@ -93,6 +114,18 @@ jobs:
           mkdir -p backend/.build frontend/dist
           cp staged/backend/.build/api.zip backend/.build/api.zip
           cp -R staged/frontend/dist/. frontend/dist/
+      - name: Verify the main-branch OIDC subject
+        run: |
+          curl -fsS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=sts.amazonaws.com" \
+            | python3 -c 'import base64,json,sys
+          token=json.load(sys.stdin)["value"]
+          payload=token.split(".")[1]
+          claims=json.loads(base64.urlsafe_b64decode(payload + "=" * (-len(payload) % 4)))
+          actual=claims["sub"]
+          expected="repo:gergetrump@135437968/Tobiishi@1475613083:ref:refs/heads/main"
+          print("OIDC subject:", actual)
+          sys.exit(0 if actual == expected else 1)'
       - uses: aws-actions/configure-aws-credentials@e3dd6a429d7300a6a4c196c26e071d42e0343502
         with:
           role-to-assume: ${{ vars.PREVIEW_AWS_ROLE_ARN }}
@@ -153,15 +186,19 @@ jobs:
             --input "$RUNNER_TEMP/deployment-status.json" >/dev/null
 
   cleanup:
-    if: github.event.action == 'closed' && github.event.pull_request.head.repo.full_name == github.repository
+    needs: resolve
+    if: needs.resolve.outputs.state == 'closed'
     runs-on: ubuntu-latest
+    concurrency:
+      group: preview-${{ needs.resolve.outputs.number }}
+      cancel-in-progress: false
     permissions:
       contents: read
       deployments: write
       id-token: write
     env:
-      PR_NUMBER: ${{ github.event.pull_request.number }}
-      TF_VAR_pr_number: ${{ github.event.pull_request.number }}
+      PR_NUMBER: ${{ needs.resolve.outputs.number }}
+      TF_VAR_pr_number: ${{ needs.resolve.outputs.number }}
       TF_VAR_cognito_client_id: ${{ vars.PREVIEW_COGNITO_CLIENT_ID }}
       TF_VAR_release_sha: ${{ github.sha }}
       AWS_REGION: eu-west-1
@@ -175,11 +212,28 @@ jobs:
           terraform_version: '1.11.4'
           terraform_wrapper: false
       - name: Prepare trusted destroy configuration
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           test "$GITHUB_REF" = refs/heads/main
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER" \
+            | jq -e --arg repo "$GITHUB_REPOSITORY" \
+              '.state == "closed" and .base.ref == "main" and .head.repo.full_name == $repo' > /dev/null
           mkdir -p backend/.build
           : > backend/.build/api.zip
+      - name: Verify the main-branch OIDC subject
+        run: |
+          curl -fsS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=sts.amazonaws.com" \
+            | python3 -c 'import base64,json,sys
+          token=json.load(sys.stdin)["value"]
+          payload=token.split(".")[1]
+          claims=json.loads(base64.urlsafe_b64decode(payload + "=" * (-len(payload) % 4)))
+          actual=claims["sub"]
+          expected="repo:gergetrump@135437968/Tobiishi@1475613083:ref:refs/heads/main"
+          print("OIDC subject:", actual)
+          sys.exit(0 if actual == expected else 1)'
       - uses: aws-actions/configure-aws-credentials@e3dd6a429d7300a6a4c196c26e071d42e0343502
         with:
           role-to-assume: ${{ vars.PREVIEW_AWS_ROLE_ARN }}
@@ -191,6 +245,16 @@ jobs:
           test -n "$STATE_BUCKET"
           test "$(aws sts get-caller-identity --query Account --output text)" = 216740421823
           aws s3api head-bucket --bucket "$STATE_BUCKET"
+          if aws s3api head-object --bucket "$STATE_BUCKET" \
+            --key "previews/pr-$PR_NUMBER.tfstate" > /dev/null 2> "$RUNNER_TEMP/state-error"; then
+            :
+          elif grep -Eq '(404|NoSuchKey)' "$RUNNER_TEMP/state-error"; then
+            echo "No preview state exists for PR #$PR_NUMBER"
+            exit 0
+          else
+            cat "$RUNNER_TEMP/state-error"
+            exit 1
+          fi
           terraform -chdir=infra/terraform/preview init -input=false -lockfile=readonly \
             -backend-config="bucket=$STATE_BUCKET" \
             -backend-config="key=previews/pr-$PR_NUMBER.tfstate" \
