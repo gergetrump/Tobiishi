@@ -175,7 +175,12 @@ export default function GraphPreview({ groupId }: { groupId: string }) {
       <ul>{materials.map(material => <li key={material.id}>{material.filename}: {material.status}
         {material.total_pages ? ` (${Math.min(material.next_page - 1, material.total_pages)}/${material.total_pages} pages processed)` : ""}
         {material.attempts > 0 && material.status !== "succeeded" ? ` · attempt ${material.attempts}` : ""}
-        {material.error && <p role="alert">{material.error}</p>}</li>)}</ul>
+        {material.error && <p role="alert">{material.error}</p>}
+        {material.status === "failed" && <button type="button" disabled={busy} onClick={() => run(async () => {
+          await api(`${courseBase}/materials/${material.id}/retry`, "POST");
+          await refresh();
+          setNotice("Processing retry queued from the last completed page.");
+        })}>Retry processing</button>}</li>)}</ul>
       <h4>Review batches</h4>
       {batches.length === 0 && <p>No batches yet.</p>}
       {batches.map(batch => {
