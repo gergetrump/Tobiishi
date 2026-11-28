@@ -106,6 +106,6 @@ Local verification on 28 November 2026 also used the official Python MCP SDK
 mode negotiated `2026-07-28`; legacy mode negotiated `2025-11-25`. Both listed
 five tools and completed a tool call. Only the graph query was replaced with
 synthetic data for this transport check; it did not test a live Cognito client.
-The full backend suite passed all 53 tests without skips on host Python 3.13
-with disposable PostgreSQL 16 and pgvector, including both MCP database tests.
+The full backend suite passed all 60 tests without skips on Python 3.12 in CI
+and host Python 3.13 with disposable PostgreSQL 16 and pgvector, including both MCP database tests.
 Deployment packaging and CI target Python 3.12; no AWS deployment was performed.
