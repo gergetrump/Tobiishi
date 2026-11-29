@@ -5,6 +5,7 @@ from unittest import TestCase
 from unittest.mock import Mock,patch
 from uuid import uuid4
 
+from botocore.exceptions import ClientError
 from pydantic import ValidationError
 from app.bedrock import Budget,LimitReached,embed,structured,web_search
 from app.schemas import GeneratedPage,ItemProposal,Plan
@@ -28,6 +29,34 @@ class BedrockTests(TestCase):
         self.assertFalse('$defs' in json.dumps(schema))
         self.assertEqual(set(schema),{'type','properties','required'})
         self.assertEqual(request['toolConfig']['toolChoice'],{'tool':{'name':'submit'}})
+
+    def test_model_error_is_retried_once_with_randomness_within_budget(self):
+        error=ClientError({'Error':{'Code':'ModelErrorException','Message':'x'}},'Converse')
+        good={'stopReason':'tool_use','output':{'message':{'content':[{'toolUse':{
+            'name':'submit','input':{'sufficient':True,'follow_ids':[],'missing':[]}}}]}}}
+        aws=Mock()
+        aws.converse.side_effect=[error,good]
+        with patch.dict(os.environ,{'BEDROCK_MODEL_ID':'test'}),patch('app.bedrock.client',return_value=aws):
+            self.assertTrue(structured(Plan,'x',{},budget=Budget(calls=2),model_error_retries=1).sufficient)
+        self.assertEqual([c.kwargs['inferenceConfig']['temperature'] for c in aws.converse.call_args_list],[0,0.3])
+        # Without a retry allowance, or after the allowance is spent, the error still surfaces.
+        aws.converse.side_effect=[error,error]
+        with patch.dict(os.environ,{'BEDROCK_MODEL_ID':'test'}),patch('app.bedrock.client',return_value=aws):
+            with self.assertRaises(ClientError):
+                structured(Plan,'x',{},budget=Budget(calls=2),model_error_retries=1)
+        aws.converse.reset_mock(); aws.converse.side_effect=[error,good]
+        with patch.dict(os.environ,{'BEDROCK_MODEL_ID':'test'}),patch('app.bedrock.client',return_value=aws):
+            with self.assertRaises(ClientError):
+                structured(Plan,'x',{},budget=Budget(calls=2))
+        self.assertEqual(aws.converse.call_count,1)
+
+    def test_other_client_errors_are_not_retried(self):
+        aws=Mock()
+        aws.converse.side_effect=ClientError({'Error':{'Code':'ThrottlingException','Message':'x'}},'Converse')
+        with patch.dict(os.environ,{'BEDROCK_MODEL_ID':'test'}),patch('app.bedrock.client',return_value=aws):
+            with self.assertRaises(ClientError):
+                structured(Plan,'x',{},budget=Budget(calls=2),model_error_retries=1)
+        self.assertEqual(aws.converse.call_count,1)
 
     def test_embed_is_real_titan_contract_and_rejects_invalid_vectors(self):
         aws=Mock()
