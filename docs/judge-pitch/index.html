@@ -27,8 +27,9 @@
     .gold { color:var(--gold); }
     .coral { color:var(--coral); }
     .cover { grid-template-columns:1fr; align-content:start; overflow:hidden; }
+    .cover::after { content:""; position:absolute; inset:0; z-index:1; background:linear-gradient(90deg,#071329dc 0%,#0713299c 42%,#07132926 100%); pointer-events:none; }
     .cover .copy { position:relative; z-index:2; max-width:950px; }
-    .cover .hero { position:absolute; bottom:76px; right:2%; width:min(55vw,820px); height:auto; max-height:42vh; object-fit:contain; object-position:bottom right; filter:drop-shadow(0 28px 30px #08142988); opacity:.96; }
+    .cover .background { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position:center; z-index:0; }
     .cover .lede { max-width:660px; }
     .two { grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr); align-items:center; }
     .two .copy { position:relative; z-index:2; }
@@ -86,7 +87,7 @@
     .notes p { margin:0 0 14px; }
     .notes .time { color:var(--gold); font-weight:800; }
     .help { position:absolute; left:clamp(24px,4vw,64px); bottom:76px; z-index:3; font-size:12px; color:#e8f1e6a6; letter-spacing:.04em; }
-    @media (max-width:800px) { .slide { padding:28px 28px 92px; } .two,.learn { grid-template-columns:1fr; align-content:start; } .two .visual { max-height:40vh; } .shot.entry { max-height:39vh; } .cover .hero { width:86vw; max-height:32vh; right:2%; bottom:85px; } .pipeline { grid-template-columns:1fr 1fr; } .step { min-height:130px; padding:16px; } .step::after { display:none; } .step .n { margin-bottom:10px; } .island img { max-height:43vh; } .caption { bottom:115px; } .learn .points { gap:10px; } .learn .points p { font-size:18px; } .knowledge-card { max-height:34vh; padding:18px; } .knowledge-card .top { margin-bottom:10px; } .knowledge-card dl { margin-top:10px; } .knowledge-card dl div { grid-template-columns:80px 1fr; padding:7px 0; } .help { display:none; } }
+    @media (max-width:800px) { .slide { padding:28px 28px 92px; } .two,.learn { grid-template-columns:1fr; align-content:start; } .two .visual { max-height:40vh; } .shot.entry { max-height:39vh; } .cover::after { background:linear-gradient(180deg,#071329e8 0%,#0713298c 48%,#07132926 100%); } .cover .background { object-position:58% center; } .pipeline { grid-template-columns:1fr 1fr; } .step { min-height:130px; padding:16px; } .step::after { display:none; } .step .n { margin-bottom:10px; } .island img { max-height:43vh; } .caption { bottom:115px; } .learn .points { gap:10px; } .learn .points p { font-size:18px; } .knowledge-card { max-height:34vh; padding:18px; } .knowledge-card .top { margin-bottom:10px; } .knowledge-card dl { margin-top:10px; } .knowledge-card dl div { grid-template-columns:80px 1fr; padding:7px 0; } .help { display:none; } }
     @media (prefers-reduced-motion:reduce) { .slide,.progress span { transition:none; } }
   </style>
 </head>
@@ -94,7 +95,7 @@
   <main class="deck" aria-label="Tobiishi judge presentation">
     <section class="slide cover active" aria-hidden="false" data-seconds="25" data-notes="It is the night before an exam. Your group has hundreds of lecture slides, exercise sheets, and messages, but no shared answer to one question: what should we understand next? Tobiishi turns that pile of material into a course you can explore together.">
       <div class="copy"><p class="eyebrow">A three-minute product story</p><h1>Meet <span class="accent">Tobiishi</span></h1><p class="lede">Your course material becomes a place your study group can explore together.</p></div>
-      <img class="hero" src="assets/advanced-control.png" alt="A study-group course displayed as a chain of hexagonal island levels">
+      <img class="background" src="assets/cover-islands.jpeg" alt="Colorful course islands rising from the sea">
     </section>
     <section class="slide two" aria-hidden="true" data-seconds="30" data-notes="We begin with the group. Members upload lectures, exercises, and past exams. The app organizes them by topic and gives everyone the same shared course island. The island makes the learning path visible, while each student has their own progress. You can see classmates on the map and identify who has completed the topic you are stuck on.">
       <div class="copy"><p class="eyebrow">01 / The problem</p><h2>Files are not a <span class="gold">learning path</span></h2><p class="body">Tobiishi gives every study group one course island, built from its own material.</p><div class="feature-line"><div><span class="num">1</span><span>Shared course, <b>personal progress</b></span></div><div><span class="num">2</span><span>Classmates visible where <b>they can help</b></span></div></div></div>
