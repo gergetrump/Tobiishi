@@ -365,19 +365,72 @@ body {
 
 .workspace-feedback { margin: 0 auto var(--s-5); width: min(90%, 70rem); }
 
-.map-placeholder {
+.map-water {
   display: grid;
-  place-content: center;
-  justify-items: center;
-  min-height: clamp(14rem, 45vh, 28rem);
-  margin-top: var(--s-5);
-  padding: var(--s-4);
-  border: 1px dashed var(--rule);
+  grid-template-rows: auto 1fr;
+  min-height: clamp(27rem, 70vh, 48rem);
+  padding: clamp(1rem, 4vw, 2.5rem);
+  border: 1px solid light-dark(#bfd6e2, #284656);
   border-radius: var(--r-card);
-  background: var(--paper-2);
-  color: var(--ink-2);
+  background: light-dark(#dcecf3, #182f3d);
+}
+
+.map-message {
+  align-self: center;
+  justify-self: center;
+  width: min(100%, 29rem);
+  padding: clamp(1rem, 5vw, 2rem);
+  border: 1px solid var(--rule);
+  border-radius: var(--r-card);
+  background: var(--paper-3);
+  box-shadow: var(--shadow);
   text-align: center;
 }
+
+.map-message .auth-actions { justify-content: center; }
+
+.landing .map-empty button:first-child {
+  border-color: transparent;
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.landing .map-empty button:first-child:hover { background: var(--accent-2); }
+
+.map-islands {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+  align-content: center;
+  gap: var(--s-5);
+  margin: 0;
+  padding: var(--s-5) 0;
+  list-style: none;
+}
+
+.landing .map-island {
+  display: grid;
+  justify-items: center;
+  gap: var(--s-3);
+  width: 100%;
+  background: transparent;
+  color: var(--ink);
+  font: 550 1.4rem/1.15 var(--f-text);
+  overflow-wrap: anywhere;
+}
+
+.landing .map-island:hover { background: var(--accent-soft); }
+
+.island-land {
+  width: min(100%, 8.5rem);
+  aspect-ratio: 1.65;
+  border: 5px solid light-dark(#ece1c1, #75684d);
+  border-radius: 60% 40% 54% 46% / 63% 54% 46% 37%;
+  background: light-dark(#a5bc91, #547454);
+  box-shadow: 0 0 0 5px light-dark(#bcdce6, #254857);
+  transform: rotate(-9deg);
+}
+
+.map-islands li:nth-child(even) .island-land { transform: rotate(10deg); }
 
 .workspace-nav button,
 .workspace-nav a {

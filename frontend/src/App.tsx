@@ -127,18 +127,10 @@ function Workspace({ subject, claims, inviteToken, clearInvite, busy, onSignOut 
           }} hasInvite={hasInvite} />
         </div>
         {profileComplete && (
-          <div className="workspace-panel" hidden={visibleView !== "groups"}>
-            <Groups subject={subject} inviteToken={inviteToken} clearInvite={clearInvite} />
+          <div className={visibleView === "map" ? undefined : "workspace-panel"} hidden={visibleView === "profile"}>
+            <Groups subject={subject} inviteToken={inviteToken} clearInvite={clearInvite}
+              showMap={visibleView === "map"} openGroups={() => navigate("groups")} />
           </div>
-        )}
-        {visibleView === "map" && (
-          <section className="workspace-panel map-workspace" aria-labelledby="map-title">
-            <h1 id="map-title">Study map</h1>
-            <div className="map-placeholder">
-              <span className="level-ring current" aria-hidden="true" />
-              <p>The interactive map is in development.</p>
-            </div>
-          </section>
         )}
       </div>
     </>

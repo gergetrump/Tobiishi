@@ -7,12 +7,16 @@ import GraphPreview from "../knowledge/GraphPreview";
 
 type StudyGroup = { id: string; name: string; owner_sub: string };
 
-export default function Groups({ subject, inviteToken, clearInvite }: {
+export default function Groups({ subject, inviteToken, clearInvite, showMap, openGroups }: {
   subject: string;
   inviteToken: string;
   clearInvite: () => void;
+  showMap: boolean;
+  openGroups: () => void;
 }) {
   const [groups, setGroups] = useState<StudyGroup[]>([]);
+  const [groupsLoaded, setGroupsLoaded] = useState(false);
+  const [focusTarget, setFocusTarget] = useState<"create" | "join">();
   const [materialsGroup, setMaterialsGroup] = useState("");
   const [knowledgeGroup, setKnowledgeGroup] = useState("");
   const [configurationGroup, setConfigurationGroup] = useState("");
@@ -20,6 +24,7 @@ export default function Groups({ subject, inviteToken, clearInvite }: {
   const [inviteGroup, setInviteGroup] = useState("");
   const [inviteEmail, setInviteEmail] = useState("");
   const [joinId, setJoinId] = useState(() => new URLSearchParams(location.search).get("invite") ?? "");
+  const [invitation, setInvitation] = useState("");
   const [inviteLink, setInviteLink] = useState("");
   const [joinedGroupId, setJoinedGroupId] = useState("");
   const attemptedInvite = useRef("");
@@ -32,12 +37,17 @@ export default function Groups({ subject, inviteToken, clearInvite }: {
 
   async function refresh() {
     setGroups(await api<StudyGroup[]>("/groups"));
+    setGroupsLoaded(true);
   }
 
   useEffect(() => {
     let active = true;
     api<StudyGroup[]>("/groups")
-      .then(result => { if (active) setGroups(result); })
+      .then(result => {
+        if (!active) return;
+        setGroups(result);
+        setGroupsLoaded(true);
+      })
       .catch(failure => { if (active) setError(failure.message); })
       .finally(() => { if (active) setBusy(false); });
     return () => { active = false; };
@@ -57,28 +67,56 @@ export default function Groups({ subject, inviteToken, clearInvite }: {
     }
   }
 
-  async function joinInvite() {
+  async function joinInvite(token = inviteToken, legacyGroupId = joinId.trim()) {
     setConfigurationGroup("");
     setMaterialsGroup("");
     const url = new URL(location.href);
-    if (inviteToken) {
-      const group = await api<StudyGroup>("/invites/accept", "POST", { token: inviteToken }, "id");
+    if (token) {
+      const group = await api<StudyGroup>("/invites/accept", "POST", { token }, "id");
       setGroups(previous => previous.some(item => item.id === group.id) ? previous : [...previous, group]);
       setJoinedGroupId(group.id);
       setNotice(`Joined ${group.name}.`);
-      clearInvite();
-      url.hash = "";
+      if (token === inviteToken) {
+        clearInvite();
+        url.hash = "";
+      }
     } else {
-      const groupId = joinId.trim();
-      await api(`/groups/${encodeURIComponent(groupId)}/invites/accept`, "POST");
+      await api(`/groups/${encodeURIComponent(legacyGroupId)}/invites/accept`, "POST");
       await refresh();
-      setJoinedGroupId(groupId);
-      setJoinId("");
-      url.searchParams.delete("invite");
+      setJoinedGroupId(legacyGroupId);
       setNotice("Invitation accepted.");
     }
+    setJoinId("");
+    setInvitation("");
+    url.searchParams.delete("invite");
     history.replaceState(null, "", url);
   }
+
+  async function joinEnteredInvitation() {
+    const value = invitation.trim();
+    if (/^https?:\/\//i.test(value)) {
+      const link = new URL(value);
+      const token = new URLSearchParams(link.hash.slice(1)).get("invite");
+      const groupId = link.searchParams.get("invite");
+      if (!token && !groupId) throw new Error("Enter an invitation link or code.");
+      await joinInvite(token ?? "", groupId ?? "");
+      return;
+    }
+    await joinInvite(value, "");
+  }
+
+  function openGroupForm(target: "create" | "join") {
+    setMaterialsGroup("");
+    setConfigurationGroup("");
+    setFocusTarget(target);
+    openGroups();
+  }
+
+  useEffect(() => {
+    if (showMap || !focusTarget) return;
+    document.getElementById(`group-${focusTarget}-input`)?.focus();
+    setFocusTarget(undefined);
+  }, [showMap, focusTarget]);
 
   useEffect(() => {
     const pending = inviteToken || joinId;
@@ -94,6 +132,48 @@ export default function Groups({ subject, inviteToken, clearInvite }: {
     const members = group?.querySelector("details");
     if (members) members.open = true;
   }, [joinedGroupId]);
+
+  if (showMap) {
+    return (
+      <section className="map-water" aria-labelledby="map-title">
+        <h1 id="map-title">Study map</h1>
+        {!groupsLoaded ? (
+          <div className="map-message">
+            {busy ? <p role="status">Loading study groups…</p> : (
+              <>
+                <p role="alert">{error || "Could not load study groups."}</p>
+                <button type="button" onClick={() => void run(null, refresh)}>Try again</button>
+              </>
+            )}
+          </div>
+        ) : groups.length === 0 ? (
+          <div className="map-message map-empty">
+            <h2>Find your first island</h2>
+            <p>Create a study group or join one with an invitation code.</p>
+            <div className="auth-actions">
+              <button type="button" onClick={() => openGroupForm("create")}>Create a study group</button>
+              <button type="button" onClick={() => openGroupForm("join")}>Join a study group</button>
+            </div>
+          </div>
+        ) : (
+          <ul className="map-islands" aria-label="Study group islands">
+            {groups.map(group => (
+              <li key={group.id}>
+                <button type="button" className="map-island" onClick={() => {
+                  setConfigurationGroup("");
+                  setMaterialsGroup(group.id);
+                  openGroups();
+                }}>
+                  <span className="island-land" aria-hidden="true" />
+                  <span>{group.name}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    );
+  }
 
   const groupWithMaterials = groups.find(group => group.id === materialsGroup);
   if (groupWithMaterials) {
@@ -155,9 +235,17 @@ export default function Groups({ subject, inviteToken, clearInvite }: {
         })}>
           <h3>Create a study group</h3>
           <label>Group name
-            <input required value={groupName} maxLength={120} onChange={event => setGroupName(event.target.value)} />
+            <input id="group-create-input" required value={groupName} maxLength={120} onChange={event => setGroupName(event.target.value)} />
           </label>
           <button disabled={busy || !groupName.trim()}>Create study group</button>
+        </form>
+        <form className="auth-form" onSubmit={event => run(event, joinEnteredInvitation)}>
+          <h3>Join a study group</h3>
+          <label>Invitation code or link
+            <input id="group-join-input" required value={invitation} onChange={event => setInvitation(event.target.value)}
+              autoComplete="off" spellCheck={false} />
+          </label>
+          <button disabled={busy || !invitation.trim()}>Join study group</button>
         </form>
         {owned.length > 0 && (
           <form className="auth-form" onSubmit={event => run(event, async () => {
@@ -198,7 +286,7 @@ export default function Groups({ subject, inviteToken, clearInvite }: {
       {joinId && <form className="auth-form" onSubmit={event => run(event, joinInvite)}>
         <h3>Accept an invitation</h3>
         <label>Group ID
-          <input required value={joinId} onChange={event => setJoinId(event.target.value)} />
+          <input readOnly value={joinId} />
         </label>
         <button disabled={busy || !joinId.trim()}>Accept invitation</button>
       </form>}
