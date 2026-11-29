@@ -784,3 +784,12 @@ Owner: Klaus (branch `feature/hexint-graphics`, from `feature/hexmap-integration
 - Loading text ("Loading your study map", hero notices) is a floating glass banner with a time-of-day glow (`shell/timeOfDay.ts` sets `data-tod` on the root); in the transition cover the banner floats above the ring.
 - Map pins are teardrops with a lilac rim, and the "You" tag floats above in a white label.
 - Checks: `vite build` green. Not yet checked visually in a browser.
+
+## 2026-11-29 — Community dashboards as ships
+
+Owner: Klaus (branch `feature/hexint-community`, from `feature/hexmap-integration`)
+
+- Community-published dashboards are listed in `/community/manifest.json` (static, same origin, failures silent) and shown as ships orbiting the island whose title equals the manifest `course`. Clicking, tapping or keyboard-activating one emits the new map event `shipSelect`; the shell opens `CommunityView`, a full-page overlay with a sandboxed iframe (`allow-scripts` only), friendly failure state and an "Open in a new tab" link for `/community/` entries. Entries are validated (`/community/` prefix, no `//`, `..`, scheme or backslash).
+- Files: `studymap-lab/f-isles` (`Ships.ts` orbits, `ui/ShipTags.ts`, `mount.ts`, `mountTypes.ts`, `engine.ts`, `data/types.ts`), `map/` (`community.ts`, `mockCommunity.ts`, `MapApi.listCommunityDashboards`), `shell/` (`CommunityView.tsx`, `AppShell.tsx`, `MapScreen.tsx`), `docs/map-contract.md` ("Community ships").
+- Checks: strict `tsc` (only the known `isEvalSupported` error in `LessonSource.tsx`), `npm run build`, no mock markers in `dist`; headless Chrome `?mock=1` at 1280 and 390 px: ships near the island, hover and focus tooltip, click and Enter open the overlay, Escape closes and returns focus to the chip, sandbox attribute checked in the DOM, `//evil`, `javascript:`, `/community/../x` and an encoded `..` refused (no iframe), failed load shows the message, reduced motion and Discover still work, note ships still open their card.
+- Open: the real manifest and hosting are prepared elsewhere and were not tested; a host that answers missing `/community/` paths with the app's `index.html` (status 200) would load the app inside the sandboxed frame instead of the failure message.
