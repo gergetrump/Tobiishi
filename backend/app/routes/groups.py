@@ -5,7 +5,7 @@ from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from psycopg.types.json import Jsonb
-from pydantic import BaseModel, Field, StringConstraints, field_validator
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
 
 from app.auth import access_claims, identity_claims
 from app.db import connect
@@ -26,6 +26,11 @@ class OpenInput(BaseModel):
 
 class InviteInput(BaseModel):
     user_sub: UUID
+
+
+class ReadingInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    percent: Annotated[int, Field(strict=True, ge=0, le=100)]
 
 
 def require_member(conn, group_id: UUID, sub: str):
@@ -174,7 +179,12 @@ def member_progress(group_id: UUID, user_sub: UUID, claims: Identity):
                    SELECT p.topic_id FROM study_group_topic_progress p
                    WHERE p.group_id = target.group_id AND p.user_sub = target.user_sub
                      AND g.topics @> jsonb_build_array(jsonb_build_object('id', p.topic_id::text))
-               ) AS completed_topic_ids
+               ) AS completed_topic_ids,
+               (SELECT COALESCE(jsonb_object_agg(r.topic_id::text, r.percent), '{}'::jsonb)
+                FROM study_group_topic_reading r
+                WHERE r.group_id = target.group_id AND r.user_sub = target.user_sub AND r.percent > 0
+                  AND g.topics @> jsonb_build_array(jsonb_build_object('id', r.topic_id::text))
+               ) AS reading
                FROM study_group_members target
                JOIN study_groups g ON g.id = target.group_id
                JOIN study_group_members viewer ON viewer.group_id = g.id
@@ -186,21 +196,42 @@ def member_progress(group_id: UUID, user_sub: UUID, claims: Identity):
         return progress
 
 
+def require_topic_member(conn, group_id: UUID, topic_id: UUID, sub: str):
+    # Serialize with configuration edits and membership removal.
+    group = conn.execute(
+        "SELECT topics FROM study_groups WHERE id = %s FOR SHARE", (group_id,),
+    ).fetchone()
+    require_member(conn, group_id, sub)
+    if not group or not any(topic["id"] == str(topic_id) for topic in group["topics"]):
+        raise HTTPException(status_code=404, detail="Topic not found.")
+
+
 @router.put("/{group_id}/topics/{topic_id}/completion", status_code=204)
 def complete_topic(group_id: UUID, topic_id: UUID, claims: Identity):
     sub = claims["sub"]
     with connect() as conn:
-        # Serialize with configuration edits and membership removal.
-        group = conn.execute(
-            "SELECT topics FROM study_groups WHERE id = %s FOR SHARE", (group_id,),
-        ).fetchone()
-        require_member(conn, group_id, sub)
-        if not group or not any(topic["id"] == str(topic_id) for topic in group["topics"]):
-            raise HTTPException(status_code=404, detail="Topic not found.")
+        require_topic_member(conn, group_id, topic_id, sub)
         conn.execute(
             """INSERT INTO study_group_topic_progress (group_id, user_sub, topic_id)
                VALUES (%s, %s, %s) ON CONFLICT DO NOTHING""",
             (group_id, sub, topic_id),
+        )
+    return Response(status_code=204)
+
+
+@router.put("/{group_id}/topics/{topic_id}/reading", status_code=204)
+def record_reading(group_id: UUID, topic_id: UUID, body: ReadingInput, claims: Identity):
+    """Monotonic: the stored percent is GREATEST(existing, new); updated_at moves only on an increase."""
+    sub = claims["sub"]
+    with connect() as conn:
+        require_topic_member(conn, group_id, topic_id, sub)
+        conn.execute(
+            """INSERT INTO study_group_topic_reading AS r (group_id, user_sub, topic_id, percent)
+               VALUES (%s, %s, %s, %s)
+               ON CONFLICT (group_id, user_sub, topic_id) DO UPDATE
+               SET percent = EXCLUDED.percent, updated_at = clock_timestamp()
+               WHERE r.percent < EXCLUDED.percent""",
+            (group_id, sub, topic_id, body.percent),
         )
     return Response(status_code=204)
 
