@@ -1,6 +1,6 @@
 /* Avatar layer. Anchors are moved with transforms by the layer's frame loop; everything inside is laid out relative
  * to the anchor point (the head of the engine's pin). Two-class selectors beat the leaking `.landing button` rules. */
-.av-layer { position: absolute; inset: 0; pointer-events: none; font-family: var(--map-font-ui); color: var(--map-ink); }
+.av-layer { position: absolute; inset: 0; isolation: isolate; z-index: 0; pointer-events: none; font-family: var(--map-font-ui); color: var(--map-ink); }
 
 .av-layer .av-anchor { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; will-change: transform; }
 .av-layer .av-anchor.av-open { z-index: 100000 !important; }
