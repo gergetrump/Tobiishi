@@ -28,7 +28,7 @@ const readyChipMs = 8000;
 const highlightMs = 1600;
 
 export default function GenerationLayer({ handle, input, api }: GenerationLayerProps) {
-  const { jobs, start, dismiss } = useGenerationJobs(api);
+  const { jobs, start, settle, dismiss } = useGenerationJobs(api);
   const [open, setOpen] = useState<Target | null>(null);
   const [highlights, setHighlights] = useState<Array<UnfogDetail & { id: number }>>([]);
   const nextHighlight = useRef(1);
@@ -67,6 +67,15 @@ export default function GenerationLayer({ handle, input, api }: GenerationLayerP
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [open]);
+
+  // The map data is the truth: once a topic shows as generated (new data arrived before the last poll), its job is done.
+  useEffect(() => {
+    for (const job of Object.values(jobs)) {
+      if (!isActive(job) || job.phase === "requesting") continue;
+      const status = input.islands.find(item => item.id === job.islandId)?.topics.find(item => item.id === job.topicId)?.status;
+      if (status === "generated" || status === "done") settle(job.key);
+    }
+  }, [jobs, input, settle]);
 
   // "Not available" is an answer for the card only; it never becomes a chip that outlives the card.
   useEffect(() => {
@@ -131,5 +140,6 @@ export default function GenerationLayer({ handle, input, api }: GenerationLayerP
 function UnfogHighlight({ handle, target }: { handle: MapHandle; target: Target }) {
   const ring = useRef<HTMLSpanElement>(null);
   useTopicAnchor(handle, target, ring, "center");
-  return <span ref={ring} className="gen-unfog" aria-hidden="true" />;
+  // The anchor carries the position; the ring inside animates its own scale (a scale on the anchor would scale the offset).
+  return <span ref={ring} className="gen-unfog-anchor" aria-hidden="true"><span className="gen-unfog" /></span>;
 }

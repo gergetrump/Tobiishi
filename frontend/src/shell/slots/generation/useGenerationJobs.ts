@@ -116,6 +116,16 @@ export function useGenerationJobs(api: MapApi) {
     }
   }, [api, patch, poll]);
 
+  /** The map already shows the topic as generated: the job is done, whatever the last poll said. Stops polling. */
+  const settle = useCallback((key: string) => {
+    if (!isActive(latest.current[key])) return;
+    attempts.current.set(key, (attempts.current.get(key) ?? 0) + 1);
+    const timer = timers.current.get(key);
+    if (timer !== undefined) window.clearTimeout(timer);
+    timers.current.delete(key);
+    patch(key, { phase: "succeeded", progress: 1 });
+  }, [patch]);
+
   /** Forgets a finished job (its chip disappears). Running jobs are never dropped. */
   const dismiss = useCallback((key: string) => {
     setJobs(current => {
@@ -126,5 +136,5 @@ export function useGenerationJobs(api: MapApi) {
     });
   }, []);
 
-  return { jobs, start, dismiss };
+  return { jobs, start, settle, dismiss };
 }

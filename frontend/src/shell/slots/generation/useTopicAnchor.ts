@@ -6,6 +6,8 @@ import type { MapHandle } from "../../../map/contract";
 /** Distance between the topic point and the element (CSS px), roughly the height of the building and its badge. */
 const gap = 44;
 const edge = 12;
+/** Height of the top control row (16 px edge + 40 px controls + a small gap), matching --map-edge / --map-ctl-size. */
+const topControls = 64;
 
 export function useTopicAnchor(
   handle: MapHandle,
@@ -38,10 +40,12 @@ export function useTopicAnchor(
       // Off screen or unknown: keep the card where the topic would be, clamped to the nearest edge.
       const x = point?.x ?? width / 2;
       const y = point?.y ?? height / 2;
+      // Keep clear of the top row (cog, job chips, zoom buttons); on a narrow screen also of the second zoom button.
+      const minTop = width < w + 2 * topControls ? 2 * topControls - edge + 4 : topControls;
       let top = y - gap - h;
-      if (top < edge) top = Math.min(y + gap / 2, height - edge - h);
+      if (top < minTop) top = Math.min(y + gap / 2, height - edge - h);
       const left = Math.min(Math.max(x - w / 2, edge), Math.max(edge, width - edge - w));
-      el.style.transform = `translate(${Math.round(left)}px, ${Math.round(Math.max(edge, top))}px)`;
+      el.style.transform = `translate(${Math.round(left)}px, ${Math.round(Math.max(minTop, top))}px)`;
       el.dataset.offscreen = point?.visible ? "false" : "true";
     };
     place();
