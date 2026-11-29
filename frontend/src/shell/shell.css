@@ -171,7 +171,7 @@
   max-height: 11rem;
   overflow-y: auto;
 }
-.disc-actions { display: flex; flex-wrap: wrap; gap: var(--s-2); margin-top: auto; padding-top: var(--s-2); }
+.disc-actions { display: flex; flex-wrap: wrap; gap: var(--s-2); }
 .disc-actions button { white-space: nowrap; }
 .disc-error { margin: 0; overflow-wrap: anywhere; }
 .disc-note { max-width: 40rem; }
@@ -183,3 +183,7 @@
 .disc-name { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .disc-card .disc-name { font-size: 1.05rem; line-height: 1.25; }
 .disc-card .disc-desc { display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; max-height: none; font-size: .9rem; }
+.disc-controls { margin-top: auto; padding-top: var(--s-2); }
+.disc-controls .disc-actions { padding-top: 0; margin-top: 0; }
+.disc-confirm p { margin: 0 0 var(--s-2); font-size: .9rem; overflow-wrap: anywhere; }
+.disc-danger { background: var(--accent-2); white-space: nowrap; }

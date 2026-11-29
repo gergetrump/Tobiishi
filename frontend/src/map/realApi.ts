@@ -209,6 +209,17 @@ export function createRealMapApi(deps: RealMapApiDeps = {}): MapApi {
       changed();
     },
 
+    async leaveGroup(groupId) {
+      try {
+        await request(`/groups/${encodeURIComponent(groupId)}/leave`, "POST");
+      } catch (error) {
+        if (error instanceof ApiError && error.status === 409) throw new Error("Owners can't leave their study group.");
+        if (error instanceof ApiError && error.status === 404) throw new Error("You are not a member of this study group.");
+        throw error;
+      }
+      changed();
+    },
+
     async acceptInvite(token) {
       // This route verifies the invited email, so it takes the Cognito ID token (as in Groups.tsx).
       const group = toStudyGroup(await request<BackendGroup>("/invites/accept", "POST", { token: token.trim() }, "id"));

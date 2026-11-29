@@ -38,6 +38,7 @@ function lazyMockMapApi(): MapApi {
     createGroup: (...args) => mock.then(api => api.createGroup(...args)),
     listPublicGroups: () => mock.then(api => api.listPublicGroups()),
     joinPublicGroup: (...args) => mock.then(api => api.joinPublicGroup(...args)),
+    leaveGroup: (...args) => mock.then(api => api.leaveGroup(...args)),
     acceptInvite: (...args) => mock.then(api => api.acceptInvite(...args)),
   };
 }

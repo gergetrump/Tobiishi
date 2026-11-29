@@ -462,6 +462,16 @@ export function createMockMapApi(options: MockMapApiOptions = {}): MapApi & { re
       emit();
     },
 
+    async leaveGroup(groupId) {
+      await wait();
+      const owned = state.islands.find(item => item.id === groupId);
+      if (!owned) throw new Error("You are not a member of this study group.");
+      if (owned.ownerId === state.me) throw new Error("Owners can't leave their study group.");
+      state.islands = state.islands.filter(item => item.id !== groupId);
+      state.memberships = state.memberships.filter(row => row.islandId !== groupId);
+      emit();
+    },
+
     async acceptInvite(token) {
       await wait();
       if (!token.trim()) throw new Error("Enter an invitation link or code.");

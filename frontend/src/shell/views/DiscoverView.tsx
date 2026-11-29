@@ -1,6 +1,7 @@
 /* "Discover study groups": public groups anyone may join. Joining adds the island to the map and the shell
  * focuses it. Handles loading, empty, throttled/failed and "backend not deployed yet" states. */
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
+import GroupControls from "./GroupControls";
 import IslandPreview from "./IslandPreview";
 import { PublicGroupsUnavailable, type MapApi, type PublicGroup } from "../../map";
 
@@ -20,9 +21,6 @@ type Load =
 export default function DiscoverView({ api, onShowGroup, onClose }: DiscoverViewProps) {
   const [load, setLoad] = useState<Load>({ state: "loading" });
   const [retry, setRetry] = useState(0);
-  const [joining, setJoining] = useState<string>();
-  const [joinError, setJoinError] = useState<{ id: string; message: string }>();
-
   useEffect(() => {
     let live = true;
     setLoad({ state: "loading" });
@@ -36,18 +34,16 @@ export default function DiscoverView({ api, onShowGroup, onClose }: DiscoverView
     return () => { live = false; };
   }, [api, retry]);
 
-  const join = useCallback(async (group: PublicGroup) => {
-    setJoining(group.id);
-    setJoinError(undefined);
-    try {
-      await api.joinPublicGroup(group.id);
-      onShowGroup(group.id);
-    } catch (failure) {
-      setJoinError({ id: group.id, message: failure instanceof Error && failure.message ? failure.message : "Could not join this study group." });
-    } finally {
-      setJoining(undefined);
-    }
-  }, [api, onShowGroup]);
+  /** Join or leave succeeded: keep the list in step; a join continues to the map. */
+  function changed(groupId: string, joined: boolean) {
+    setLoad(current => current.state !== "ready" ? current : {
+      state: "ready",
+      groups: current.groups.map(group => group.id !== groupId ? group : {
+        ...group, joined, memberCount: Math.max(0, group.memberCount + (joined ? 1 : -1)),
+      }),
+    });
+    if (joined) onShowGroup(groupId);
+  }
 
   return (
     <div className="shell-page" role="region" aria-label="Discover study groups">
@@ -77,19 +73,8 @@ export default function DiscoverView({ api, onShowGroup, onClose }: DiscoverView
                 <h2 className="disc-name">{group.name}</h2>
                 <p className="disc-meta">{group.memberCount} {group.memberCount === 1 ? "member" : "members"}</p>
                 {group.description && <p className="disc-desc">{group.description}</p>}
-                <div className="disc-actions">
-                  {group.joined ? (
-                    <>
-                      <button type="button" disabled>Joined</button>
-                      <button type="button" className="secondary" onClick={() => onShowGroup(group.id)}>Show on map</button>
-                    </>
-                  ) : (
-                    <button type="button" disabled={joining !== undefined} onClick={() => void join(group)}>
-                      {joining === group.id ? "Joining…" : "Join"}
-                    </button>
-                  )}
-                </div>
-                {joinError?.id === group.id && <p role="alert" className="disc-error">{joinError.message}</p>}
+                <GroupControls api={api} groupId={group.id} joined={group.joined} onChanged={changed}
+                  extra={<button type="button" className="secondary" onClick={() => onShowGroup(group.id)}>Show on map</button>} />
               </li>
             ))}
           </ul>

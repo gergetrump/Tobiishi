@@ -112,6 +112,8 @@ export interface MapApi {
   listPublicGroups(): Promise<PublicGroup[]>;
   /** Joins a public group (204). Rejects when it is not joinable. Reload the map afterwards (subscribers are notified). */
   joinPublicGroup(groupId: string): Promise<void>;
+  /** Leaves a study group (204). Rejects for the owner ("Owners can't leave", HTTP 409) and for non-members (404). Reloads the map. */
+  leaveGroup(groupId: string): Promise<void>;
   /** Accepts an invite-link token (the `invite` value from the link's `#invite=` hash). */
   acceptInvite(token: string): Promise<StudyGroup>;
 }
