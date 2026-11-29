@@ -4,7 +4,7 @@
   inset: 0;
   z-index: 0;
   overflow: hidden;
-  background: light-dark(#dcecf3, #182f3d);
+  background: var(--map-track);
 }
 
 .shell-map-host {
@@ -132,3 +132,5 @@
   transform: translateX(-50%);
 }
 .shell-settings h1[tabindex="-1"]:focus { outline: none; }
+/* The study-group pages sit on the old landing sea colour; use the map's parchment instead. */
+.shell-page .map-layout { background: var(--map-track); }

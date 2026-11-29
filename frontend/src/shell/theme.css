@@ -49,3 +49,30 @@
   .landing .shell-settings.workspace-panel { animation: settings-in .18s ease-out; }
 }
 @keyframes settings-in { from { opacity: 0; transform: translateY(8px); } }
+
+/* final polish: shell surfaces (map messages, loading, error, empty state, pages over the map) reuse
+ * landing.css rules, which read the prototype's grey/blue tokens and switch to navy under an OS dark
+ * scheme. Re-point those tokens at the cream map palette and pin the light scheme, so every landing
+ * rule rendered inside the shell picks up the map look without per-rule overrides. */
+.shell-map,
+.shell-page,
+.shell-overlay-host {
+  color-scheme: light;
+  --paper: var(--map-cream);
+  --paper-2: var(--map-track);
+  --paper-3: var(--map-cream-2);
+  --ink: var(--map-ink);
+  --ink-2: var(--map-ink-2);
+  --ink-3: var(--map-ink-2);
+  --rule: var(--map-rule);
+  --rule-2: var(--map-track);
+  --accent: var(--map-accent);
+  --accent-2: #8f1f15;
+  --accent-soft: var(--map-track);
+  --on-accent: var(--map-on-accent);
+  --scrim: var(--map-scrim);
+  --shadow: var(--map-shadow);
+  color: var(--map-ink);
+}
+.shell-map .map-message { border-radius: var(--map-r-card); }
+.shell-map .map-message h2 { color: var(--map-ink); font-family: var(--map-font-text); }
