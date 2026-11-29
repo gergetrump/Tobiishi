@@ -109,6 +109,7 @@ export class Engine {
     const intro = new Intro(ctx);
     await frame();
 
+    sharePieceState(map, pieces); // buildings read progress and unlocks while they are built
     const hidden: THREE.Object3D[] = [];
     const hide = () => hideNewMeshes(ctx, intro.ringObject, hidden);
     const steps = worldSteps(ctx, map, pieces, view);
@@ -122,7 +123,6 @@ export class Engine {
     }
     this.world = world;
     world.liftStore.instant = options.reducedMotion;
-    sharePieceState(map, pieces);
     mergePieces(pieces, map); // tiles learn their lift slot
 
     // decor is the slow part: one island per frame
@@ -204,6 +204,7 @@ export class Engine {
     const { ctx, world, map } = this;
     const fresh: IslandContent[] = [];
     const waiting: { mesh: THREE.Object3D; culled: boolean }[] = [];
+    sharePieceState(map, layout.pieces);
     for (const id of layout.changed) {
       const piece = layout.pieces.find((p) => p.id === id)!;
       const island = new IslandContent(ctx, piece, world.liftStore, this.view);
