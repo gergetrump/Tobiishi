@@ -1,0 +1,133 @@
+/* Layout of the signed-in shell: the map fills the viewport, pages open over it. Existing screens keep landing.css. */
+.shell-map {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  background: light-dark(#dcecf3, #182f3d);
+}
+
+.shell-map-host {
+  position: absolute;
+  inset: 0;
+  outline: none;
+}
+
+/* Slot layers: transparent to the pointer except for real controls. */
+.shell-layers {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.shell-layers :is(button, a, input, select, textarea, [role="button"], [data-interactive]) {
+  pointer-events: auto;
+}
+
+.shell-layers .shell-cog {
+  position: absolute;
+  top: var(--map-edge);
+  left: var(--map-edge);
+  display: grid;
+  place-items: center;
+  width: var(--map-ctl-size);
+  height: var(--map-ctl-size);
+  padding: 0;
+  min-height: 0;
+  border: 0;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--map-cream-2) 92%, transparent);
+  box-shadow: var(--map-shadow-ctl);
+  color: var(--map-ink);
+  cursor: pointer;
+}
+
+.shell-layers .shell-cog:hover:not(:disabled) { background: var(--map-cream); }
+.shell-layers .shell-cog:focus-visible { outline: 2px solid var(--map-accent); outline-offset: 2px; }
+
+.shell-map-message {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  padding: var(--map-edge);
+  pointer-events: none;
+}
+
+.shell-map-message > * { pointer-events: auto; }
+
+.shell-loading {
+  margin: 0;
+  padding: 10px 16px;
+  border-radius: var(--map-r-ctl);
+  background: var(--map-cream);
+  box-shadow: var(--map-shadow-ctl);
+  color: var(--map-ink-2);
+  font-family: var(--map-font-ui);
+}
+
+.shell-mock-badge {
+  position: absolute;
+  left: var(--map-edge);
+  bottom: var(--map-edge);
+  z-index: 2;
+  padding: 2px 8px;
+  border-radius: 8px;
+  background: var(--map-ink);
+  color: var(--map-on-accent);
+  font: 600 11px/1.6 var(--map-font-ui);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* Pages over the map (settings, profile). `.workspace-overlay` positions itself inside this host. */
+.shell-overlay-host {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+}
+
+.shell-settings section + section {
+  margin-top: var(--s-5);
+  padding-top: var(--s-5);
+  border-top: 1px solid var(--rule);
+}
+
+/* The study-group screens (island list, details, create, join) as a full page over the map. */
+.shell-page {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  overflow: auto;
+  background: var(--paper);
+}
+
+.shell-page-bar {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
+  min-height: 4.5rem;
+  padding: var(--s-3) clamp(1rem, 4vw, 2.5rem);
+  border-bottom: 1px solid var(--rule);
+  background: var(--paper-3);
+}
+
+/* Sign-out errors from the auth flow stay visible above the full-screen map. */
+.landing:has(.shell-map) > .workspace-feedback {
+  position: fixed;
+  z-index: 20;
+  left: 50%;
+  bottom: var(--map-edge);
+  width: min(calc(100% - 2 * var(--map-edge)), 32rem);
+  margin: 0;
+  transform: translateX(-50%);
+}
+.shell-settings h1[tabindex="-1"]:focus { outline: none; }

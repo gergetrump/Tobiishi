@@ -1,0 +1,45 @@
+# App shell
+
+The signed-in app around the hex map. `App.tsx` composes `auth/AuthFlow` (Cognito screens, session) with `AppShell`.
+
+## Files
+
+| File | Purpose | Owner |
+| --- | --- | --- |
+| `../auth/amplify.ts` | Amplify setup, titles, error table, `sessionClaims` | shell |
+| `../auth/AuthFlow.tsx` | Sign-in, sign-up, verify, reset, temporary password; renders the signed-in app | shell |
+| `AppShell.tsx` | Onboarding gate, map, pages over the map, Escape and focus return | shell |
+| `MapScreen.tsx` | Mounts `mountMap` full-viewport, feeds it from `createMapApi()`, loading / error / empty states, renders the slots | shell |
+| `useMapEvents.ts` | `useMapEvents(handle, cb, types?)`: the map's event bus for slots | shell |
+| `theme.css` | `--map-*` tokens (cream card look of the map UI) for everything drawn over the map | shared, add tokens only |
+| `shell.css` | Shell layout | shell |
+| `views/SettingsView.tsx` | Page behind the cog: profile, study groups, sign-out | shell |
+| `slots/EdgeUi.tsx` | Controls on the screen edges (placeholder: settings cog) | edge-ui lane |
+| `slots/AvatarLayer.tsx` | Member pins, tags, hover cards | avatars lane |
+| `slots/DropZoneLayer.tsx` | Drag a PDF onto an island to upload | drop-zone lane |
+| `slots/GenerationLayer.tsx` | "Generate" on `known` topics, job progress | generation lane |
+| `slots/OnboardingFlow.tsx` | Steps before the map (placeholder: the existing profile form) | onboarding-forms lane |
+
+## Slot contract
+
+```ts
+EdgeUi({ handle: MapHandle, input: MapInput, onOpenSettings(): void })
+AvatarLayer({ handle: MapHandle, input: MapInput })
+DropZoneLayer({ handle: MapHandle, input: MapInput, api: MapApi })
+GenerationLayer({ handle: MapHandle, input: MapInput, api: MapApi })
+OnboardingFlow({ claims: Claims, api: MapApi, hasInvite: boolean, onDone(): void })
+```
+
+- `MapScreen` renders the four map slots only once the map is mounted, inside `.shell-layers` (`position: absolute; inset: 0; pointer-events: none`). Buttons, links and form controls inside it get `pointer-events: auto`; mark any other element that needs the pointer with `data-interactive`. The engine's own zoom buttons sit top right and its topic card bottom left; the cog is top left.
+- `handle` is replaced when the map remounts (e.g. after the last island is left and a new one appears); depend on it in effects. Subscribe to events with `useMapEvents`, never keep a handle in module state.
+- `input` is the data currently shown. Change data only through `api`; the API's `subscribe` delivers the new `MapInput` and `MapScreen` calls `handle.update()`. Do not call `handle.update()` from a slot.
+- `OnboardingFlow` calls `onDone()` once the profile is complete; until then the shell shows only the onboarding and a sign-out menu.
+- Pages over the map (settings, profile, study groups) are opened by the shell. Escape or "Back to map" returns to the map and focuses the element that opened the page.
+
+## Rules for parallel lanes
+
+Each lane edits only its own slot file(s) and new files it adds next to them (e.g. `slots/edge-ui/…`). Changes to `AppShell.tsx`, `MapScreen.tsx`, the slot props or `src/map/*` go through the shell owner, so the lanes merge without conflicts. Add new tokens to `theme.css` at the end, with a lane prefix comment.
+
+## Running without a backend
+
+`?mock=1` uses the offline mock map API. Without `VITE_COGNITO_*` it also opens the shell with a local mock user (no sign-in). The existing profile and study-group screens still call the real backend and show "Sign in again to continue." in that mode. `?mock=1&mockReset=1` starts from the mock seed; mock changes persist in localStorage.
