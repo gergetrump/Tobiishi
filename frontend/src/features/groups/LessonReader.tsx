@@ -230,7 +230,7 @@ export default function LessonReader({ groupId, groupName, topic, closeLabel, co
     <div className="studybook" ref={root}>
       <TimeGlow />
       <ScrollProgressBar scrollerRef={scroller} />
-      <IslandTileButton groupId={groupId} onBack={onClose} label={closeLabel} />
+      <IslandTileButton groupId={groupId} onBack={onClose} label={closeLabel} scrollerRef={scroller} />
       <GlossaryMarkContext.Provider value={marks}>
         <section className="level-view" ref={scroller} aria-labelledby="level-title" onKeyDown={event => {
           if (event.key !== "Escape" || event.defaultPrevented || event.nativeEvent.isComposing) return;
