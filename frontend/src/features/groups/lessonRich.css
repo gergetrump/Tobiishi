@@ -56,7 +56,7 @@
 .studybook .lesson-callout { border-style: solid; }
 .studybook .callout-deeper:not([open]) { background: color-mix(in srgb, var(--kc) 7%, var(--sbg-fill)); }
 .studybook .callout-badge {
-  color: var(--kc);
+  color: color-mix(in srgb, var(--kc) 62%, var(--ink));
   background: color-mix(in srgb, var(--kc) 14%, transparent);
   border-color: color-mix(in srgb, var(--kc) 70%, transparent);
 }
@@ -75,7 +75,7 @@
 .studybook p.lesson-takeaway { --kc: var(--sbg-takeaway); margin-block: var(--s-3, 1rem); padding: var(--s-3, 1rem) var(--s-4, 1.25rem); overflow-wrap: anywhere; }
 .studybook p.lesson-takeaway::before {
   content: "Takeaway" / ""; display: inline-block; margin-inline-end: .6rem; padding: .05rem .5rem; border-radius: 999px; white-space: nowrap;
-  color: var(--kc); background: color-mix(in srgb, var(--kc) 14%, transparent); border: 1px solid color-mix(in srgb, var(--kc) 70%, transparent);
+  color: color-mix(in srgb, var(--kc) 62%, var(--ink)); background: color-mix(in srgb, var(--kc) 14%, transparent); border: 1px solid color-mix(in srgb, var(--kc) 70%, transparent);
   font: 600 .72rem/1.5 var(--f-mono, monospace); text-transform: uppercase; letter-spacing: .05em; vertical-align: .08em;
 }
 @media (prefers-reduced-motion: reduce) { .studybook .callout-deeper summary::before { transition: none; } }

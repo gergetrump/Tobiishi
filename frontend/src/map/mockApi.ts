@@ -192,7 +192,7 @@ function richMockLesson(): TopicLesson {
         why: "Size and depth trade off differently in software and in hardware, so you should always ask which of the two a design needs.",
         takeaway: "Merging halves costs about n log squared n comparators in total.",
         callouts: [
-          { kind: "example", body: "For n = 8 the formula gives 8 \\cdot 3 \\cdot 4 / 4 = 24 comparators, and the depth is \\(3 \\cdot 4 / 2 = 6\\) layers." },
+          { kind: "example", body: "For n = 8 the formula gives \\(8 \\cdot 3 \\cdot 4 / 4 = 24\\) comparators, and the depth is \\(3 \\cdot 4 / 2 = 6\\) layers." },
         ] },
       { title: "Where \\((\\hat y-y)x\\) comes from, and text patterns", pages: "6",
         body: "Match a word with `\\bthe\\b`, a capital at the start with `^[A-Z]`, and a whole line with `^the$`. The price $5 and the cost $7 are plain text, not math. Math such as \\(x^2\\) still renders, and a broken fragment like \\(\\frac{1}{\\) stays readable.\n\nSteps in order:\n1. Read the input\n2. Compare the pairs\n3. Write the output\n\nThings to remember:\n- fixed wiring\n- no data-dependent branches\n• a comparator is a gate",

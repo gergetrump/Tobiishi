@@ -28,9 +28,9 @@
 
 /* ---- Study-book threads ---- */
 .studybook .lesson-margin { z-index: 2; }
-.studybook .lesson-tutor-row [data-tone="0"] { --note-color: var(--sbg-tone-0); --note-background: color-mix(in srgb, var(--sbg-tone-0) 20%, transparent); }
-.studybook .lesson-tutor-row [data-tone="1"] { --note-color: var(--sbg-tone-1); --note-background: color-mix(in srgb, var(--sbg-tone-1) 18%, transparent); }
-.studybook .lesson-tutor-row [data-tone="2"] { --note-color: var(--sbg-tone-2); --note-background: color-mix(in srgb, var(--sbg-tone-2) 18%, transparent); }
+.studybook .lesson-tutor-row [data-tone="0"] { --note-color: var(--sbg-tone-0); --note-background: color-mix(in srgb, var(--sbg-tone-0) 18%, transparent); }
+.studybook .lesson-tutor-row [data-tone="1"] { --note-color: var(--sbg-tone-1); --note-background: color-mix(in srgb, var(--sbg-tone-1) 15%, transparent); }
+.studybook .lesson-tutor-row [data-tone="2"] { --note-color: var(--sbg-tone-2); --note-background: color-mix(in srgb, var(--sbg-tone-2) 15%, transparent); }
 .studybook .lesson-ask-form, .studybook .lesson-insight {
   --kc: var(--note-color);
   padding: var(--s-3, 1rem);

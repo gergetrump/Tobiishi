@@ -1,5 +1,16 @@
 # Work log
 
+## 2026-11-29 — Study-book style for callouts, quiz and margin notes
+
+Owner: Klaus (`feature/hexint-studybook-style`)
+
+- Callouts (example, trap, deeper, steps), takeaway and key formulas are glass boxes tinted by kind (`studybookGlass.css`, `lessonRich.css`); quiz (`LessonQuiz.tsx`, `lessonQuiz.css`) and margin notes (`LessonTutor.tsx`, `lessonMargin.css`) follow. All colours are `.studybook` tokens, so light and dark both work.
+- Quiz: collapsible card, option rows with state icons, hint pills, feedback and explanation boxes, score pill; emits `lesson-quiz-progress` (contract in `docs/studybook-style.md`).
+- Margin: notes are threads with number badge, AI chip, section reference and a local collapse control; ask form has loading and error states.
+- Offline mock: edge-case callouts (long, empty, code and math) and one saved note (dev build with `?mock=1` only, through `mockInsights()`).
+- Checks: strict tsc (only the known `isEvalSupported` error), `npm run build`, no mock markers in `dist`; visual checks at 1280 and 390 px, light and dark, glow phases 0.05/0.25/0.45/0.8, reduced motion and the no-`backdrop-filter` fallback; contrast computed (see the doc).
+- Open: the glow and `.studybook` wrapper are wired by the reader work (not in this branch), so screenshots used a local uncommitted wrapper.
+
 ## 2026-11-29 — Frontend fixes from live QA
 
 Owner: Klaus (`feature/hexint-qafix`)
