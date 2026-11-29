@@ -77,9 +77,17 @@ The hosting stack's ignored `backend.auto.tfvars` sets `testing_api_origin` to t
 
 ## Open-join groups
 
-Migration `011_open_join.sql` adds `study_groups.open_join` (default `false`, so existing groups stay private). `GET /api/groups/public` lists up to 50 open groups (id, name, description, member count, whether the caller already joined; never owner or member IDs) and `POST /api/groups/{group_id}/join` adds the caller as a member (204, idempotent; 404 for a missing or non-open group). `POST /api/groups/{group_id}/leave` (204) removes the caller's membership: 404 if the group is missing or the caller is not a member, 409 for the owner (owners cannot leave; there is no ownership transfer yet). The progress and lesson-insight tables reference the membership row with `ON DELETE CASCADE`, so leaving also deletes the caller's topic progress and saved lesson insights; rejoining starts fresh. Joining changes neither the owner nor the configuration revision. The app role has no UPDATE on `open_join`, and there is deliberately no API route to flip it: owners cannot publish groups.
+Migration `011_open_join.sql` adds `study_groups.open_join` (default `false`, so groups stay private). Migration `012_open_advanced_control.sql` sets it for the group named exactly `Advanced Control` (case-sensitive; re-running is harmless and touches only that column). Migration `013_group_delete_and_open.sql` grants the app role `DELETE` on `study_groups` and `UPDATE (open_join)`, and rebuilds every foreign key without a cascade that points at group-owned tables with `ON DELETE CASCADE`.
 
-Runbook to publish a group, run by an administrator with the migrate-style admin Lambda or an admin database session:
+- `GET /api/groups/public` lists up to 50 open groups: id, name, description, member count and whether the caller joined. An owner who opens a group publishes exactly its name, description and member count to every signed-in user; owner and member IDs are never returned.
+- `GET /api/groups` now includes `open_join` for each of the caller's groups.
+- `POST /api/groups/{group_id}/join` (204, idempotent; 404 for a missing or non-open group). Joining changes neither owner nor configuration revision.
+- `POST /api/groups/{group_id}/leave` (204): 404 for a missing group or non-member, 409 for the owner. The progress and lesson-insight tables reference the membership row with `ON DELETE CASCADE`, so leaving also deletes the caller's topic progress and lesson insights; rejoining starts fresh.
+- `PUT /api/groups/{group_id}/open` with `{"open": true|false}` (204): owner only. Members stay when a group is closed again.
+- `DELETE /api/groups/{group_id}` (204): owner only; foreign-key cascades remove members, invites, progress, insights, courses, materials, jobs and knowledge graph rows. Known limitation: uploaded S3 objects are not deleted and stay orphaned.
+- Both owner routes answer 404 to non-members and 403 (`Only the owner can ...`) to members who are not the owner.
+
+Fallback runbook, if the automatic flip in 012 did not match (for example the group was renamed), run as an administrator with the migrate-style admin Lambda or an admin database session:
 
 ```sql
 -- 1. Read-only: find the group by name and confirm the id.
@@ -91,6 +99,48 @@ UPDATE study_groups SET open_join = true WHERE id = '<uuid from step 1>';
 -- 3. Unpublish (members who already joined stay members).
 UPDATE study_groups SET open_join = false WHERE id = '<uuid from step 1>';
 ```
+
+### API Gateway routes for these endpoints
+
+`infra/terraform/backend/main.tf` lists the five new routes in `local.group_routes` (JWT authorizer, `api` integration, plus a matching `aws_lambda_permission` through `backend_routes`): `GET /api/groups/public`, `POST /api/groups/{group_id}/join`, `POST /api/groups/{group_id}/leave`, `DELETE /api/groups/{group_id}`, `PUT /api/groups/{group_id}/open`. `/api/groups/public` needs its own route key; a literal segment next to `{group_id}` does not collide because no `GET /api/groups/{group_id}` route exists.
+
+Manual deploy runbook, for a stack whose Terraform state is not available. Use the testing account and region, `$API` is the HTTP API id:
+
+```sh
+# 1. Discover the authorizer and integration used by an existing group route.
+aws apigatewayv2 get-routes --api-id "$API" \
+  --query "Items[?RouteKey=='GET /api/groups'].[AuthorizerId,Target,AuthorizationType]" --output text
+#    -> <AUTHORIZER_ID>  integrations/<INTEGRATION_ID>  JWT
+
+# 2. Create the five routes (skip any that get-routes already lists).
+for KEY in "GET /api/groups/public" "POST /api/groups/{group_id}/join" "POST /api/groups/{group_id}/leave" \
+           "DELETE /api/groups/{group_id}" "PUT /api/groups/{group_id}/open"; do
+  aws apigatewayv2 create-route --api-id "$API" --route-key "$KEY" \
+    --target "integrations/<INTEGRATION_ID>" \
+    --authorization-type JWT --authorizer-id "<AUTHORIZER_ID>"
+done
+
+# 3. Allow API Gateway to invoke the function for each route (copy the principal and function
+#    name from `aws lambda get-policy` of an existing route; the statement id is free-form but
+#    must be unique). Skip this if the existing policy already uses a wildcard source ARN.
+#    source-arn pattern: arn:aws:execute-api:<region>:<account>:$API/*/GET/api/groups/public
+#                        .../*/POST/api/groups/*/join   .../*/POST/api/groups/*/leave
+#                        .../*/DELETE/api/groups/*      .../*/PUT/api/groups/*/open
+```
+
+Deploy order: package and publish the new Lambda code and run the migration (013 is required before the delete and open routes work) before creating the routes. Verify each route answers 401 without a token and, with a token, `GET /api/groups/public` returns 200.
+
+State handoff: whoever owns the Terraform state of the testing stack must import these routes before the next `terraform apply`, or the apply fails with a route-key conflict. Addresses (route id from `aws apigatewayv2 get-routes`, import id is `<api-id>/<route-id>`; the Lambda permissions import as `<function-name>/<statement-id>` with the statement id `team15-route-<first 12 hex of sha256(route key)>` that Terraform computes, so prefer using that statement id in step 3):
+
+```sh
+terraform import 'aws_apigatewayv2_route.groups["GET /api/groups/public"]'                 "$API/<route-id>"
+terraform import 'aws_apigatewayv2_route.groups["POST /api/groups/{group_id}/join"]'        "$API/<route-id>"
+terraform import 'aws_apigatewayv2_route.groups["POST /api/groups/{group_id}/leave"]'       "$API/<route-id>"
+terraform import 'aws_apigatewayv2_route.groups["DELETE /api/groups/{group_id}"]'           "$API/<route-id>"
+terraform import 'aws_apigatewayv2_route.groups["PUT /api/groups/{group_id}/open"]'         "$API/<route-id>"
+```
+
+The migration runner applies `app/sql/*.sql` in filename order and the production workflow only requires `schema_revision >= 8`; no test pins the latest revision.
 
 ## Shared course knowledge
 
