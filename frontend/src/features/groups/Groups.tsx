@@ -313,7 +313,7 @@ export default function Groups({ subject, inviteToken, clearInvite, mapActive, p
                     setNotice("");
                     setError("");
                   }}>
-                  <span className="island-land" aria-hidden="true" />
+                  <span className="island-land" aria-hidden="true"><span /></span>
                   <span>{group.name}</span>
                 </button>
               </li>

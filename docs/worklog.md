@@ -380,3 +380,10 @@ Owner: Codex
 
 - Escape closes the active workspace overlay and restores focus to its opener when available. The avatar menu closes first if open, and Escape inside a level restores the island. Required profile onboarding stays open until completion.
 - Node 22 frontend build and Git whitespace checks passed. Signed-in keyboard verification remains open.
+
+## 2026-11-29 — Sketch isometric hex islands
+
+Owner: Codex
+
+- Replaced the island silhouettes with layered placeholder hex tiles. The selected island shows one centered topic per numbered tile, with each tile connected to the next in the configured order.
+- Node 22 frontend build and Git whitespace checks passed. The final tile engine and signed-in visual checks remain open.
