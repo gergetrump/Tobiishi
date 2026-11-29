@@ -12,6 +12,7 @@ Owner: Codex
 - Follow-up: replaced the first slide's inset image with the supplied 1280 × 659 island screenshot as a full-bleed background. Added a dark text overlay and mobile crop position to keep the title legible. Updated the presentation instructions with its projector-resolution limitation. Rechecked the image path and alt text, six-slide/180-second timing, JavaScript syntax, and Git whitespace; visual browser review remains open.
 - Follow-up: corrected the illustrative knowledge item to show the actual `requires` and `related_to` graph link types. Checked the labels against the backend schema and Git whitespace.
 - Follow-up: removed the bottom navigation bar, shortcut hint, timer/progress display, and their JavaScript and CSS. Keyboard slide navigation, notes, fullscreen, and restart remain. The deck background no longer has a bottom fade reserved for the controls. Checked six slides and 180 seconds, absence of the overlay and stale DOM references, keyboard interactions in a DOM stub, JavaScript syntax, and Git whitespace; visual browser review remains open.
+- Follow-up: rounded the slide 02 island image corners to match the deck's other photos. Checked the selector targets only the island image and Git whitespace.
 
 ## 2026-11-29 — Create three-minute judge presentation
 
