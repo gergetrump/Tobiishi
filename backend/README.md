@@ -100,6 +100,15 @@ UPDATE study_groups SET open_join = true WHERE id = '<uuid from step 1>';
 UPDATE study_groups SET open_join = false WHERE id = '<uuid from step 1>';
 ```
 
+### Lesson import API
+
+`PUT /api/groups/{group_id}/topics/{topic_id}/lesson` (body: lesson JSON, `lesson/2`, 204) replaces the topic's lesson; `DELETE` on the same path removes it (204, idempotent). Owner only: 404 for a non-member or missing group or unknown topic, 403 for a member who is not the owner. Invalid bodies get 422 with a list of messages (unknown keys, duplicate section titles or question ids, bad `correctIndex`, over-long text, NUL characters, body over 400 KB). The validated body is stored as sent, nothing is stripped. Schema: `backend/app/lesson_import.py`. The write locks the group row like the other owner routes and touches only that topic. It does not bump `configuration_revision`: a lesson is content, so a configuration form opened earlier can still save, and `PUT /configuration` keeps lessons by topic id. Example (token in `$TOKEN`):
+
+```sh
+curl -X PUT -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  --data @lesson.json "$BASE/api/groups/$GROUP/topics/$TOPIC/lesson"
+```
+
 ### API Gateway routes for these endpoints
 
 `infra/terraform/backend/main.tf` lists the five new routes in `local.group_routes` (JWT authorizer, `api` integration, plus a matching `aws_lambda_permission` through `backend_routes`): `GET /api/groups/public`, `POST /api/groups/{group_id}/join`, `POST /api/groups/{group_id}/leave`, `DELETE /api/groups/{group_id}`, `PUT /api/groups/{group_id}/open`. `/api/groups/public` needs its own route key; a literal segment next to `{group_id}` does not collide because no `GET /api/groups/{group_id}` route exists.
@@ -119,6 +128,12 @@ for KEY in "GET /api/groups/public" "POST /api/groups/{group_id}/join" "POST /ap
     --target "integrations/<INTEGRATION_ID>" \
     --authorization-type JWT --authorizer-id "<AUTHORIZER_ID>"
 done
+
+# 2b. Lesson import routes (owner only; skip any that get-routes already lists).
+aws apigatewayv2 create-route --api-id "$API" --route-key "PUT /api/groups/{group_id}/topics/{topic_id}/lesson" \
+  --target "integrations/<INTEGRATION_ID>" --authorization-type JWT --authorizer-id "<AUTHORIZER_ID>"
+aws apigatewayv2 create-route --api-id "$API" --route-key "DELETE /api/groups/{group_id}/topics/{topic_id}/lesson" \
+  --target "integrations/<INTEGRATION_ID>" --authorization-type JWT --authorizer-id "<AUTHORIZER_ID>"
 
 # 3. Allow API Gateway to invoke the function for each route (copy the principal and function
 #    name from `aws lambda get-policy` of an existing route; the statement id is free-form but
