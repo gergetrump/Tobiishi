@@ -1,0 +1,23 @@
+/* The glow behind the reader. The gradients are the whole look when WebGL2 is missing; the canvas covers them
+ * when it runs. Colours arrive as --tg-a/--tg-b/--tg-base from TimeGlow.tsx (about once a second). */
+@property --tg-a { syntax: "<color>"; inherits: true; initial-value: rgb(251 244 230); }
+@property --tg-b { syntax: "<color>"; inherits: true; initial-value: rgb(251 244 230); }
+@property --tg-base { syntax: "<color>"; inherits: true; initial-value: rgb(251 244 230); }
+
+.tg-root {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse 85% 70% at 25% 18%, var(--tg-a) 0%, transparent 70%),
+    radial-gradient(ellipse 80% 70% at 80% 88%, var(--tg-b) 0%, transparent 72%),
+    linear-gradient(180deg, var(--tg-base), var(--tg-base));
+  transition: --tg-a 1s linear, --tg-b 1s linear, --tg-base 1s linear;
+}
+.tg-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+
+@media (prefers-reduced-motion: reduce) {
+  .tg-root { transition: none; }
+}

@@ -1,0 +1,176 @@
+/* Study-book reader look: sky glow behind the content, a reading-progress line and a "Back to map" island tile.
+ * Everything is scoped under `.studybook`, so nothing else in the app changes. Import this file from the
+ * component that renders the root (the other work packages reuse the tokens and `.studybook-surface`).
+ *
+ * Z-index scale inside the reader:
+ *    0  sky glow (TimeGlow, position: fixed)
+ *    1  content (`.level-view`, article, quiz, source pane)
+ *    2  margin cards (tutor notes, callouts that float beside the text)
+ *   20  reading-progress line and island tile (always above content)
+ *
+ * Scheme: light (cream, dawn) by default; dark (deep navy, violet) from `prefers-color-scheme: dark`, or forced
+ * with data-theme="light|dark" on `.studybook` or <html>. */
+
+.studybook {
+  position: absolute;
+  inset: 0;
+  isolation: isolate; /* own stacking context: the glow at z 0 never leaks below the page */
+  color-scheme: light;
+  --sb-paper: #fbf4e6;
+  --sb-surface: rgba(255, 250, 242, .66);
+  --sb-ink: #2b2118;
+  --sb-ink-2: #6b5b49;
+  --sb-rule: rgba(43, 33, 24, .16);
+  --sb-accent: #a8271b;
+  --sb-accent-glow: rgba(168, 39, 27, .45);
+  --sb-track: rgba(43, 33, 24, .08);
+  /* The app's own tokens, so existing rules inside the reader follow the scheme. */
+  --paper: #fbf4e6; --paper-2: #efe6d3; --paper-3: #fff8ee;
+  --ink: var(--sb-ink); --ink-2: var(--sb-ink-2); --ink-3: var(--sb-ink-2);
+  --rule: var(--sb-rule); --rule-2: var(--sb-track);
+  --accent: var(--sb-accent);
+  /* Glass, light: the values of shell/glass.css, restated so the scope is self-contained. */
+  --glass-fill: rgba(255, 250, 242, .46);
+  --glass-fill-strong: rgba(255, 250, 242, .66);
+  --glass-hover: rgba(255, 252, 247, .72);
+  --glass-edge: rgba(255, 255, 255, .62);
+  --glass-blur: blur(14px) saturate(1.5);
+  --glass-shadow: 0 8px 30px rgba(20, 24, 60, .24), inset 0 1px 0 rgba(255, 255, 255, .7), inset 0 -1px 0 rgba(255, 255, 255, .18);
+  --glass-ink: #2a2030;
+  color: var(--sb-ink);
+}
+
+/* Dark: forced, or by the OS unless the reader is forced light. */
+.studybook[data-theme="dark"],
+:root[data-theme="dark"] .studybook:not([data-theme="light"]) {
+  color-scheme: dark;
+  --sb-paper: #0b0f1e;
+  --sb-surface: rgba(20, 24, 40, .5);
+  --sb-ink: #e6e8eb;
+  --sb-ink-2: #a9b0c0;
+  --sb-rule: rgba(255, 255, 255, .16);
+  --sb-accent: #ff9a8a;
+  --sb-accent-glow: rgba(255, 154, 138, .5);
+  --sb-track: rgba(255, 255, 255, .1);
+  --paper: #11162a; --paper-2: #1a2038; --paper-3: #151a2f;
+  --glass-fill: rgba(20, 24, 40, .5);
+  --glass-fill-strong: rgba(20, 24, 40, .66);
+  --glass-hover: rgba(34, 40, 66, .72);
+  --glass-edge: rgba(255, 255, 255, .16);
+  --glass-shadow: 0 8px 30px rgba(0, 0, 0, .45), inset 0 1px 0 rgba(255, 255, 255, .12), inset 0 -1px 0 rgba(255, 255, 255, .04);
+  --glass-ink: #e6e8eb;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) .studybook:not([data-theme]) {
+    color-scheme: dark;
+    --sb-paper: #0b0f1e;
+    --sb-surface: rgba(20, 24, 40, .5);
+    --sb-ink: #e6e8eb;
+    --sb-ink-2: #a9b0c0;
+    --sb-rule: rgba(255, 255, 255, .16);
+    --sb-accent: #ff9a8a;
+    --sb-accent-glow: rgba(255, 154, 138, .5);
+    --sb-track: rgba(255, 255, 255, .1);
+    --paper: #11162a; --paper-2: #1a2038; --paper-3: #151a2f;
+    --glass-fill: rgba(20, 24, 40, .5);
+    --glass-fill-strong: rgba(20, 24, 40, .66);
+    --glass-hover: rgba(34, 40, 66, .72);
+    --glass-edge: rgba(255, 255, 255, .16);
+    --glass-shadow: 0 8px 30px rgba(0, 0, 0, .45), inset 0 1px 0 rgba(255, 255, 255, .12), inset 0 -1px 0 rgba(255, 255, 255, .04);
+    --glass-ink: #e6e8eb;
+  }
+}
+
+/* The reader's own scroll container must let the glow through. */
+.studybook .level-view { z-index: 1; background: transparent; }
+
+/* Glass panel for callouts and cards. Fallback without backdrop-filter: a nearly opaque fill. */
+.studybook-surface {
+  border: 1px solid var(--glass-edge);
+  border-radius: 14px;
+  background: var(--glass-fill-strong);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  box-shadow: var(--glass-shadow);
+  color: var(--sb-ink);
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .studybook-surface { background: color-mix(in srgb, var(--sb-paper) 92%, transparent); }
+}
+
+/* Reserve space for the tile above the text on screens where it could overlap it. */
+.studybook .sb-reserve-top { padding-top: 0; }
+@media (max-width: 1100px) {
+  .studybook .sb-reserve-top { padding-top: calc(env(safe-area-inset-top, 0px) + 6.5rem); }
+}
+
+/* ---- Reading progress line ---- */
+.sb-progress {
+  position: fixed;
+  z-index: 20;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  pointer-events: none;
+  background: var(--sb-track);
+  --p: 0;
+}
+.sb-progress > i {
+  display: block;
+  height: 100%;
+  background: var(--sb-accent);
+  box-shadow: 0 0 8px var(--sb-accent-glow);
+  transform: scaleX(var(--p));
+  transform-origin: left;
+  transition: transform .5s cubic-bezier(.22, .8, .24, 1);
+}
+@media (hover: none) { .sb-progress { height: 3px; } }
+@media (prefers-reduced-motion: reduce) { .sb-progress > i { transition: none; } }
+
+/* ---- Island tile ---- */
+.sb-tile {
+  position: fixed;
+  z-index: 20;
+  top: max(14px, env(safe-area-inset-top, 0px));
+  left: max(14px, env(safe-area-inset-left, 0px));
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 9rem;
+  max-width: calc(100vw - 28px);
+  padding: 6px 8px 8px;
+  border: 1px solid var(--glass-edge);
+  border-radius: 16px;
+  background: var(--glass-fill-strong);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  box-shadow: var(--glass-shadow);
+  color: var(--glass-ink);
+  font: inherit; font-size: .8rem; font-weight: 600; line-height: 1.2;
+  text-align: left;
+  cursor: pointer;
+  transition: transform .15s ease, background .15s ease;
+}
+.sb-tile:hover { background: var(--glass-hover); transform: translateY(-2px); }
+.sb-tile:active { transform: translateY(0); }
+.sb-tile:focus-visible { outline: 2px solid var(--sb-accent); outline-offset: 3px; }
+.sb-tile-art { display: block; }
+.sb-tile .disc-island { display: block; width: 100%; height: 3.6rem; margin: 0; }
+.sb-tile-label { display: flex; align-items: center; gap: 5px; white-space: nowrap; }
+.sb-tile-arrow { transition: transform .15s ease; }
+.sb-tile:hover .sb-tile-arrow { transform: translateX(-2px); }
+.sb-tile-short { display: none; }
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .sb-tile { background: color-mix(in srgb, var(--sb-paper) 92%, transparent); }
+}
+@media (max-width: 800px) {
+  .sb-tile { width: 4.6rem; padding: 4px 6px 6px; border-radius: 14px; font-size: .72rem; }
+  .sb-tile .disc-island { height: 2.4rem; }
+  .sb-tile-long { display: none; }
+  .sb-tile-short { display: inline; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sb-tile, .sb-tile-arrow { transition: none; }
+  .sb-tile:hover { transform: none; }
+}
