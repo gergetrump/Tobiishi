@@ -25,18 +25,25 @@ export default function CommunityView({ dashboard, onClose }: CommunityViewProps
   useEffect(() => { title.current?.focus(); }, []);
 
   // A missing page answers 404 inside the frame without any load error: ask first. The timeout covers a hung load.
+  // Keyed on the strings (not the dashboard object) so a re-render with an equal dashboard never restarts the loading
+  // state after the frame has already loaded, whatever way the overlay was opened.
+  const { entry, srcDoc } = dashboard;
+  const loadedKey = useRef("");
+  const frameKey = `${attempt}|${entry}`;
   useEffect(() => {
     if (!entryOk) { setPhase("failed"); return; }
+    // The frame may report `load` before this effect runs (a keyboard-opened overlay flushes effects late): stay ready.
+    if (loadedKey.current === frameKey) { setPhase("ready"); return; }
     let live = true;
     setPhase("loading");
     const timer = window.setTimeout(() => { if (live && phaseRef.current === "loading") setPhase("failed"); }, LOAD_TIMEOUT_MS);
-    if (dashboard.srcDoc === undefined) {
-      fetch(dashboard.entry, { method: "HEAD", credentials: "omit" })
+    if (srcDoc === undefined) {
+      fetch(entry, { method: "HEAD", credentials: "omit" })
         .then(response => { if (live && (response.status === 404 || response.status === 410)) setPhase("failed"); })
-        .catch(() => { if (live) setPhase("failed"); });
+        .catch(() => { if (live && phaseRef.current === "loading") setPhase("failed"); });
     }
     return () => { live = false; window.clearTimeout(timer); };
-  }, [dashboard, entryOk, attempt]);
+  }, [entry, srcDoc, entryOk, attempt, frameKey]);
 
   return (
     <div className="shell-page community-page" role="region" aria-label={`Community dashboard: ${dashboard.title}`}>
@@ -62,8 +69,8 @@ export default function CommunityView({ dashboard, onClose }: CommunityViewProps
             title={`${dashboard.title} (community dashboard)`}
             sandbox="allow-scripts"
             referrerPolicy="no-referrer"
+            onLoad={() => { loadedKey.current = frameKey; phaseRef.current = "ready"; setPhase(current => current === "loading" ? "ready" : current); }}
             {...(dashboard.srcDoc !== undefined ? { srcDoc: dashboard.srcDoc } : { src: dashboard.entry })}
-            onLoad={() => setPhase(current => current === "loading" ? "ready" : current)}
           />
         )}
         {phase === "loading" && <p className="community-state" role="status">Loading dashboard…</p>}

@@ -3,7 +3,7 @@ import LessonQuiz from "./LessonQuiz";
 import { LessonTutor, useLessonInsights } from "./LessonTutor";
 import type { Topic } from "./GroupConfiguration";
 import { Callout, KeyFormulas, useGlossary } from "./LessonRich";
-import { MathText } from "./LessonMath";
+import { MathText, RichText, parseBlocks, plainMathLabel, type TextDecorator } from "./LessonMath";
 
 const LessonSource = lazy(() => import("./LessonSource"));
 
@@ -21,6 +21,17 @@ function citedPages(citations: string[]) {
     }
   }
   return [...pages].sort((left, right) => left - right);
+}
+
+function Why({ text, decorate }: { text: string; decorate?: TextDecorator }) {
+  const single = parseBlocks(text).length === 1 && !/^\s*(?:[-•]|\d+[.)])\s/.test(text);
+  return (
+    <div className="lesson-why">
+      {single
+        ? <p><strong>Why it matters.</strong> <MathText text={text.trim()} decorate={decorate} /></p>
+        : <><p><strong>Why it matters.</strong></p><RichText text={text} decorate={decorate} /></>}
+    </div>
+  );
 }
 
 /** What the host provides to let the reader record "Mark complete". Leave it out to hide the button. */
@@ -95,7 +106,7 @@ export default function LessonReader({ groupId, groupName, topic, closeLabel, co
           </h1>
           {lesson ? (
             <div className="source-lesson">
-              <p className="lesson-intro">{lesson.summary}</p>
+              <p className="lesson-intro"><MathText text={lesson.summary} /></p>
               {lesson.goalMinutes ? <p className="lesson-goal">Reading goal: ~{lesson.goalMinutes} min</p> : null}
               {lesson.keyFormulas?.length ? <KeyFormulas formulas={lesson.keyFormulas} /> : null}
               {insights.error && <p role="alert">Saved AI notes could not load. {insights.error}</p>}
@@ -103,11 +114,11 @@ export default function LessonReader({ groupId, groupName, topic, closeLabel, co
                 <ol>
                   {lesson.sections.map((section, index) => (
                     <li key={section.title}>
-                      <button type="button" className="secondary" onClick={() => {
+                      <button type="button" className="secondary" aria-label={plainMathLabel(section.title)} onClick={() => {
                         const block = document.getElementById(`lesson-section-${index}`);
                         block?.focus({ preventScroll: true });
                         block?.scrollIntoView({ block: "start" });
-                      }}>{section.title}</button>
+                      }}>{<MathText text={section.title} />}</button>
                     </li>
                   ))}
                 </ol>
@@ -119,13 +130,13 @@ export default function LessonReader({ groupId, groupName, topic, closeLabel, co
                       onClick={event => {
                         const pages = citedPages(section.pages ? [section.pages] : []);
                         showSource(pages.length ? pages : [section.sourcePage!], event.currentTarget);
-                      }}>{section.title}</button>
-                  ) : section.title}</h2>
+                      }}>{<MathText text={section.title} />}</button>
+                  ) : <MathText text={section.title} />}</h2>
                   {section.pages ? <p className="lesson-source">Lecture notes · pp. {section.pages}</p> : null}
-                  {section.gist ? <p className="lesson-gist"><MathText text={section.gist} /></p> : null}
+                  {section.gist ? <div className="lesson-gist"><RichText text={section.gist} /></div> : null}
                   <LessonTutor section={section.title} body={section.body} takeaway={section.takeaway}
                     equation={section.equation} ask={insights.ask} decorate={glossary}
-                    why={section.why ? <p className="lesson-why"><strong>Why it matters.</strong> <MathText text={section.why} decorate={glossary} /></p> : null}
+                    why={section.why ? <Why text={section.why} decorate={glossary} /> : null}
                     extras={section.callouts?.length ? section.callouts.map((callout, number) => <Callout key={number} callout={callout} decorate={glossary} />) : null}
                     notes={insights.notes.filter(note => note.section === section.title)} />
                 </section>
@@ -134,10 +145,10 @@ export default function LessonReader({ groupId, groupName, topic, closeLabel, co
                 <LessonQuiz key={topic.id} questions={lesson.questions} />
               ) : lesson.check ? <section className="lesson-block lesson-check" aria-label="Self-check">
                 <h2>Self-check</h2>
-                <p>{lesson.check.question}</p>
+                <RichText text={lesson.check.question} />
                 <details>
                   <summary>Reveal answer</summary>
-                  <p>{lesson.check.answer}</p>
+                  <RichText text={lesson.check.answer} />
                 </details>
               </section> : null}
             </div>
