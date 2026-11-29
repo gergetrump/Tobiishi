@@ -429,3 +429,13 @@ Owner: Codex
 - Added KaTeX display and inline rendering, three-question scored attempts drawn from four curated questions per chapter, and answer explanations. Retrying rotates the questions. Scores are shown for the current attempt. Badge completion remains manual.
 - Added a PDF.js pane that opens from chapter and section headings and uses the existing membership-checked material API. Saved the PDF privately in the testing materials bucket and linked all six chapter starts and 24 sections. The source and quiz data stay out of Git.
 - Applied the reviewed testing S3 CORS update for browser GET access to signed files. Verified exact PDF bytes, the testing origin response, anonymous denial, the Node 22 build, the chapter page anchors, and 59 LaTeX expressions. Removed both disposable seed functions and their logs. Signed-in visual review remains open.
+
+## 2026-11-29 — Add the lesson tutor and multi-page source preview
+
+Owner: Codex
+
+- Added section-scoped Ask AI and text selection via right-click. Bedrock receives the current lesson and section, returns an explanation or derivation, and private notes remain attached to their section with the selected quote.
+- The source pane opens all cited pages in order. It renders pages on demand as the reader scrolls.
+- Node 22 frontend build and 64 backend tests passed, including private note persistence and member access checks. Testing deployment verification is tracked below.
+- Added a dedicated equation derivation panel that saves the result beside the selected equation. Verified citation parsing against the demo's ranges and gaps.
+- Applied testing migration 010, the two JWT-protected insight routes, and the existing Bedrock IAM policy and private runtime endpoint. The role-level inference smoke passed after allowing up to five seconds to connect. No production resources were changed.

@@ -303,6 +303,8 @@ locals {
     "GET /api/groups/{group_id}/members",
     "GET /api/groups/{group_id}/members/{user_sub}/progress",
     "PUT /api/groups/{group_id}/topics/{topic_id}/completion",
+    "GET /api/groups/{group_id}/topics/{topic_id}/insights",
+    "POST /api/groups/{group_id}/topics/{topic_id}/insights",
     "POST /api/invites/accept",
     "POST /api/groups",
     "POST /api/groups/{group_id}/invites",

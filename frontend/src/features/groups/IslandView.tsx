@@ -3,6 +3,7 @@ import { api } from "../../api/client";
 import placeholder from "../../assets/default-avatar.png";
 import type { Member, MemberPage } from "./GroupMembers";
 import LessonQuiz from "./LessonQuiz";
+import { LessonTutor, useLessonInsights } from "./LessonTutor";
 import { LessonMath, MathText } from "./LessonMath";
 import type { Configuration, Topic } from "./GroupConfiguration";
 
@@ -10,6 +11,22 @@ const LessonSource = lazy(() => import("./LessonSource"));
 
 type Level = Topic;
 const sampleLevel: Level = { id: "sample", name: "Sample level" };
+
+function citedPages(citations: string[]) {
+  const pages = new Set<number>();
+  for (const citation of citations) {
+    for (const entry of citation.split(",")) {
+      const range = entry.trim().match(/^(\d+)(?:\s*[–-]\s*(\d+))?$/);
+      if (!range) continue;
+      const first = Number(range[1]);
+      const end = Number(range[2] || range[1]);
+      if (!Number.isSafeInteger(first) || !Number.isSafeInteger(end) || first < 1) continue;
+      const last = Math.min(end, first + 99);
+      for (let page = first; page <= last; page++) pages.add(page);
+    }
+  }
+  return [...pages].sort((left, right) => left - right);
+}
 
 function memberName(member: Member) {
   return member.display_name?.trim() || "Study group member";
@@ -87,7 +104,8 @@ export default function IslandView({ groupId, name, subject, configurationVersio
   const [configuration, setConfiguration] = useState<Configuration>();
   const [error, setError] = useState("");
   const [level, setLevel] = useState<Level>();
-  const [sourcePage, setSourcePage] = useState<number>();
+  const insights = useLessonInsights(groupId, level?.lesson ? level.id : undefined);
+  const [sourcePages, setSourcePages] = useState<number[]>([]);
   const sourceTrigger = useRef<HTMLButtonElement>(null);
   const [members, setMembers] = useState<Member[]>();
   const [selectedMember, setSelectedMember] = useState<Member>();
@@ -153,24 +171,24 @@ export default function IslandView({ groupId, name, subject, configurationVersio
     else if (lastLevel.current) lastLevel.current.focus();
   }, [level]);
 
-  function showSource(page: number, trigger: HTMLButtonElement) {
+  function showSource(pages: number[], trigger: HTMLButtonElement) {
     sourceTrigger.current = trigger;
-    setSourcePage(page);
+    setSourcePages(pages);
   }
 
   function closeSource() {
-    setSourcePage(undefined);
+    setSourcePages([]);
     sourceTrigger.current?.focus();
   }
 
   function closeLevel() {
-    setSourcePage(undefined);
+    setSourcePages([]);
     setLevel(undefined);
   }
 
   const sourceId = level?.lesson?.sourceMaterialId;
   const chapterPage = level?.lesson?.sourcePage;
-  const sourceOpen = Boolean(sourceId && sourcePage);
+  const sourceOpen = Boolean(sourceId && sourcePages.length);
 
   return (
     <>
@@ -249,12 +267,16 @@ export default function IslandView({ groupId, name, subject, configurationVersio
               <h1 id="level-title" ref={levelTitle} tabIndex={-1}>
                 {sourceId && chapterPage ? (
                   <button type="button" className="source-heading" title="Preview chapter source"
-                    onClick={event => showSource(chapterPage, event.currentTarget)}>{level.name}</button>
+                    onClick={event => {
+                    const pages = citedPages(level.lesson?.sections.map(section => section.pages) ?? []);
+                    showSource(pages.length ? pages : [chapterPage], event.currentTarget);
+                  }}>{level.name}</button>
                 ) : level.name}
               </h1>
               {level.lesson ? (
                 <div className="source-lesson">
                   <p className="lesson-intro">{level.lesson.summary}</p>
+                  {insights.error && <p role="alert">Saved AI notes could not load. {insights.error}</p>}
                   <nav className="lesson-outline" aria-label="Lesson outline">
                     <ol>
                       {level.lesson.sections.map((section, index) => (
@@ -272,12 +294,18 @@ export default function IslandView({ groupId, name, subject, configurationVersio
                     <section className="lesson-block" key={section.title} id={`lesson-section-${index}`} tabIndex={-1}>
                       <h2>{sourceId && section.sourcePage ? (
                         <button type="button" className="source-heading" title="Preview this section’s source"
-                          onClick={event => showSource(section.sourcePage!, event.currentTarget)}>{section.title}</button>
+                          onClick={event => {
+                            const pages = citedPages([section.pages]);
+                            showSource(pages.length ? pages : [section.sourcePage!], event.currentTarget);
+                          }}>{section.title}</button>
                       ) : section.title}</h2>
                       <p className="lesson-source">Lecture notes · pp. {section.pages}</p>
-                      <p><MathText text={section.body} /></p>
-                      {section.equation && <LessonMath latex={section.equation} display />}
-                      <p className="lesson-takeaway"><MathText text={section.takeaway} /></p>
+                      <LessonTutor section={section.title} equation={section.equation} ask={insights.ask}
+                        notes={insights.notes.filter(note => note.section === section.title)}>
+                        <p><MathText text={section.body} /></p>
+                        {section.equation && <LessonMath latex={section.equation} display />}
+                        <p className="lesson-takeaway"><MathText text={section.takeaway} /></p>
+                      </LessonTutor>
                     </section>
                   ))}
                   {level.lesson.questions?.length ? (
@@ -299,10 +327,9 @@ export default function IslandView({ groupId, name, subject, configurationVersio
               )}
               {progressError && <p role="alert">{progressError}</p>}
             </article>
-            {sourceId && sourcePage && (
+            {sourceId && sourcePages.length > 0 && (
               <Suspense fallback={<p role="status">Loading source viewer…</p>}>
-                <LessonSource groupId={groupId} materialId={sourceId} page={sourcePage}
-                  onPage={setSourcePage} onClose={closeSource} />
+                <LessonSource groupId={groupId} materialId={sourceId} pages={sourcePages} onClose={closeSource} />
               </Suspense>
             )}
           </div>
