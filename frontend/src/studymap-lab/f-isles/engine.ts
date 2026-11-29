@@ -503,6 +503,7 @@ export class Engine {
     if (layout.changed.length || layout.removed.length) {
       // the land field is the one slow map-wide step; it gets a frame of its own, before anything moves
       await frame();
+      if (this.destroyed) return;
       world.land.rebuild({ tiles: layout.pieces.flatMap((p) => p.map.tiles), bounds: unionBounds(layout.pieces) });
       this.landVersion++;
       await frame();
