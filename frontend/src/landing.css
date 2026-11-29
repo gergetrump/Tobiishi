@@ -1059,8 +1059,21 @@ body {
   .lesson-source-pane {
     position: fixed;
     z-index: 2;
-    inset: auto .75rem 5.5rem;
-    max-height: 54dvh;
+    inset: auto .75rem .75rem;
+    max-height: 45dvh;
+    box-shadow: var(--shadow);
+  }
+  /* Leave room under the text so the open source sheet never hides the end of it. */
+  .level-spread.has-source .level-reading { padding-bottom: 50dvh; }
+}
+
+/* On narrow screens the floating "Back to map" would sit over the text: the button at the top stays in view instead. */
+@media (max-width: 800px) {
+  .landing .level-minimap { display: none; }
+  .lesson-back {
+    position: sticky;
+    z-index: 1;
+    top: .5rem;
     box-shadow: var(--shadow);
   }
 }
