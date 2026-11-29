@@ -57,7 +57,8 @@ export default function MapScreen({ api, active, reloadKey, onOpenSettings, onCr
     let mounted: MapHandle | null = null;
     const start = window.setTimeout(() => {
       const first = latestInput.current!;
-      mountMap(el, first)
+      // The generation layer owns the topic card (generate / open lesson), so the engine's own card stays off.
+      mountMap(el, first, { levelCard: false })
         .then(next => {
           if (disposed) { next.destroy(); return; }
           mounted = next;
