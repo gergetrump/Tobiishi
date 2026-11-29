@@ -10,4 +10,5 @@ export type {
   MapEvent,
   MapHandle,
   MountOptions,
+  CommunityShip,
 } from "../studymap-lab/f-isles/mountTypes";

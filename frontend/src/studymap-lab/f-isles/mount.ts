@@ -6,7 +6,7 @@ import { Engine } from "./engine";
 import { layoutArchipelago, mergePieces, setFogged, type CourseSpec } from "./data/generateMap";
 import type { Level, LevelProgress, MapData, ProgressByLevel, ShipNote } from "./data/types";
 import type { PinSpec } from "./ui/Pins";
-import type { LevelStatus, MapEvent, MapHandle, MapInput, MapMember, MountOptions } from "./mountTypes";
+import type { CommunityShip, LevelStatus, MapEvent, MapHandle, MapInput, MapMember, MountOptions } from "./mountTypes";
 
 export type * from "./mountTypes";
 
@@ -57,6 +57,45 @@ const markerSignature = (input: MapInput) =>
 
 const pinColor = (id: string) => new THREE.Color().setHSL((hashStr(id) % 360) / 360, 0.72, 0.56);
 
+const OUTLINE_STEPS = 20;
+
+/** Centroid of an island's land and its extent in each of `OUTLINE_STEPS` directions (the farthest tile within that sector). */
+function islandOutline(map: MapData, landmass: number) {
+  const tiles = map.tiles.filter((t) => t.landmass === landmass);
+  if (!tiles.length) return null;
+  const x = tiles.reduce((s, t) => s + t.x, 0) / tiles.length;
+  const z = tiles.reduce((s, t) => s + t.z, 0) / tiles.length;
+  const reach = new Array<number>(OUTLINE_STEPS).fill(0);
+  for (const t of tiles) {
+    const d = Math.hypot(t.x - x, t.z - z);
+    const a = (Math.atan2(t.z - z, t.x - x) + Math.PI * 2) % (Math.PI * 2);
+    const k = a / (Math.PI * 2) * OUTLINE_STEPS;
+    // a tile counts for the two nearest directions, so the outline has no gaps
+    reach[Math.floor(k) % OUTLINE_STEPS] = Math.max(reach[Math.floor(k) % OUTLINE_STEPS], d);
+    reach[Math.ceil(k) % OUTLINE_STEPS] = Math.max(reach[Math.ceil(k) % OUTLINE_STEPS], d);
+  }
+  // fill directions without land from their neighbours
+  const outline = reach.map((r, k) => r || Math.max(reach[(k + 1) % OUTLINE_STEPS], reach[(k + OUTLINE_STEPS - 1) % OUTLINE_STEPS]));
+  return { x, z, outline, radius: Math.max(...outline) };
+}
+
+/** Ships for the community dashboards whose course names an island of the map; each sails around that island. */
+function communityNotes(ships: CommunityShip[] | undefined, input: MapInput, pieces: { id: string }[], map: MapData): ShipNote[] {
+  if (!ships?.length) return [];
+  const norm = (s: string) => s.trim().toLowerCase();
+  const notes: ShipNote[] = [];
+  for (const ship of ships) {
+    const island = input.islands.find((i) => norm(i.title) === norm(ship.course));
+    const orbit = island ? islandOutline(map, pieces.findIndex((p) => p.id === island.id)) : null;
+    if (!orbit) continue;
+    notes.push({
+      id: `community:${ship.dashboardId}`, author: "Community upload", text: ship.title, at: "",
+      community: { dashboardId: ship.dashboardId, title: ship.title, status: ship.status, orbit },
+    });
+  }
+  return notes;
+}
+
 /** Internal options on top of the public ones (used by the standalone demo page). */
 export interface EngineMountOptions extends MountOptions {
   /** Notes drifting around the islands as ships. */
@@ -86,7 +125,7 @@ export async function mountWithEngine(el: HTMLElement, input: MapInput, opts: En
   const map: MapData = mergePieces(first.pieces);
   map.progress = state.progress;
   map.available = state.available;
-  map.ships = opts.notes ?? [];
+  map.ships = [...(opts.notes ?? []), ...communityNotes(opts.community, input, first.pieces, map)];
   setFogged(map, state.fogged);
 
   const engine = await Engine.create(el, map, first.pieces, {
@@ -362,6 +401,7 @@ export async function mountWithEngine(el: HTMLElement, input: MapInput, opts: En
   (window as any).__world = { engine, ctx: engine.ctx, ui: engine.ui, ...engine.world };
   engine.onDestroy(() => { if ((window as any).__world?.engine === engine) delete (window as any).__world; });
 
+  engine.onShipSelect = (shipId, dashboardId) => { if (!destroyed) emit({ type: "shipSelect", shipId, dashboardId }); };
   setPins();
   applyInteractive();
   if (selected !== undefined) {

@@ -6,6 +6,7 @@ import { createRealMapApi } from "./realApi";
 
 export * from "./api";
 export { createRealMapApi } from "./realApi";
+export { isSafeCommunityEntry } from "./community";
 
 /** The offline mock is wanted: a dev build and `?mock=1` (or `VITE_MAP_API=mock`). Always false in production. */
 export function wantsMockMapApi(search = typeof location === "undefined" ? "" : location.search): boolean {
@@ -41,6 +42,7 @@ function lazyMockMapApi(): MapApi {
     leaveGroup: (...args) => mock.then(api => api.leaveGroup(...args)),
     deleteGroup: (...args) => mock.then(api => api.deleteGroup(...args)),
     setGroupOpen: (...args) => mock.then(api => api.setGroupOpen(...args)),
+    listCommunityDashboards: () => mock.then(api => api.listCommunityDashboards()),
     acceptInvite: (...args) => mock.then(api => api.acceptInvite(...args)),
   };
 }

@@ -2,9 +2,11 @@
  * Authentication stays in the app (Amplify); the real client only uses the authenticated `api()` helper. */
 import type { MaterialKind, UploadProgress } from "../api/groupMaterials";
 import type { Topic } from "../features/groups/GroupConfiguration";
+import type { CommunityDashboard } from "./community";
 import type { MapInput } from "./contract";
 
 export type { MapInput, MapIsland, MapMember, MapTopic, LevelStatus } from "./contract";
+export type { CommunityDashboard } from "./community";
 export type { MaterialKind, UploadProgress } from "../api/groupMaterials";
 
 /** A study group as listed for the signed-in user. One group is one course and one island. */
@@ -138,6 +140,8 @@ export interface MapApi {
   /** Opens or closes a group in Discover for everyone (204; owner only, same errors). Existing members stay.
    * Rejects with `OwnerControlsUnavailable` on an older backend. */
   setGroupOpen(groupId: string, open: boolean): Promise<void>;
+  /** Community dashboards from the static manifest. Never rejects: any failure resolves to an empty list (no ships). */
+  listCommunityDashboards(): Promise<CommunityDashboard[]>;
   /** Accepts an invite-link token (the `invite` value from the link's `#invite=` hash). */
   acceptInvite(token: string): Promise<StudyGroup>;
 }

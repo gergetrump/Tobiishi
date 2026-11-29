@@ -69,6 +69,14 @@ export interface ShipNote {
   text: string;
   /** ISO timestamp. */
   at: string;
+  /** Present on a community dashboard's ship: it orbits an island and opens the dashboard instead of showing a note. */
+  community?: {
+    dashboardId: string;
+    title: string;
+    status: string;
+    /** Centre and radius of the island to sail around, on the ground (`outline`: distance from the centre to the land at evenly spaced angles, so a long island is circled closely). */
+    orbit: { x: number; z: number; radius: number; outline?: number[] };
+  };
 }
 
 export interface MapData {

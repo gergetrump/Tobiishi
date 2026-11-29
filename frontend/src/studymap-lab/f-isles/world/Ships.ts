@@ -38,11 +38,11 @@ const isOpenWater = (land: Water["land"], x: number, z: number) =>
   !land.isLand(x, z) && land.distanceAt(x, z) >= MIN_SHORE;
 
 /** Smallest distance to land along the closed curve, or -1 when any sample is land or closer than MIN_SHORE. */
-export function loopClearance(curve: THREE.CatmullRomCurve3, land: Water["land"], samples = 240) {
+export function loopClearance(curve: THREE.CatmullRomCurve3, land: Water["land"], samples = 240, minShore = MIN_SHORE) {
   let min = Infinity;
   for (let i = 0; i < samples; i++) {
     const p = curve.getPointAt(i / samples);
-    if (!isOpenWater(land, p.x, p.z)) return -1;
+    if (land.isLand(p.x, p.z) || land.distanceAt(p.x, p.z) < minShore) return -1;
     min = Math.min(min, land.distanceAt(p.x, p.z));
   }
   return min;
@@ -76,11 +76,21 @@ export class Ships {
     this.notes = world.map.ships;
     const n = this.notes.length;
 
+    // community ships sharing an island are spread evenly around it
+    const perIsland = new Map<string, number[]>();
+    this.notes.forEach((note, i) => {
+      const o = note.community?.orbit;
+      if (o) { const k = `${o.x},${o.z}`; perIsland.set(k, [...(perIsland.get(k) ?? []), i]); }
+    });
+
     for (let i = 0; i < n; i++) {
-      const curve = this.makeLoop(i, world);
+      const orbit = this.notes[i].community?.orbit;
+      const mates = orbit ? perIsland.get(`${orbit.x},${orbit.z}`)! : [];
+      const slot = mates.indexOf(i);
+      const curve = (orbit && this.makeOrbit(i, orbit, slot, world.land)) || this.makeLoop(i, world);
       const r = rng(9000 + i * 31);
       const length = curve.getLength();
-      const start = r() * length;
+      const start = orbit && slot >= 0 ? ((slot + r() * 0.3) / mates.length) * length : r() * length;
       const first = curve.getPointAt(start / length);
       this.ships.push({
         curve, length, s: start,
@@ -177,6 +187,30 @@ export class Ships {
       if (this.sea && i < MAX_SHIPS) this.sea.ships[i].set(s.pos.x, s.pos.z, s.heading, 0.7 + 0.3 * Math.min(1, s.speed / SPEED[1]));
     });
     this.mesh.instanceMatrix.needsUpdate = true;
+  }
+
+  /**
+   * A closed loop around an island: the closest loop around its land (slot `slot` of the ships on that island
+   * sails a little further out) that keeps clear of any land (neighbouring islands included). Null when no loop within reach is clear.
+   */
+  private makeOrbit(i: number, o: NonNullable<ShipNote["community"]>["orbit"], slot: number, land: Water["land"]) {
+    const r = rng(5150 + i * 61);
+    const n = o.outline?.length ?? 16;
+    const wob = Array.from({ length: n }, () => (r() - 0.5) * 0.4);
+    // follow the island's outline at a distance, grown until the loop is clear of land (a neighbour may be close)
+    for (const minShore of [MIN_SHORE, 2.2, 1.2]) {
+      for (let grow = 0; grow <= 14; grow += 0.5) {
+        const pts = Array.from({ length: n }, (_, k) => {
+          const a = (k / n) * Math.PI * 2;
+          const reach = o.outline?.[k] ?? o.radius;
+          const d = reach + minShore + 1.5 + grow + Math.max(0, slot) * 1.6 + wob[k];
+          return new THREE.Vector3(o.x + Math.cos(a) * d, 0, o.z + Math.sin(a) * d);
+        });
+        const curve = new THREE.CatmullRomCurve3(pts, true, "centripetal");
+        if (loopClearance(curve, land, 240, minShore) >= 0) return curve;
+      }
+    }
+    return null;
   }
 
   /** A deterministic closed loop for ship `i`: random candidates until one stays in open water. */

@@ -1,6 +1,7 @@
 /* MapApi over the existing backend routes. Not exercised against a live backend yet (see docs/map-contract.md). */
 import { api, ApiError } from "../api/client";
 import { uploadGroupMaterial } from "../api/groupMaterials";
+import { fetchCommunityManifest } from "./community";
 import type { MapInput } from "./contract";
 import { NotImplementedInBackend, OwnerControlsUnavailable, PublicGroupsUnavailable, type GenerationJob, type MapApi, type PublicGroup, type MapProfile, type MaterialSummary, type StudyGroup } from "./api";
 import type { Topic } from "../features/groups/GroupConfiguration";
@@ -252,6 +253,8 @@ export function createRealMapApi(deps: RealMapApiDeps = {}): MapApi {
     async setGroupOpen(groupId, open) {
       await ownerRequest(`/groups/${encodeURIComponent(groupId)}/open`, "PUT", { open });
     },
+
+    listCommunityDashboards: () => fetchCommunityManifest(),
 
     async acceptInvite(token) {
       // This route verifies the invited email, so it takes the Cognito ID token (as in Groups.tsx).
