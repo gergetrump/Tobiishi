@@ -1,5 +1,5 @@
 import * as THREE from "three/webgpu";
-import { Fn, positionLocal, step, instancedBufferAttribute } from "three/tsl";
+import { Fn, float, min, positionLocal, step, instancedBufferAttribute } from "three/tsl";
 import type { Ctx } from "../context";
 import type { MapData } from "../data/types";
 import { DefaultMaterial } from "../material/DefaultMaterial";
@@ -72,7 +72,9 @@ export class Tiles {
     const position = Fn(() => {
       const p = positionLocal.toVar();
       const top = step(-0.001, positionLocal.y); // top face + rim move with the height
-      p.y.addAssign(top.mul(attr.y.add(lift.liftOf(attr.w))));
+      const l = lift.liftOf(attr.w);
+      // a negative lift (a tile sunk below the sea) takes the whole column down, not only the top face
+      p.y.addAssign(top.mul(attr.y.add(l)).add(float(1).sub(top).mul(min(l, 0))));
       p.x.addAssign(attr.x);
       p.z.addAssign(attr.z);
       return p;

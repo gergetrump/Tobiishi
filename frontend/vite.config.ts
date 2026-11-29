@@ -13,6 +13,8 @@ export default defineConfig({
         studymapIsles: "studymap-f.html",
         // Demo of the mountable map module with mock data.
         studymapMount: "studymap-mount.html",
+        // Demo of the landing hero scene (mountHero) with a placeholder form card.
+        hero: "hero.html",
       },
     },
   },

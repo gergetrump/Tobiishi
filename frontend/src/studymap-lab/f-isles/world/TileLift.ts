@@ -84,6 +84,13 @@ export class TileLift implements Lift {
     this.retarget(index);
   }
 
+  /** Push a slot upward with `velocity` (world units per second); the spring brings it back with a bounce. */
+  kick(index: number, velocity: number) {
+    if (index < 0 || this.instant) return;
+    this.retarget(index);
+    this.springs.get(index)!.velocity += velocity;
+  }
+
   /** Extra constant lift for a run of slots (an island that is highlighted as a whole); 0 removes it. */
   setBias(base: number, count: number, amount: number) {
     for (let k = base; k < base + count; k++) {
