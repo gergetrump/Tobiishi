@@ -1,0 +1,80 @@
+/* Onboarding card parts. Everything sits under `.hero-card` (two-class selectors) so the app-wide `.landing button`
+ * rules do not apply. Radii are fixed; lists that can grow scroll. */
+.hero-card .ob-label { margin: 0 0 4px; color: var(--map-ink, #2b2118); font-weight: 600; font-size: 14px; }
+
+.hero-card .ob-photo { display: grid; gap: 8px; }
+.hero-card .ob-photo > p { margin: 0; }
+.hero-card .ob-photo-row { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.hero-card .ob-photo-row img { flex: none; border: 1px solid var(--map-rule, #cbb994); border-radius: 50%; object-fit: cover; background: var(--map-cream-2, #fff8ee); }
+.hero-card .ob-photo-buttons { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; }
+
+.hero-card .ob-crop { display: grid; justify-items: center; gap: 10px; }
+.hero-card .ob-crop canvas {
+  display: block;
+  border: 1px solid var(--map-rule, #cbb994);
+  border-radius: 50%;
+  background: #fff;
+  cursor: grab;
+  touch-action: none;
+}
+.hero-card .ob-crop canvas:active { cursor: grabbing; }
+.hero-card .ob-zoom { display: grid; gap: 2px; width: min(100%, 220px); font-size: 13px; }
+.hero-card .ob-zoom input[type="range"] { width: 100%; accent-color: var(--map-accent, #a8271b); }
+
+.hero-card .ob-drop {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 16px 12px;
+  border: 2px dashed var(--map-rule, #cbb994);
+  border-radius: 12px;
+  background: var(--map-cream-2, #fff8ee);
+  text-align: center;
+}
+.hero-card .ob-drop.over { border-color: var(--map-accent, #a8271b); background: var(--map-track, #e4d7bf); }
+.hero-card .ob-drop p { margin: 0; }
+
+.hero-card .ob-count { margin: 0; color: var(--map-ink, #2b2118); font-weight: 600; font-size: 14px; }
+.hero-card .ob-files {
+  display: grid;
+  gap: 4px;
+  max-height: 11rem;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+  border: 1px solid var(--map-rule, #cbb994);
+  border-radius: 10px;
+  background: var(--map-cream-2, #fff8ee);
+}
+.hero-card .ob-files li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0 10px;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--map-track, #e4d7bf);
+}
+.hero-card .ob-files li:last-child { border-bottom: 0; }
+.hero-card .ob-file-name { min-width: 0; overflow-wrap: anywhere; font-size: 14px; }
+.hero-card .ob-files li small { grid-column: 1; overflow-wrap: anywhere; }
+.hero-card .ob-files li .hero-btn { grid-column: 2; grid-row: 1 / span 2; }
+
+.hero-card .ob-modes { display: grid; gap: 8px; margin: 0; padding: 0; border: 0; min-width: 0; }
+.hero-card .ob-modes legend { padding: 0; }
+.hero-card .hero-form label.ob-choice {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--map-rule, #cbb994);
+  border-radius: 10px;
+  background: var(--map-cream-2, #fff8ee);
+  font-weight: 600;
+  cursor: pointer;
+}
+.hero-card .hero-form label.ob-choice.on { border-color: var(--map-accent, #a8271b); box-shadow: inset 0 0 0 1px var(--map-accent, #a8271b); }
+.hero-card .ob-choice input { flex: none; width: 18px; height: 18px; margin: 0; accent-color: var(--map-accent, #a8271b); }
+
+.hero-card .ob-foot { justify-content: space-between; margin-top: 16px; padding-top: 10px; border-top: 1px solid var(--map-track, #e4d7bf); }
+.hero-card .ob-foot small { min-width: 0; overflow-wrap: anywhere; }

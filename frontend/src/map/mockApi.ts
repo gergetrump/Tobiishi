@@ -30,6 +30,8 @@ export interface MockMapApiOptions {
   storage?: Storage | null;
   /** Start from the seed data, discarding saved state. Defaults to `?mockReset=1`. */
   reset?: boolean;
+  /** Start as a brand-new user: no display name and no groups (the invitable island stays). Defaults to `?auth=1`. */
+  newUser?: boolean;
   /** Duration of a simulated generation job. */
   generationMs?: number;
   /** Simulated request latency. */
@@ -126,7 +128,7 @@ function defaultStorage(): Storage | null {
   }
 }
 
-function load(storage: Storage | null, reset: boolean): MockState {
+function load(storage: Storage | null, reset: boolean, newUser = false): MockState {
   if (!reset) {
     try {
       const saved = JSON.parse(storage?.getItem(storageKey) ?? "null") as MockState | null;
@@ -135,7 +137,14 @@ function load(storage: Storage | null, reset: boolean): MockState {
       // Unreadable or blocked storage: fall back to the seed.
     }
   }
-  return seed();
+  const fresh = seed();
+  if (!newUser) return fresh;
+  return {
+    ...fresh,
+    islands: [],
+    memberships: [],
+    profile: { revision: 0, document: {} },
+  };
 }
 
 function topicProgress(status: LevelStatus, index: number): MapTopic["progress"] {
@@ -152,7 +161,8 @@ export function createMockMapApi(options: MockMapApiOptions = {}): MapApi & { re
   const reset = options.reset ?? (typeof location !== "undefined" && new URLSearchParams(location.search).get("mockReset") === "1");
   const generationMs = options.generationMs ?? 3000;
   const latencyMs = options.latencyMs ?? 120;
-  let state = load(storage, reset);
+  const newUser = options.newUser ?? (typeof location !== "undefined" && new URLSearchParams(location.search).get("auth") === "1");
+  let state = load(storage, reset, newUser);
   const listeners = new Set<(input: MapInput) => void>();
 
   const wait = (ms = latencyMs) => new Promise<void>(resolve => setTimeout(resolve, ms));

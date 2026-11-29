@@ -1,44 +1,25 @@
 /* Slot owned by the onboarding-forms lane: the steps a signed-in user goes through before the map
- * (profile → upload → join or create a group). Placeholder: the existing profile completion view. */
-import { useEffect, useState } from "react";
-import AccountDetails from "../../AccountDetails";
+ * (profile, existing PDFs, then create or join a study group), drawn over the hex hero. The implementation lives
+ * in `src/onboarding/`. */
 import type { Claims } from "../../auth/amplify";
 import type { MapApi } from "../../map";
-import Profile from "../../Profile";
+import Onboarding from "../../onboarding/Onboarding";
 
 export interface OnboardingFlowProps {
   /** ID token payload of the signed-in user (`sub`, `email`, `email_verified`). */
   claims: Claims;
   /** Data layer: `getProfile`/`putProfile`, `uploadMaterial`, `createGroup`, `acceptInvite`, `listGroups`. */
   api: MapApi;
-  /** True when the user arrived with an invite link; the copy and the next step change. */
+  /** True when the user arrived with an invite link; the join step is pre-filled. */
   hasInvite: boolean;
-  /** Call once the profile is complete (a display name is saved); the shell then shows the map. */
-  onDone(): void;
+  /** Call once the user is ready for the map. `clearInvite` is set when an invitation in the address bar was used or
+   * dropped, so the shell must not open the join screen for it. */
+  onDone(result?: { clearInvite?: boolean }): void;
+  /** Sign-out control inside the card, and whether a sign-out request is running. */
+  onSignOut?(): void;
+  busy?: boolean;
 }
 
-export default function OnboardingFlow({ claims, api, hasInvite, onDone }: OnboardingFlowProps) {
-  // Skip the form when the saved profile already has a display name; on any failure show the form, which reports it.
-  const [checked, setChecked] = useState(false);
-  useEffect(() => {
-    let active = true;
-    api.getProfile()
-      .then(profile => { if (active && profile.displayName.trim()) onDone(); })
-      .catch(() => undefined)
-      .finally(() => { if (active) setChecked(true); });
-    return () => { active = false; };
-  }, [api]);
-
-  return (
-    <div className="map-layout">
-      <div className="workspace-overlay">
-        <div className="workspace-panel" role="region" aria-label="Your profile">
-          <AccountDetails claims={claims} />
-          {checked
-            ? <Profile onLoad={complete => { if (complete) onDone(); }} hasInvite={hasInvite} />
-            : <p role="status">Loading profile…</p>}
-        </div>
-      </div>
-    </div>
-  );
+export default function OnboardingFlow(props: OnboardingFlowProps) {
+  return <Onboarding {...props} />;
 }
