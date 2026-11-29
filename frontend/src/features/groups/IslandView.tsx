@@ -5,11 +5,14 @@ import type { Configuration } from "./GroupConfiguration";
 type Level = { id: string; name: string };
 const sampleLevel: Level = { id: "sample", name: "Sample level" };
 
-export default function IslandView({ groupId, name, onBack, onMaterials }: {
+export default function IslandView({ groupId, name, configurationVersion, onBack, onDetails, onMaterials, onConfigure }: {
   groupId: string;
   name: string;
+  configurationVersion: number;
   onBack: () => void;
+  onDetails: () => void;
   onMaterials: () => void;
+  onConfigure: () => void;
 }) {
   const [configuration, setConfiguration] = useState<Configuration>();
   const [error, setError] = useState("");
@@ -19,14 +22,19 @@ export default function IslandView({ groupId, name, onBack, onMaterials }: {
   const lastLevel = useRef<HTMLButtonElement>(null);
   const levels = configuration?.topics.length ? configuration.topics : [sampleLevel];
 
+  useEffect(() => { islandTitle.current?.focus(); }, []);
+
   useEffect(() => {
-    islandTitle.current?.focus();
     let active = true;
     api<Configuration>(`/groups/${groupId}/configuration`)
-      .then(result => { if (active) setConfiguration(result); })
+      .then(result => {
+        if (!active) return;
+        setConfiguration(result);
+        setError("");
+      })
       .catch(failure => { if (active) setError((failure as Error).message); });
     return () => { active = false; };
-  }, [groupId]);
+  }, [groupId, configurationVersion]);
 
   useEffect(() => {
     if (level) levelTitle.current?.focus();
@@ -38,7 +46,11 @@ export default function IslandView({ groupId, name, onBack, onMaterials }: {
       <div className="island-focus" inert={Boolean(level)}>
         <div className="island-toolbar">
           <button type="button" className="secondary" onClick={onBack}>All islands</button>
-          <button type="button" className="secondary" onClick={onMaterials}>Group materials</button>
+          <div className="island-tools">
+            <button type="button" className="secondary" onClick={onDetails}>Group details</button>
+            <button type="button" className="secondary" onClick={onMaterials}>Materials</button>
+            <button type="button" className="secondary" onClick={onConfigure}>Group configuration</button>
+          </div>
         </div>
         <div className="island-zoom">
           <div className="island-focus-content">

@@ -359,3 +359,10 @@ Owner: Codex
 
 - Added a temporary animated island view using group descriptions and topics. Groups without topics show a labeled sample level. Levels fill the workspace and a bottom-right minimap returns to the selected island.
 - Node 22 frontend build and Git whitespace checks passed. Engine content and authenticated browser verification remain open.
+
+## 2026-11-29 — Put group actions over the island map
+
+Owner: Codex
+
+- Limited top navigation to create and join. Each opens its own overlay, and islands provide access to their details, materials, and configuration. Configuration saves refresh the displayed island topics.
+- Node 22 frontend build and Git whitespace checks passed. Signed-in visual verification remains open.
