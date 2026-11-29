@@ -10,10 +10,8 @@
     * { box-sizing:border-box; }
     html, body { margin:0; width:100%; height:100%; overflow:hidden; }
     body { background:var(--sea); color:var(--ink); font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; }
-    button { font:inherit; }
     .deck { width:100%; height:100%; position:relative; isolation:isolate; background:radial-gradient(circle at 80% 10%,#385887 0,#1b3659 30%,#101d35 75%); }
-    .deck::after { content:""; position:absolute; inset:auto 0 0; height:24%; background:linear-gradient(transparent,#09152699); pointer-events:none; z-index:1; }
-    .slide { position:absolute; inset:0; display:grid; gap:clamp(18px,3vw,48px); padding:clamp(28px,5.4vw,86px) clamp(34px,6vw,100px) 86px; opacity:0; visibility:hidden; transform:translateX(3vw) scale(.985); transition:opacity .55s ease,transform .55s ease,visibility .55s; }
+    .slide { position:absolute; inset:0; display:grid; gap:clamp(18px,3vw,48px); padding:clamp(28px,5.4vw,86px) clamp(34px,6vw,100px) clamp(28px,5vw,80px); opacity:0; visibility:hidden; transform:translateX(3vw) scale(.985); transition:opacity .55s ease,transform .55s ease,visibility .55s; }
     .slide.active { opacity:1; visibility:visible; transform:none; z-index:1; }
     .slide[aria-hidden="true"] { pointer-events:none; }
     .eyebrow { margin:0 0 14px; color:var(--cyan); font-size:clamp(12px,1.15vw,18px); font-weight:800; text-transform:uppercase; letter-spacing:.18em; }
@@ -45,7 +43,7 @@
     .island h2 { margin-bottom:12px; }
     .island .photo { display:flex; justify-content:center; align-items:center; min-height:0; }
     .island img { width:min(100%,1558px); max-height:62vh; object-fit:contain; filter:drop-shadow(0 24px 45px #081329aa); }
-    .caption { position:absolute; right:7%; bottom:108px; padding:10px 18px; border:1px solid #dfece55c; border-radius:99px; background:#0b1b37cc; font-size:clamp(13px,1.1vw,18px); font-weight:700; letter-spacing:.02em; }
+    .caption { position:absolute; right:7%; bottom:32px; padding:10px 18px; border:1px solid #dfece55c; border-radius:99px; background:#0b1b37cc; font-size:clamp(13px,1.1vw,18px); font-weight:700; letter-spacing:.02em; }
     .flow { align-content:center; }
     .flow .intro { max-width:1050px; }
     .pipeline { display:grid; grid-template-columns:repeat(4,1fr); gap:12px; margin-top:24px; }
@@ -74,21 +72,13 @@
     .close h2 { max-width:1250px; font-size:clamp(50px,6vw,100px); }
     .close .tagline { font-size:clamp(27px,3vw,48px); max-width:1000px; line-height:1.25; color:var(--muted); }
     .close .mark { font-size:clamp(22px,2vw,30px); font-weight:900; color:var(--cyan); letter-spacing:.24em; margin-top:18px; }
-    .controls { position:absolute; inset:auto 0 0; display:flex; align-items:center; gap:20px; z-index:5; padding:16px clamp(24px,4vw,64px) 22px; background:linear-gradient(transparent,#091526e8); }
-    .controls button { display:grid; place-items:center; min-width:42px; height:42px; padding:0 12px; color:var(--ink); background:#eaf4ee1b; border:1px solid #eaf4ee55; border-radius:12px; cursor:pointer; }
-    .controls button:hover,.controls button:focus-visible { background:#70e2dc45; outline:2px solid var(--cyan); outline-offset:2px; }
-    .controls button:disabled { opacity:.35; cursor:default; }
-    .progress { flex:1; height:4px; border-radius:99px; background:#ffffff45; overflow:hidden; }
-    .progress span { display:block; height:100%; width:0; background:linear-gradient(90deg,var(--cyan),var(--gold)); transition:width .35s; }
-    .counter,.clock { white-space:nowrap; font-size:14px; font-weight:800; letter-spacing:.08em; color:var(--muted); }
-    .notes { position:absolute; right:24px; top:24px; width:min(440px,calc(100vw - 48px)); max-height:calc(100vh - 115px); overflow:auto; z-index:8; padding:24px; border:1px solid #90d8d5aa; border-radius:20px; background:#0b1834f5; box-shadow:0 18px 70px #081329aa; color:var(--ink); font-size:18px; line-height:1.5; }
+    .notes { position:absolute; right:24px; top:24px; width:min(440px,calc(100vw - 48px)); max-height:calc(100vh - 48px); overflow:auto; z-index:8; padding:24px; border:1px solid #90d8d5aa; border-radius:20px; background:#0b1834f5; box-shadow:0 18px 70px #081329aa; color:var(--ink); font-size:18px; line-height:1.5; }
     .notes[hidden] { display:none; }
     .notes h3 { margin:0 0 8px; font-size:14px; text-transform:uppercase; color:var(--cyan); letter-spacing:.16em; }
     .notes p { margin:0 0 14px; }
     .notes .time { color:var(--gold); font-weight:800; }
-    .help { position:absolute; left:clamp(24px,4vw,64px); bottom:76px; z-index:3; font-size:12px; color:#e8f1e6a6; letter-spacing:.04em; }
-    @media (max-width:800px) { .slide { padding:28px 28px 92px; } .two,.learn { grid-template-columns:1fr; align-content:start; } .two .visual { max-height:40vh; } .shot.entry { max-height:39vh; } .cover::after { background:linear-gradient(180deg,#071329e8 0%,#0713298c 48%,#07132926 100%); } .cover .background { object-position:58% center; } .pipeline { grid-template-columns:1fr 1fr; } .step { min-height:130px; padding:16px; } .step::after { display:none; } .step .n { margin-bottom:10px; } .island img { max-height:43vh; } .caption { bottom:115px; } .learn .points { gap:10px; } .learn .points p { font-size:18px; } .knowledge-card { max-height:34vh; padding:18px; } .knowledge-card .top { margin-bottom:10px; } .knowledge-card dl { margin-top:10px; } .knowledge-card dl div { grid-template-columns:80px 1fr; padding:7px 0; } .help { display:none; } }
-    @media (prefers-reduced-motion:reduce) { .slide,.progress span { transition:none; } }
+    @media (max-width:800px) { .slide { padding:28px; } .two,.learn { grid-template-columns:1fr; align-content:start; } .two .visual { max-height:40vh; } .shot.entry { max-height:39vh; } .cover::after { background:linear-gradient(180deg,#071329e8 0%,#0713298c 48%,#07132926 100%); } .cover .background { object-position:58% center; } .pipeline { grid-template-columns:1fr 1fr; } .step { min-height:130px; padding:16px; } .step::after { display:none; } .step .n { margin-bottom:10px; } .island img { max-height:43vh; } .caption { bottom:28px; } .learn .points { gap:10px; } .learn .points p { font-size:18px; } .knowledge-card { max-height:34vh; padding:18px; } .knowledge-card .top { margin-bottom:10px; } .knowledge-card dl { margin-top:10px; } .knowledge-card dl div { grid-template-columns:80px 1fr; padding:7px 0; } }
+    @media (prefers-reduced-motion:reduce) { .slide { transition:none; } }
   </style>
 </head>
 <body>
@@ -117,46 +107,29 @@
     <section class="slide close" aria-hidden="true" data-seconds="20" data-notes="Tobiishi makes a study group's materials easier to navigate, easier to trust, and easier to learn together. The island gives students a reason to return; the reviewed knowledge graph gives them a reason to rely on what they find. We are Tobiishi. Thank you.">
       <div><p class="eyebrow">The idea in one sentence</p><h2>A shared world for learning, grounded in <span class="gold">your course</span></h2><p class="tagline">Find the path. Check the evidence. Learn with your people.</p><p class="mark">TOBiiSHi</p></div>
     </section>
-    <p class="help">← → advance · N speaker notes · F fullscreen · R restart · Space pause timer</p>
-    <nav class="controls" aria-label="Presentation controls"><button id="prev" type="button" aria-label="Previous slide">←</button><button id="next" type="button" aria-label="Next slide">→</button><span class="counter" id="counter">1 / 6</span><div class="progress" aria-hidden="true"><span id="progress"></span></div><span class="clock" id="clock">00:00 / 03:00</span><button id="notes-button" type="button" aria-label="Toggle speaker notes" aria-expanded="false">N</button><button id="full" type="button" aria-label="Toggle fullscreen">⛶</button></nav>
     <aside id="notes" class="notes" hidden aria-live="polite"><h3>Speaker notes</h3><p class="time" id="note-time"></p><p id="note-text"></p><small>These notes are a future-state pitch script. Verify product claims before presenting it as a completed build.</small></aside>
   </main>
   <script>
     const slides = [...document.querySelectorAll('.slide')];
-    const total = slides.reduce((sum, slide) => sum + Number(slide.dataset.seconds), 0);
     const byId = id => document.getElementById(id);
     let current = 0;
-    let elapsed = 0;
-    let playing = true;
-    let lastTick = performance.now();
     function format(seconds) { const s = Math.floor(Math.max(0, seconds)); return `${String(Math.floor(s / 60)).padStart(2,'0')}:${String(s % 60).padStart(2,'0')}`; }
     function slideStart(index) { return slides.slice(0,index).reduce((sum, slide) => sum + Number(slide.dataset.seconds), 0); }
     function render() {
       slides.forEach((slide, index) => { const active = index === current; slide.classList.toggle('active',active); slide.setAttribute('aria-hidden',String(!active)); });
-      byId('counter').textContent = `${current + 1} / ${slides.length}`;
-      byId('prev').disabled = current === 0;
-      byId('next').disabled = current === slides.length - 1;
       byId('note-time').textContent = `${format(slideStart(current))}–${format(slideStart(current) + Number(slides[current].dataset.seconds))}`;
       byId('note-text').textContent = slides[current].dataset.notes;
-      byId('progress').style.width = `${100 * Math.min(elapsed,total) / total}%`;
-      byId('clock').textContent = `${format(elapsed)} / ${format(total)}`;
     }
-    function go(index) { if(index < 0 || index >= slides.length) return; current = index; elapsed = slideStart(index); render(); }
-    function toggleNotes() { const panel = byId('notes'); panel.hidden = !panel.hidden; byId('notes-button').setAttribute('aria-expanded',String(!panel.hidden)); }
-    byId('prev').addEventListener('click',() => go(current - 1));
-    byId('next').addEventListener('click',() => go(current + 1));
-    byId('notes-button').addEventListener('click',toggleNotes);
-    byId('full').addEventListener('click',() => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen());
+    function go(index) { if(index < 0 || index >= slides.length) return; current = index; render(); }
+    function toggleNotes() { const panel = byId('notes'); panel.hidden = !panel.hidden; }
     document.addEventListener('keydown',event => {
       if(['ArrowRight','PageDown','Enter'].includes(event.key)) { event.preventDefault(); go(current + 1); }
       else if(['ArrowLeft','PageUp'].includes(event.key)) { event.preventDefault(); go(current - 1); }
       else if(event.key.toLowerCase() === 'n') toggleNotes();
-      else if(event.key.toLowerCase() === 'f') byId('full').click();
+      else if(event.key.toLowerCase() === 'f') { if(document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen(); }
       else if(event.key.toLowerCase() === 'r') go(0);
-      else if(event.code === 'Space') { event.preventDefault(); playing = !playing; lastTick = performance.now(); }
     });
-    function tick(now) { if(playing) elapsed = Math.min(total,elapsed + (now - lastTick) / 1000); lastTick = now; byId('progress').style.width = `${100 * elapsed / total}%`; byId('clock').textContent = `${format(elapsed)} / ${format(total)}`; requestAnimationFrame(tick); }
-    render(); requestAnimationFrame(tick);
+    render();
   </script>
 </body>
 </html>
