@@ -365,13 +365,22 @@ body {
 
 .workspace-feedback { margin: 0 auto var(--s-5); width: min(90%, 70rem); }
 
+.landing:has(.map-layout) {
+  display: flex;
+  flex-direction: column;
+}
+
+.map-layout,
+.map-layout > div:not([hidden]) {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+
 .map-water {
   display: grid;
-  grid-template-rows: auto 1fr;
-  min-height: clamp(27rem, 70vh, 48rem);
+  min-height: 0;
   padding: clamp(1rem, 4vw, 2.5rem);
-  border: 1px solid light-dark(#bfd6e2, #284656);
-  border-radius: var(--r-card);
   background: light-dark(#dcecf3, #182f3d);
 }
 
