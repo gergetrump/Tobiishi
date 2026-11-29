@@ -481,3 +481,12 @@ Owner: Claude
 - Follow-up (fog look): zone fog is now billowy cream smoke (two drifting noise octaves, partly see-through with gaps, puff shading, warm beige by day and a dim cool blue-grey at night) in its own texture channel (G), separate from the sky-tinted map-border mist (R); the solid/veil zone split is gone (`veil` on MistZone is kept but ignored).
 - Follow-up (fog height): zone fog has a rolling top (noise-modulated, around y=3) so rooftops and tree tops poke out while ground and walls sink in, and it is denser towards the ground. Research (Google AI Mode and search results; not read in depth): stylized games usually fake volume with height fog, soft billboard particles or displaced cloud meshes rather than ray marching; a world-space height cutoff was the cheap one that fit our shader. Not done: soft depth-faded cloud meshes. Shared values in the mist shader must be `.toVar()` or compilation stalls.
 - Hex map: ribbon banner with the course title above each island (ui/CourseBanners.ts); tile tops now get absolute biome colours (lime/green/grey/sand shades per tile, beaches on the shore) via a top-face-only instance colour.
+
+## 2026-11-29 — Study material generation: lesson schema and source validator
+
+Owner: Claude (branch `feature/study-material-generation`, branched from `feature/hexmap-integration`)
+
+- Roadmap items 2 and 5: nothing yet turns published knowledge into lecture material. Added a closed lesson schema (`app/lesson_schemas.py`: sections anchored to source pages, terms defined before use, why / watch-out / exam-link callouts, self-contained questions, a short assessment) and `app/services/lessons.py`, which rejects a lesson whose citation points outside the course's uploaded pages or whose quote is not on the cited page. It reuses the existing `Citation` type and calls no model.
+- Generation is local for now: no shared AWS resources are used. Generated lessons are written outside the repository; only code, prompts and synthetic fixtures are committed.
+- Checks: new `tests/test_lessons.py` (5 tests, synthetic data) pass; the existing suite still passes (62 tests, 41 skipped as before) on Python 3.12 in a scratch virtualenv.
+- Open: lesson generation prompt and runner; review/publish wiring through the existing proposal flow; quality of Nova Lite output is untested (local generation uses a different model); exercise and exam processors.
