@@ -82,6 +82,8 @@ export default function AvatarLayer({ handle, input, api }: AvatarLayerProps) {
     let signature = "";
     const tick = () => {
       frame = requestAnimationFrame(tick);
+      // A page (Settings, profile, groups) covers the map and makes it inert: skip the projection and layout reads.
+      if (layer.current?.closest("[inert]")) return;
       // Zoomed out far, a wall of faces helps nobody (the engine hides its own badges at the same level).
       const far = handle.getZoom() > FAR_ZOOM ? "1" : "";
       const root = layer.current;
@@ -149,13 +151,14 @@ export default function AvatarLayer({ handle, input, api }: AvatarLayerProps) {
   useEffect(() => {
     if (!anyOpen) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
+      if (e.key !== "Escape" || layer.current?.closest("[inert]")) return;
       const key = selected ?? pinnedFan;
       setSelected(null);
       setPinnedFan(null);
       if (key) buttons.current.get(groupsRef.current.find(g => g.includes(key))?.[0] ?? key)?.focus({ preventScroll: true });
     };
     const onDown = (e: PointerEvent) => {
+      if (layer.current?.closest("[inert]")) return;
       if ((e.target as Element | null)?.closest?.("[data-av-item]")) return;
       setSelected(null);
       setPinnedFan(null);
