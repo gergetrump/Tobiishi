@@ -9,6 +9,11 @@ const H = 6.5;
 const PX = 1400;
 const FLOAT_ABOVE = 6;
 const SHOW_BELOW_ZOOM = 1.01;
+/** Member pin heads stand this high above the island at zoom 0 and 1 (Pins.ts: HEAD_Y x scale, hovered), and
+ * their DOM avatars reach `PIN_CLEAR_PX` screen pixels above the head; the banner floats above both. */
+const PIN_HEAD_NEAR = 1.3 * 0.9 * 1.22;
+const PIN_HEAD_FAR = 1.3 * 3.2 * 1.22;
+const PIN_CLEAR_PX = 70;
 const FONT = (px: number) => `700 ${px}px "Amatic SC", "Bradley Hand", "Segoe Print", "Marker Felt", cursive`;
 
 /** Curved ribbon with curled end tabs and the title written along its wave in dark brown. */
@@ -44,11 +49,20 @@ function drawBanner(title: string, index: number) {
   g.fill();
   g.lineWidth = 5; g.strokeStyle = "rgba(90,65,35,0.5)"; g.stroke();
   // text along the wave, each glyph rotated to the slope, widely spaced like the sketch
+  // shrink a long title down to a size that stays legible at default zoom, then cut it with an ellipsis
   let size = Math.floor(bh * 1.0);
-  const track = size * 0.08;
-  const measure = () => { g.font = FONT(size); return [...title].reduce((a, ch) => a + g.measureText(ch).width + track, 0) - track; };
-  while (measure() > (x1 - x0) * 0.86 && size > 30) size -= 4;
-  const total = measure();
+  const minSize = Math.floor(bh * 0.5);
+  const room = (x1 - x0) * 0.86;
+  const track = () => size * 0.08;
+  const measure = (text: string) => { g.font = FONT(size); return [...text].reduce((a, ch) => a + g.measureText(ch).width + track(), 0) - track(); };
+  while (measure(title) > room && size > minSize) size -= 4;
+  let chars = [...title.trim()];
+  if (measure(title) > room) {
+    while (chars.length > 1 && measure(chars.join("").trimEnd() + "…") > room) chars.pop();
+    chars = [...(chars.join("").trimEnd() + "…")];
+  }
+  title = chars.join("");
+  const total = measure(title);
   let x = w / 2 - total / 2;
   g.textAlign = "left"; g.textBaseline = "middle";
   // darker ink, plus a same-colour stroke to thicken the thin display face, over a light halo
@@ -64,7 +78,7 @@ function drawBanner(title: string, index: number) {
     g.strokeText(ch, 0, 0);
     g.fillText(ch, 0, 0);
     g.restore();
-    x += cw + track;
+    x += cw + track();
   }
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -72,7 +86,7 @@ function drawBanner(title: string, index: number) {
   return tex;
 }
 
-interface Banner { mesh: THREE.Mesh; base: THREE.Vector3; phase: number; sig: string }
+interface Banner { mesh: THREE.Mesh; base: THREE.Vector3; top: number; phase: number; sig: string }
 
 /** One ribbon banner floating above each course island, facing the camera, with the course title. */
 export class CourseBanners {
@@ -108,18 +122,24 @@ export class CourseBanners {
       const base = new THREE.Vector3(x / n, top + FLOAT_ABOVE + H / 2, z / n);
       mesh.position.copy(base);
       this.root.add(mesh);
-      this.items.push({ mesh, base, phase: i * 1.7, sig });
+      this.items.push({ mesh, base, top, phase: i * 1.7, sig });
     });
     this.drop(old);
   }
 
   private update() {
     const { view } = this.world;
+    const { camera, viewport } = this.ctx;
     const t = performance.now() / 1000;
     this.root.visible = view.zoom < SHOW_BELOW_ZOOM;
+    // world units per screen pixel, measured vertically at the focus distance (the camera looks down at `phi`)
+    const perPx = (2 * view.radius * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))) / Math.max(1, viewport.height) / Math.sin(view.phi);
+    const head = THREE.MathUtils.lerp(PIN_HEAD_NEAR, PIN_HEAD_FAR, view.zoom);
     for (const b of this.items) {
+      // keep the ribbon clear of the avatar pins: never lower than FLOAT_ABOVE, higher when zoomed out
+      const bottom = b.top + Math.max(FLOAT_ABOVE, head + PIN_CLEAR_PX * perPx);
       b.mesh.rotation.set(0, view.theta, Math.sin(t * 0.8 + b.phase) * 0.012);
-      b.mesh.position.y = b.base.y + Math.sin(t * 0.6 + b.phase) * 0.08;
+      b.mesh.position.y = bottom + H / 2 + Math.sin(t * 0.6 + b.phase) * 0.08;
     }
   }
 
