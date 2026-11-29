@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { api } from "../../api/client";
-import { LessonMath, MathText } from "./LessonMath";
+import { LessonMath, MathText, type TextDecorator } from "./LessonMath";
 
 export type Insight = {
   id: string;
@@ -40,10 +40,11 @@ export function useLessonInsights(groupId: string, topicId?: string) {
 
 type Annotation = { note: Insight; number: number };
 
-function AnnotatedText({ text, annotations, onOpen }: {
+function AnnotatedText({ text, annotations, onOpen, decorate }: {
   text: string;
   annotations: Annotation[];
   onOpen: (id: string) => void;
+  decorate?: TextDecorator;
 }) {
   const spans = annotations.flatMap(annotation => {
     const { quote } = annotation.note;
@@ -55,7 +56,7 @@ function AnnotatedText({ text, annotations, onOpen }: {
   const pieces = [];
   for (const span of spans) {
     if (span.start < offset) continue;
-    pieces.push(<MathText key={`text-${offset}`} text={text.slice(offset, span.start)} />);
+    pieces.push(<MathText key={`text-${offset}`} text={text.slice(offset, span.start)} decorate={decorate} />);
     pieces.push(
       <button type="button" key={span.note.id} className="annotation-highlight" data-tone={span.number % 3}
         onClick={() => onOpen(span.note.id)} aria-label={`Open note ${span.number}: ${span.note.quote}`}>
@@ -64,15 +65,21 @@ function AnnotatedText({ text, annotations, onOpen }: {
     );
     offset = span.end;
   }
-  pieces.push(<MathText key="tail" text={text.slice(offset)} />);
+  pieces.push(<MathText key="tail" text={text.slice(offset)} decorate={decorate} />);
   return pieces;
 }
 
-export function LessonTutor({ section, body, takeaway, equation, notes, ask }: {
+export function LessonTutor({ section, body, takeaway = "", equation, notes, ask, decorate, why, extras }: {
   section: string;
   body: string;
-  takeaway: string;
+  takeaway?: string;
   equation?: string;
+  /** Wraps glossary terms in body text. */
+  decorate?: TextDecorator;
+  /** Shown between the equation and the takeaway. */
+  why?: ReactNode;
+  /** Shown after the takeaway (callouts). */
+  extras?: ReactNode;
   notes: Insight[];
   ask: (section: string, quote: string, mode: Insight["mode"], question: string) => Promise<Insight>;
 }) {
@@ -161,7 +168,7 @@ export function LessonTutor({ section, body, takeaway, equation, notes, ask }: {
           event.preventDefault();
           openComposer(selected.quote);
         }}>
-        <p><AnnotatedText text={body} annotations={annotations} onOpen={openNote} /></p>
+        <p><AnnotatedText text={body} annotations={annotations} onOpen={openNote} decorate={decorate} /></p>
         {equation && (
           <div className={equationNotes.length ? "annotated-equation" : undefined}>
             <LessonMath latex={equation} display />
@@ -174,7 +181,9 @@ export function LessonTutor({ section, body, takeaway, equation, notes, ask }: {
             </div>
           </div>
         )}
-        <p className="lesson-takeaway"><AnnotatedText text={takeaway} annotations={annotations} onOpen={openNote} /></p>
+        {why}
+        {takeaway && <p className="lesson-takeaway"><AnnotatedText text={takeaway} annotations={annotations} onOpen={openNote} decorate={decorate} /></p>}
+        {extras}
         {sectionReferences.length > 0 && (
           <div className="equation-actions" aria-label="Section note references">
             {sectionReferences.map(({ note, number }) => (

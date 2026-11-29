@@ -3,21 +3,60 @@ import { api } from "../../api/client";
 import type { MapApi } from "../../map/api";
 import OwnerControls from "./OwnerControls";
 
-export type QuizQuestion = {
+type QuestionBase = {
   id: string;
   prompt: string;
+  explanation?: string;
+  /** Up to three nudges, revealed one at a time. */
+  hints?: string[];
+};
+
+export type McqQuestion = QuestionBase & {
+  kind?: "mcq";
   options: string[];
   correctIndex: number;
-  explanation: string;
+  /** Feedback for a specific wrong option. */
+  wrong?: { index: number; msg: string }[];
+};
+
+export type NumQuestion = QuestionBase & {
+  kind: "num";
+  answer: number;
+  /** Absolute tolerance, 0.01 when left out. */
+  tol?: number;
+  unit?: string;
+};
+
+export type QuizQuestion = McqQuestion | NumQuestion;
+
+export type LessonCallout = { kind: "example" | "trap" | "deeper" | "steps"; title?: string; body: string };
+
+export type LessonSectionData = {
+  title: string;
+  pages?: string;
+  body: string;
+  takeaway?: string;
+  equation?: string;
+  sourcePage?: number;
+  /** One lead line (<= 400 characters). */
+  gist?: string;
+  /** "Why it matters" note (<= 1200 characters). */
+  why?: string;
+  callouts?: LessonCallout[];
 };
 
 export type TopicLesson = {
   summary: string;
   sourceMaterialId?: string;
   sourcePage?: number;
-  sections: { title: string; pages: string; body: string; takeaway: string; equation?: string; sourcePage?: number }[];
-  check: { question: string; answer: string };
+  sections: LessonSectionData[];
+  check?: { question: string; answer: string };
   questions?: QuizQuestion[];
+  /** Reading goal in minutes. */
+  goalMinutes?: number;
+  /** TeX, shown as a strip above the sections. */
+  keyFormulas?: string[];
+  glossary?: Record<string, { text: string }>;
 };
 export type Topic = { id: string; name: string; lesson?: TopicLesson };
 export type Configuration = { name: string; description: string; topics: Topic[]; revision: number };

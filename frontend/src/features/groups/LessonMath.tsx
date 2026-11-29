@@ -37,10 +37,13 @@ export function plainMathLabel(text: string) {
 
 const mathPattern = /\\\[([\s\S]+?)\\\]|\\\(([\s\S]+?)\\\)|\$\$([\s\S]+?)\$\$|(?<!\\)\$([^\n$]+?)(?<!\\)\$|\x60\x60\x60(?:latex|tex|math)\s*([\s\S]+?)\x60\x60\x60|(\\begin\{([a-zA-Z*]+)\}[\s\S]+?\\end\{\7\})/g;
 
-function plainOrBareMath(text: string, key: number): ReactNode {
+/** Turns a stretch of plain (non-math) text into nodes, e.g. to wrap glossary terms. */
+export type TextDecorator = (plain: string, key: string) => ReactNode;
+
+function plainOrBareMath(text: string, key: number, decorate?: TextDecorator): ReactNode {
   if (text.includes("\n")) {
     return text.split(/(\n)/).map((line, index) => (
-      <Fragment key={`${key}-${index}`}>{line === "\n" ? line : plainOrBareMath(line, index)}</Fragment>
+      <Fragment key={`${key}-${index}`}>{line === "\n" ? line : plainOrBareMath(line, index, decorate)}</Fragment>
     ));
   }
   const trimmed = text.trim().replace(/^\x60([^\x60]+)\x60$/, "$1");
@@ -50,22 +53,22 @@ function plainOrBareMath(text: string, key: number): ReactNode {
       katex.renderToString(trimmed, { throwOnError: true, trust: false });
       return <LessonMath key={key} latex={trimmed} display />;
     } catch {
-      return text;
+      return decorate ? decorate(text, String(key)) : text;
     }
   }
-  return text;
+  return decorate ? decorate(text, String(key)) : text;
 }
 
-export function MathText({ text }: { text: string }) {
+export function MathText({ text, decorate }: { text: string; decorate?: TextDecorator }) {
   const pieces: ReactNode[] = [];
   let offset = 0;
   for (const match of text.matchAll(mathPattern)) {
     const start = match.index;
-    if (start > offset) pieces.push(plainOrBareMath(text.slice(offset, start), offset));
+    if (start > offset) pieces.push(plainOrBareMath(text.slice(offset, start), offset, decorate));
     const latex = match[1] ?? match[2] ?? match[3] ?? match[4] ?? match[5] ?? match[6];
     pieces.push(<LessonMath key={start} latex={latex} display={Boolean(match[1] ?? match[3] ?? match[5] ?? match[6])} />);
     offset = start + match[0].length;
   }
-  if (offset < text.length) pieces.push(plainOrBareMath(text.slice(offset), offset));
+  if (offset < text.length) pieces.push(plainOrBareMath(text.slice(offset), offset, decorate));
   return pieces;
 }

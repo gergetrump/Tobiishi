@@ -2,6 +2,8 @@ import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import LessonQuiz from "./LessonQuiz";
 import { LessonTutor, useLessonInsights } from "./LessonTutor";
 import type { Topic } from "./GroupConfiguration";
+import { Callout, KeyFormulas, useGlossary } from "./LessonRich";
+import { MathText } from "./LessonMath";
 
 const LessonSource = lazy(() => import("./LessonSource"));
 
@@ -64,6 +66,7 @@ export default function LessonReader({ groupId, groupName, topic, closeLabel, co
     sourceTrigger.current?.focus();
   }
 
+  const glossary = useGlossary(lesson?.glossary);
   const sourceId = lesson?.sourceMaterialId;
   const chapterPage = lesson?.sourcePage;
   const sourceOpen = Boolean(sourceId && sourcePages.length);
@@ -85,7 +88,7 @@ export default function LessonReader({ groupId, groupName, topic, closeLabel, co
             {sourceId && chapterPage ? (
               <button type="button" className="source-heading" title="Preview chapter source"
                 onClick={event => {
-                  const pages = citedPages(lesson?.sections.map(section => section.pages) ?? []);
+                  const pages = citedPages(lesson?.sections.flatMap(section => section.pages ? [section.pages] : []) ?? []);
                   showSource(pages.length ? pages : [chapterPage], event.currentTarget);
                 }}>{topic.name}</button>
             ) : topic.name}
@@ -93,6 +96,8 @@ export default function LessonReader({ groupId, groupName, topic, closeLabel, co
           {lesson ? (
             <div className="source-lesson">
               <p className="lesson-intro">{lesson.summary}</p>
+              {lesson.goalMinutes ? <p className="lesson-goal">Reading goal: ~{lesson.goalMinutes} min</p> : null}
+              {lesson.keyFormulas?.length ? <KeyFormulas formulas={lesson.keyFormulas} /> : null}
               {insights.error && <p role="alert">Saved AI notes could not load. {insights.error}</p>}
               <nav className="lesson-outline" aria-label="Lesson outline">
                 <ol>
@@ -112,26 +117,29 @@ export default function LessonReader({ groupId, groupName, topic, closeLabel, co
                   <h2>{sourceId && section.sourcePage ? (
                     <button type="button" className="source-heading" title="Preview this section’s source"
                       onClick={event => {
-                        const pages = citedPages([section.pages]);
+                        const pages = citedPages(section.pages ? [section.pages] : []);
                         showSource(pages.length ? pages : [section.sourcePage!], event.currentTarget);
                       }}>{section.title}</button>
                   ) : section.title}</h2>
-                  <p className="lesson-source">Lecture notes · pp. {section.pages}</p>
+                  {section.pages ? <p className="lesson-source">Lecture notes · pp. {section.pages}</p> : null}
+                  {section.gist ? <p className="lesson-gist"><MathText text={section.gist} /></p> : null}
                   <LessonTutor section={section.title} body={section.body} takeaway={section.takeaway}
-                    equation={section.equation} ask={insights.ask}
+                    equation={section.equation} ask={insights.ask} decorate={glossary}
+                    why={section.why ? <p className="lesson-why"><strong>Why it matters.</strong> <MathText text={section.why} decorate={glossary} /></p> : null}
+                    extras={section.callouts?.length ? section.callouts.map((callout, number) => <Callout key={number} callout={callout} decorate={glossary} />) : null}
                     notes={insights.notes.filter(note => note.section === section.title)} />
                 </section>
               ))}
               {lesson.questions?.length ? (
                 <LessonQuiz key={topic.id} questions={lesson.questions} />
-              ) : <section className="lesson-block lesson-check" aria-label="Self-check">
+              ) : lesson.check ? <section className="lesson-block lesson-check" aria-label="Self-check">
                 <h2>Self-check</h2>
                 <p>{lesson.check.question}</p>
                 <details>
                   <summary>Reveal answer</summary>
                   <p>{lesson.check.answer}</p>
                 </details>
-              </section>}
+              </section> : null}
             </div>
           ) : <p>Level content will appear here when the study engine is connected.</p>}
           {completion && (
