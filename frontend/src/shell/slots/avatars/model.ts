@@ -14,6 +14,12 @@ export interface PinModel {
   done: MapTopic[];
   /** Whole percent of the island's buildings completed. */
   percent: number;
+  /** Chapters that can be read (generated, or done by the viewer). */
+  available: number;
+  /** Average over the available chapters of (100 if the member completed it, else their reading percent); null without any. */
+  readingPercent: number | null;
+  /** Chapters the member started and has not completed, most read first (percent 1..99). */
+  partial: { topic: MapTopic; percent: number }[];
   /** The building the member stands on, or null for the arrival area / an unknown id. */
   last: MapTopic | null;
   islandTitle: string;
@@ -33,7 +39,14 @@ export function buildPins(input: MapInput): PinModel[] {
     const completed = new Set(member.completedTopicIds);
     const done = island.topics.filter(topic => completed.has(topic.id));
     const total = island.topics.length;
+    const readable = island.topics.filter(topic => topic.status === "generated" || topic.status === "done");
+    const chapter = (topic: MapTopic) => completed.has(topic.id) ? 100 : member.reading?.[topic.id] ?? 0;
+    const partial = readable.filter(topic => !completed.has(topic.id) && chapter(topic) > 0)
+      .map(topic => ({ topic, percent: chapter(topic) })).sort((a, b) => b.percent - a.percent);
     pins.push({
+      available: readable.length,
+      readingPercent: readable.length ? Math.round(readable.reduce((sum, topic) => sum + chapter(topic), 0) / readable.length) : null,
+      partial,
       key,
       member,
       total,

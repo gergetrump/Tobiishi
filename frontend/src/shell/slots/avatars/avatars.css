@@ -114,3 +114,4 @@
 @media (prefers-reduced-motion: reduce) {
   .av-layer .av-anchor, .av-layer[data-far="1"] .av-anchor:not(.av-open) { transition: none; }
 }
+.av-layer .av-partial { margin-bottom: 4px; }

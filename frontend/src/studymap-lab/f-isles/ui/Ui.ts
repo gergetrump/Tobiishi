@@ -276,7 +276,8 @@ export class Ui {
     x.setAttribute("aria-label", "Close");
     x.onclick = () => this.close();
     const h = el("h2", "", level.title);
-    const stateText = state === "locked" && this.lockedText ? this.lockedText : STATE_TEXT[state];
+    const stateText = state === "locked" && this.lockedText ? this.lockedText
+      : state === "learning" && pct > 0 ? `${STATE_TEXT[state]} \u00b7 ${Math.round(pct * 100)}%` : STATE_TEXT[state];
     const meta = el("div", "sm-meta", [level.kind === "topic" ? "Topic" : "Exercise", level.plannedMin ? `${level.plannedMin} min` : "", stateText].filter(Boolean).join(" · "));
     const sum = el("p", "", level.summary);
     const bar = el("div", "sm-bar");

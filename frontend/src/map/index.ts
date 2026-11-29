@@ -33,6 +33,7 @@ function lazyMockMapApi(): MapApi {
     getGenerationJob: (...args) => mock.then(api => api.getGenerationJob(...args)),
     getTopicLesson: (...args) => mock.then(api => api.getTopicLesson(...args)),
     markComplete: (...args) => mock.then(api => api.markComplete(...args)),
+    setReadingProgress: (...args) => mock.then(api => api.setReadingProgress(...args)),
     getProfile: () => mock.then(api => api.getProfile()),
     putProfile: (...args) => mock.then(api => api.putProfile(...args)),
     listGroups: () => mock.then(api => api.listGroups()),

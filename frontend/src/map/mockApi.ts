@@ -2,6 +2,7 @@
  * State persists in localStorage (`tobiishi.map-mock.v1`) when available; `?mockReset=1` starts from the seed again. */
 import { MOCK_COMMUNITY } from "./mockCommunity";
 import { fileError } from "../api/groupMaterials";
+import { cleanReading, readingProgress } from "./mapping";
 import type { LevelStatus, MapInput, MapIsland, MapMember, MapTopic } from "./contract";
 import type { TopicLesson } from "../features/groups/GroupConfiguration";
 import type { Insight } from "../features/groups/LessonTutor";
@@ -11,7 +12,7 @@ type BaseStatus = Exclude<LevelStatus, "done">;
 type MockTopic = Omit<MapTopic, "status"> & { status: BaseStatus };
 type MockIsland = { id: string; title: string; ownerId: string; topics: MockTopic[] };
 type MockPerson = { id: string; name: string; avatarUrl?: string };
-type MockMembership = { islandId: string; memberId: string; topicId: string | null; completed: string[] };
+type MockMembership = { islandId: string; memberId: string; topicId: string | null; completed: string[]; /** Reading percent per topic ID (the backend keeps the maximum). */ reading?: Record<string, number> };
 /** `failAt`: the simulated job fails once this much time has passed (see `generationFailure`). */
 type MockJob = { id: string; islandId: string; topicId: string; createdAt: number; failed?: string; failAt?: number };
 
@@ -98,12 +99,12 @@ function seed(): MockState {
     { id: "mock-user-tom", name: "Tom Becker" },
   ];
   const memberships: MockMembership[] = [
-    { islandId: "mock-analysis", memberId: me, topicId: "ana-t2", completed: ["ana-t1", "ana-t2"] },
+    { islandId: "mock-analysis", memberId: me, topicId: "ana-t2", completed: ["ana-t1", "ana-t2"], reading: { "ana-t4": 43 } },
     { islandId: "mock-analysis", memberId: "mock-user-lena", topicId: "ana-t4", completed: ["ana-t1", "ana-t2", "ana-t3", "ana-t4"] },
-    { islandId: "mock-analysis", memberId: "mock-user-tom", topicId: null, completed: [] },
-    { islandId: "mock-algorithms", memberId: me, topicId: "algo-t1", completed: ["algo-t1"] },
+    { islandId: "mock-analysis", memberId: "mock-user-tom", topicId: null, completed: [], reading: { "ana-t3": 30, "ana-t4": 60 } },
+    { islandId: "mock-algorithms", memberId: me, topicId: "algo-t1", completed: ["algo-t1"], reading: { "algo-t2": 60 } },
     { islandId: "mock-algorithms", memberId: "mock-user-lena", topicId: "algo-t4", completed: ["algo-t1", "algo-t2", "algo-t3", "algo-t4"] },
-    { islandId: "mock-algorithms", memberId: "mock-user-jonas", topicId: "algo-t2", completed: ["algo-t1", "algo-t2"] },
+    { islandId: "mock-algorithms", memberId: "mock-user-jonas", topicId: "algo-t2", completed: ["algo-t1", "algo-t2"], reading: { "algo-t3": 25, "algo-t4": 50 } },
     { islandId: "mock-algorithms", memberId: "mock-user-aylin", topicId: "algo-t2", completed: ["algo-t1", "algo-t2"] },
     { islandId: "mock-networks", memberId: me, topicId: null, completed: [] },
     { islandId: "mock-networks", memberId: "mock-user-jonas", topicId: "net-t1", completed: ["net-t1"] },
@@ -337,12 +338,10 @@ function load(storage: Storage | null, reset: boolean, newUser = false): MockSta
   };
 }
 
-function topicProgress(status: LevelStatus, index: number): MapTopic["progress"] {
+/** A done chapter keeps its demo quiz numbers; a generated one shows only the reading percent the user has reached. */
+function topicProgress(status: LevelStatus, index: number, reading: number): MapTopic["progress"] {
   if (status === "done") return { reading: 1, answered: 6, total: 6, firstTry: 4 + (index % 3), done: true };
-  if (status === "generated") {
-    const answered = index % 4;
-    return { reading: [0, 0.35, 0.7, 0.2][index % 4], answered, total: 6, firstTry: Math.max(0, answered - 1), done: false };
-  }
+  if (status === "generated" && reading > 0) return readingProgress(reading);
   return undefined;
 }
 
@@ -351,6 +350,8 @@ export function createMockMapApi(options: MockMapApiOptions = {}): MapApi & { re
   const reset = options.reset ?? (typeof location !== "undefined" && new URLSearchParams(location.search).get("mockReset") === "1");
   const generationMs = options.generationMs ?? 3000;
   const latencyMs = options.latencyMs ?? 120;
+  // `?mockReading=unavailable`: like a backend without the reading route (PUT answers 404, progress omits `reading`).
+  const readingUnavailable = typeof location !== "undefined" && new URLSearchParams(location.search).get("mockReading") === "unavailable";
   const urlFailure = typeof location === "undefined" ? null : new URLSearchParams(location.search).get("mockGeneration");
   const generationFailure = options.generationFailure !== undefined ? options.generationFailure
     : urlFailure === "fail" ? "first" : urlFailure === "unavailable" ? "unavailable" : null;
@@ -388,12 +389,13 @@ export function createMockMapApi(options: MockMapApiOptions = {}): MapApi & { re
 
   function snapshot(): MapInput {
     const mine = new Map(state.memberships.filter(row => row.memberId === state.me).map(row => [row.islandId, new Set(row.completed)]));
+    const myReading = new Map(state.memberships.filter(row => row.memberId === state.me).map(row => [row.islandId, row.reading ?? {}]));
     const islands: MapIsland[] = state.islands.map(item => ({
       id: item.id,
       title: item.title,
       topics: item.topics.map((topic, index) => {
         const status: LevelStatus = mine.get(item.id)?.has(topic.id) ? "done" : topic.status;
-        const progress = topicProgress(status, index);
+        const progress = topicProgress(status, index, readingUnavailable ? 0 : myReading.get(item.id)?.[topic.id] ?? 0);
         return progress ? { ...topic, status, progress } : { ...topic, status };
       }),
     }));
@@ -402,7 +404,11 @@ export function createMockMapApi(options: MockMapApiOptions = {}): MapApi & { re
       const person = row.memberId === state.me
         ? { id: state.me, name: myName(), avatarUrl: myPicture() }
         : state.people.find(item => item.id === row.memberId) ?? { id: row.memberId, name: "Study group member" };
-      return { ...person, islandId: row.islandId, topicId: row.topicId, completedTopicIds: [...row.completed] };
+      const reading = readingUnavailable ? {} : cleanReading(row.reading);
+      return {
+        ...person, islandId: row.islandId, topicId: row.topicId, completedTopicIds: [...row.completed],
+        ...(Object.keys(reading).length ? { reading } : {}),
+      };
     });
     return { islands, members };
   }
@@ -565,6 +571,18 @@ export function createMockMapApi(options: MockMapApiOptions = {}): MapApi & { re
       if (!row.completed.includes(topicId)) row.completed.push(topicId);
       // Like the backend's last_topic_id: the most recently completed topic.
       row.topicId = topicId;
+      emit();
+    },
+
+    async setReadingProgress(islandId, topicId, percent) {
+      const value = Math.min(100, Math.round(percent));
+      if (!Number.isFinite(value) || value <= 0) return;
+      if (readingUnavailable) return; // the older backend answers 404 and the client ignores it
+      const row = state.memberships.find(item => item.islandId === islandId && item.memberId === state.me);
+      if (!row || !island(islandId).topics.some(item => item.id === topicId)) return;
+      const reading = row.reading ??= {};
+      if (value <= (reading[topicId] ?? 0)) return; // monotonic, like the server
+      reading[topicId] = value;
       emit();
     },
 

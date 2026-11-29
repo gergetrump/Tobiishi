@@ -116,7 +116,7 @@ export default function JumpMenu({ handle, input, userId, onDiscover }: JumpMenu
                   <div className="edge-group-title" id={`${uid}-g-${s.key}`}>{s.title}</div>
                   {s.rows.map(row => {
                     const i = ++flat;
-                    const label = row.status ? `${row.label}, ${STATUS_LABEL[row.status]}` : row.hint ? `${row.label}, ${row.hint}` : row.label;
+                    const label = row.status ? `${row.label}, ${row.percent ? `${row.percent}% read` : STATUS_LABEL[row.status]}` : row.hint ? `${row.label}, ${row.hint}` : row.label;
                     return (
                       <div key={row.key} id={optionId(i)} role="option" aria-selected={i === active} aria-label={label}
                         className={`edge-opt edge-depth-${row.depth}${row.status ? ` edge-st-${row.status}` : ""}${i === active ? " is-active" : ""}`}
@@ -132,6 +132,8 @@ export default function JumpMenu({ handle, input, userId, onDiscover }: JumpMenu
                           {row.hint && <span className="edge-opt-hint">{row.hint}</span>}
                         </span>
                         {row.status === "fogged" && <span className="edge-opt-note">not generated yet</span>}
+                        {row.status === "done" && row.depth === 1 && <span className="edge-opt-note">Done</span>}
+                        {row.percent !== undefined && <span className="edge-opt-note">{row.percent}%</span>}
                       </div>
                     );
                   })}

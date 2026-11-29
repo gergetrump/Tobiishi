@@ -125,6 +125,7 @@
 .sb-panel-foot { margin-top: 1rem; padding-top: .75rem; border-top: 1px solid var(--sb-rule); }
 .sb-complete { display: grid; gap: 6px; }
 .sb-complete p { margin: 0; }
+.sb-hint { font-size: 0.85em; opacity: 0.8; }
 .sb-panel .katex-display { margin: 0; text-align: left; }
 .sb-panel .sb-rc-f .lesson-equation { overflow-x: auto; }
 

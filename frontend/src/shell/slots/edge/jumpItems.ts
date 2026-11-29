@@ -1,5 +1,6 @@
 /* Pure data for the jump-to menu: turns the map input into sections of rows and applies the filter. */
 import type { LevelStatus, MapInput, MapMember } from "../../../map/contract";
+import { chapterPercent } from "../../../map/mapping";
 
 export type JumpTarget =
   | { kind: "island"; islandId: string }
@@ -14,6 +15,8 @@ export interface JumpRow {
   target: JumpTarget;
   /** Topic rows: how far along the topic is; island rows: undefined. */
   status?: LevelStatus;
+  /** Topic rows of a chapter the user has started and not completed: reading percent 1..99. */
+  percent?: number;
   /** Topic rows are indented under their course. */
   depth: 0 | 1;
   member?: MapMember;
@@ -60,8 +63,10 @@ export function buildSections(input: MapInput, userId: string | undefined, rawQu
     const topics = island.topics.filter(t => !query || own || has(t.title, query));
     if (query && !own && topics.length === 0) continue;
     courses.push({ key: `i:${island.id}`, label: island.title, depth: 0, target: { kind: "island", islandId: island.id } });
+    const me = userId ? input.members.find(m => m.islandId === island.id && m.id === userId) : undefined;
     for (const t of topics) {
-      courses.push({ key: `t:${island.id}:${t.id}`, label: t.title, depth: 1, status: t.status,
+      const percent = t.status === "generated" ? chapterPercent(t, me) : 0;
+      courses.push({ key: `t:${island.id}:${t.id}`, label: t.title, depth: 1, status: t.status, ...(percent > 0 ? { percent } : {}),
         target: { kind: "topic", islandId: island.id, topicId: t.id } });
     }
   }

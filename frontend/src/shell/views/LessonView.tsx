@@ -1,7 +1,8 @@
 /* The lesson of a ready topic as a full page over the map. Loads the topic's lesson through the map API and records
  * "Mark complete" through it too, so the map (progress, done state, avatar) updates at once. Escape or Back returns to the map. */
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import LessonReader from "../../features/groups/LessonReader";
+import type { ReadingSync } from "../../features/groups/useReadingProgress";
 import type { MapApi, MapInput, TopicLessonData } from "../../map";
 
 export interface LessonViewProps {
@@ -20,7 +21,15 @@ export default function LessonView({ api, islandId, topicId, input, onClose }: L
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState("");
   const [savedDone, setSavedDone] = useState(false);
+  const [userId, setUserId] = useState<string>();
+  useEffect(() => { let live = true; api.currentUserId().then(id => { if (live) setUserId(id); }, () => undefined); return () => { live = false; }; }, [api]);
   const done = savedDone || input?.islands.find(island => island.id === islandId)?.topics.find(topic => topic.id === topicId)?.status === "done";
+
+  // The percent the map already has for this chapter (100 once completed); the reader merges it with its local one.
+  const known = done ? 100 : Math.round((input?.members.find(member => member.islandId === islandId && member.id === userId)?.reading?.[topicId] ?? 0));
+  const send = useMemo(() => (percent: number, options?: { keepalive?: boolean }) =>
+    api.setReadingProgress(islandId, topicId, percent, options), [api, islandId, topicId]);
+  const readingSync = useMemo<ReadingSync>(() => ({ known, send }), [known, send]);
 
   useEffect(() => {
     let live = true;
@@ -51,6 +60,7 @@ export default function LessonView({ api, islandId, topicId, input, onClose }: L
       {lesson ? (
         <LessonReader groupId={islandId} groupName={lesson.groupName} topic={lesson.topic} closeLabel="Back to map" tutor={api.mode === "real"}
           onClose={onClose}
+          readingSync={readingSync}
           completion={{ done, busy: saving, error: saveError, onComplete: () => void complete() }} />
       ) : (
         <div className="shell-page-bar">
