@@ -152,3 +152,5 @@
 .hero-backdrop[data-grown] .tbh-ui { visibility: hidden; }
 .hero-card .hero-card-title:focus,
 .hero-card .hero-card-title:focus-visible { outline: none; }
+
+.hero-loading.hero-notice { top: auto; bottom: 24px; transform: translateX(-50%); text-align: center; }

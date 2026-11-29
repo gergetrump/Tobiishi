@@ -7,7 +7,8 @@ The signed-in app around the hex map. `App.tsx` composes `auth/AuthFlow` (Cognit
 | File | Purpose | Owner |
 | --- | --- | --- |
 | `../auth/amplify.ts` | Amplify setup, titles, error table, `sessionClaims` | shell |
-| `../auth/AuthFlow.tsx` | Sign-in, sign-up, verify, reset, temporary password; renders the signed-in app | shell |
+| `../auth/AuthFlow.tsx` | Session and the sign-in logic; the screens are cards over the hero (`AuthCard`, `HeroAuth`); renders the signed-in app | shell |
+| `../auth/authClient.ts` | `AuthClient` seam (Amplify by default; dev-only mock `mockAuthClient.ts` for `?mock=1&auth=1`) | forms lane |
 | `AppShell.tsx` | Onboarding gate, map, pages over the map, Escape and focus return | shell |
 | `MapScreen.tsx` | Mounts `mountMap` full-viewport, feeds it from `createMapApi()`, loading / error / empty states, renders the slots | shell |
 | `useMapEvents.ts` | `useMapEvents(handle, cb, types?)`: the map's event bus for slots | shell |
@@ -19,7 +20,7 @@ The signed-in app around the hex map. `App.tsx` composes `auth/AuthFlow` (Cognit
 | `slots/DropZoneLayer.tsx` | Drag PDFs onto an island to add them to that course (scrim, island label, upload tray); files in `slots/dropzone/` | drop-zone lane |
 | `slots/MaterialPicker.tsx` | "Add files" control with the course's materials, for settings: `<MaterialPicker api={api} islands={input.islands} islandId?={id} />` | drop-zone lane |
 | `slots/GenerationLayer.tsx` | "Generate" on `known` topics, job progress | generation lane |
-| `slots/OnboardingFlow.tsx` | Steps before the map (placeholder: the existing profile form) | onboarding-forms lane |
+| `slots/OnboardingFlow.tsx` | Steps before the map over the hero: profile, PDFs, create or join a group (`../onboarding/`) | onboarding-forms lane |
 
 ## Slot contract
 
@@ -28,13 +29,13 @@ EdgeUi({ handle: MapHandle, input: MapInput, onOpenSettings(): void })
 AvatarLayer({ handle: MapHandle, input: MapInput })
 DropZoneLayer({ handle: MapHandle, input: MapInput, api: MapApi })
 GenerationLayer({ handle: MapHandle, input: MapInput, api: MapApi })
-OnboardingFlow({ claims: Claims, api: MapApi, hasInvite: boolean, onDone(): void })
+OnboardingFlow({ claims: Claims, api: MapApi, hasInvite: boolean, onDone(result?: { clearInvite?: boolean }): void, onSignOut?(): void, busy?: boolean })
 ```
 
 - `MapScreen` renders the four map slots only once the map is mounted, inside `.shell-layers` (`position: absolute; inset: 0; pointer-events: none`). Buttons, links and form controls inside it get `pointer-events: auto`; mark any other element that needs the pointer with `data-interactive`. The engine's own zoom buttons sit top right and its topic card bottom left; the cog is top left.
 - `handle` is replaced when the map remounts (e.g. after the last island is left and a new one appears); depend on it in effects. Subscribe to events with `useMapEvents`, never keep a handle in module state.
 - `input` is the data currently shown. Change data only through `api`; the API's `subscribe` delivers the new `MapInput` and `MapScreen` calls `handle.update()`. Do not call `handle.update()` from a slot.
-- `OnboardingFlow` calls `onDone()` once the profile is complete; until then the shell shows only the onboarding and a sign-out menu.
+- `OnboardingFlow` calls `onDone()` once the user has a name and a group (or skipped the group step); until then the shell shows only the onboarding. Returning users with both skip it. `?mock=1&auth=1` (dev builds) runs the sign-in and onboarding screens against an in-memory auth mock: confirm and reset code `123456`.
 - Pages over the map (settings, profile, study groups) are opened by the shell. Escape or "Back to map" returns to the map and focuses the element that opened the page.
 
 ## Rules for parallel lanes

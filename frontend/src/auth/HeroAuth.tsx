@@ -53,6 +53,10 @@ export function HeroAuth(props: Props) {
 
   if (!handle) return <p className="hero-loading" role="status">Loading…</p>;
   // Without the scene there are no hexes to pick: show the card straight away.
-  if (!failed && !grown) return null;
+  if (!failed && !grown) {
+    // Messages such as "You’re signed out." or "Your session expired." have no card to live in yet.
+    const message = props.error || props.notice;
+    return message ? <p className="hero-loading hero-notice" role={props.error ? "alert" : "status"}>{message}</p> : null;
+  }
   return <AuthCard {...props} onBack={failed ? undefined : back} />;
 }

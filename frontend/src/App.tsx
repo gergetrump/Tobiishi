@@ -18,10 +18,12 @@ export default function App() {
 
   if (mockSession) {
     return (
-      <main className="landing">
-        <AppShell subject={mockClaims.sub} claims={mockClaims} inviteToken="" clearInvite={() => {}} busy={false}
-          onSignOut={() => location.assign("/")} />
-      </main>
+      <HeroProvider>
+        <main className="landing">
+          <AppShell subject={mockClaims.sub} claims={mockClaims} inviteToken="" clearInvite={() => {}} busy={false}
+            onSignOut={() => location.assign("/")} />
+        </main>
+      </HeroProvider>
     );
   }
   if (!authReady) return null;
