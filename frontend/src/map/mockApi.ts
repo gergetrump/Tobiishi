@@ -151,11 +151,15 @@ function mockLesson(title: string): TopicLesson {
     sections: [
       { title: `What ${title} is about`, pages: "1-2", body: `First idea of ${title}. The mock has no source slides, so there is no source pane.`, takeaway: "Start from the definition." },
       { title: "A worked example", pages: "3", body: "Apply the definition to one small case before generalising.", takeaway: "Examples first, then the rule." },
+      { title: "Find the relative degree", pages: "4", body: "Differentiate the output until the input appears, for example with \\(L_g L_f^{r-1} h(x) \\neq 0\\) in the inline text.",
+        takeaway: "The number of derivatives is the relative degree.",
+        equation: "y^{(r)} = L_f^{r} h(x) + L_g L_f^{r-1} h(x)\\, u = \\frac{\\partial}{\\partial x}\\left(\\frac{\\partial h}{\\partial x} f(x)\\right) f(x) + \\frac{\\partial}{\\partial x}\\left(\\frac{\\partial h}{\\partial x} g(x)\\right) g(x)\\, u + \\sum_{i=1}^{n} \\alpha_i(x)\\, z_i^{2}" },
     ],
     check: { question: `State ${title} in one sentence.`, answer: "Any sentence that uses the definition." },
     questions: [
       { id: "q1", prompt: `Which statement fits ${title}?`, options: ["The first", "The second", "The third"], correctIndex: 1, explanation: "The second one follows from the definition." },
       { id: "q2", prompt: "Examples help because they…", options: ["replace the definition", "make the rule concrete", "shorten the lecture"], correctIndex: 1, explanation: "They make the rule concrete." },
+      { id: "q4", prompt: "Which expression is the relative degree condition?", options: ["\\(L_g L_f^{r-1} h(x) \\neq 0\\)", "\\(\\frac{\\partial h}{\\partial x} = 0\\)", "\\(\\dot{x} = f(x)\\)"], correctIndex: 0, explanation: "The input first appears after r derivatives." },
       { id: "q3", prompt: "Pick the odd one out.", options: ["A", "B", "C"], correctIndex: 2, explanation: "C is the odd one." },
     ],
   };

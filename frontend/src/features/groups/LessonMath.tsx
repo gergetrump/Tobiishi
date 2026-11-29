@@ -5,9 +5,34 @@ import "katex/dist/katex.min.css";
 export function LessonMath({ latex, display = false }: { latex: string; display?: boolean }) {
   const node = useRef<HTMLSpanElement>(null);
   useEffect(() => {
-    if (node.current) katex.render(latex, node.current, { displayMode: display, throwOnError: false, trust: false });
+    const element = node.current;
+    if (!element) return;
+    katex.render(latex, element, { displayMode: display, throwOnError: false, trust: false });
+    const scroller = element.querySelector<HTMLElement>(".katex-display");
+    if (!scroller || typeof ResizeObserver === "undefined") return;
+    // A display equation wider than its column scrolls sideways (see CSS); make that reachable with the keyboard too.
+    const measure = () => {
+      if (scroller.scrollWidth > scroller.clientWidth + 1) {
+        scroller.tabIndex = 0;
+        scroller.setAttribute("role", "group");
+        scroller.setAttribute("aria-label", "Equation (scrollable)");
+      } else {
+        scroller.removeAttribute("tabindex");
+        scroller.removeAttribute("role");
+        scroller.removeAttribute("aria-label");
+      }
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(scroller);
+    return () => observer.disconnect();
   }, [latex, display]);
   return <span className={display ? "lesson-equation" : undefined} ref={node} />;
+}
+
+/** The text a screen reader should announce for a piece of lesson text: math delimiters are dropped, the TeX source stays. */
+export function plainMathLabel(text: string) {
+  return text.replace(/\\[()[\]]|\$\$?/g, "").replace(/\s+/g, " ").trim();
 }
 
 const mathPattern = /\\\[([\s\S]+?)\\\]|\\\(([\s\S]+?)\\\)|\$\$([\s\S]+?)\$\$|(?<!\\)\$([^\n$]+?)(?<!\\)\$|\x60\x60\x60(?:latex|tex|math)\s*([\s\S]+?)\x60\x60\x60|(\\begin\{([a-zA-Z*]+)\}[\s\S]+?\\end\{\7\})/g;

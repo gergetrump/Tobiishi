@@ -961,9 +961,22 @@ body {
 
 .lesson-equation {
   display: block;
+  max-width: 100%;
   overflow-x: auto;
+  overflow-y: hidden;
   margin-block: var(--s-3);
 }
+
+.lesson-equation .katex-display {
+  max-width: 100%;
+  margin: 0;
+  padding-block: .25rem;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+
+.lesson-equation .katex-display > .katex { max-width: none; }
+.lesson-equation .katex-display:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 .lesson-quiz {
   display: grid;
