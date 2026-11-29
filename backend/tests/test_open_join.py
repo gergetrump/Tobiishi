@@ -271,3 +271,15 @@ class OpenJoinDatabaseTests(TestCase):
             conn.execute(sql.replace("INSERT INTO schema_revisions (revision) VALUES (12);", ""))
             opened = {n: conn.execute("SELECT open_join FROM study_groups WHERE id = %s", (g,)).fetchone()[0] for n, g in ids.items()}
         self.assertEqual(opened, {"Advanced Control": True, "advanced control": False, "Advanced Control 2": False})
+
+
+@skipUnless(os.getenv("TOBIISHI_TEST_DATABASE_URL"), "requires disposable PostgreSQL")
+class GroupCascadeSchemaTests(TestCase):
+    def test_every_foreign_key_cascades_so_group_delete_cannot_hit_an_fk_error(self):
+        import psycopg
+        from tests.graph_support import bootstrap
+        with psycopg.connect(bootstrap()) as conn:
+            rows = conn.execute(
+                "SELECT conrelid::regclass::text, conname FROM pg_constraint WHERE contype = 'f' AND confdeltype <> 'c'"
+            ).fetchall()
+        self.assertEqual(rows, [])
