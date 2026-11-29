@@ -28,7 +28,7 @@
     .coral { color:var(--coral); }
     .cover { grid-template-columns:1fr; align-content:start; overflow:hidden; }
     .cover .copy { position:relative; z-index:2; max-width:950px; }
-    .cover .hero { position:absolute; bottom:0; right:-1%; width:min(84vw,1450px); height:auto; max-height:77vh; object-fit:contain; object-position:bottom right; filter:drop-shadow(0 28px 30px #08142988); opacity:.96; }
+    .cover .hero { position:absolute; bottom:76px; right:2%; width:min(55vw,820px); height:auto; max-height:42vh; object-fit:contain; object-position:bottom right; filter:drop-shadow(0 28px 30px #08142988); opacity:.96; }
     .cover .lede { max-width:660px; }
     .two { grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr); align-items:center; }
     .two .copy { position:relative; z-index:2; }
@@ -76,7 +76,7 @@
     .notes p { margin:0 0 14px; }
     .notes .time { color:var(--gold); font-weight:800; }
     .help { position:absolute; left:clamp(24px,4vw,64px); bottom:76px; z-index:3; font-size:12px; color:#e8f1e6a6; letter-spacing:.04em; }
-    @media (max-width:800px) { .slide { padding:28px 28px 92px; } .two,.learn { grid-template-columns:1fr; align-content:start; } .two .visual { max-height:40vh; } .shot.entry { max-height:39vh; } .cover .hero { width:110vw; max-height:48vh; right:-18vw; } .pipeline { grid-template-columns:1fr 1fr; } .step { min-height:130px; padding:16px; } .step::after { display:none; } .step .n { margin-bottom:10px; } .island img { max-height:43vh; } .caption { bottom:115px; } .learn .visual { order:-1; } .learn .shot { max-height:34vh; } .help { display:none; } }
+    @media (max-width:800px) { .slide { padding:28px 28px 92px; } .two,.learn { grid-template-columns:1fr; align-content:start; } .two .visual { max-height:40vh; } .shot.entry { max-height:39vh; } .cover .hero { width:86vw; max-height:32vh; right:2%; bottom:85px; } .pipeline { grid-template-columns:1fr 1fr; } .step { min-height:130px; padding:16px; } .step::after { display:none; } .step .n { margin-bottom:10px; } .island img { max-height:43vh; } .caption { bottom:115px; } .learn .visual { order:-1; } .learn .shot { max-height:34vh; } .help { display:none; } }
     @media (prefers-reduced-motion:reduce) { .slide,.progress span { transition:none; } }
   </style>
 </head>

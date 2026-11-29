@@ -7,6 +7,7 @@ Owner: Codex
 - Built a standalone, offline HTML pitch deck with six timed slides, keyboard and fullscreen controls, a three-minute timer, and presenter notes. Used the three supplied island screenshots at sizes appropriate to their native resolution. The script describes the planned completed product, with a private presenter reminder to verify future-state claims before using it as a live-build pitch.
 - Files: `docs/judge-pitch/index.html`, `docs/judge-pitch/README.md`, `docs/judge-pitch/assets/`, `docs/worklog.md`.
 - Checks: parsed the HTML (six slides, 180 seconds, four image placements with valid local sources and alt text); checked the 335-word speaker script, inline JavaScript syntax, and Git whitespace. Browser visual review was unavailable because the local-file preview was blocked by browser URL policy. Open: verify the end-to-end roadmap features before presenting this future-state script as completed functionality.
+- Follow-up: reduced the cover image to at most 820 px wide on desktop and 86% of the viewport on mobile, with a lower placement to separate it from the opening text and avoid enlarging the screenshot. Rechecked CSS values and Git whitespace; visual review remains open.
 
 ## 2026-11-29 — Run CI without feature PR deployments
 
