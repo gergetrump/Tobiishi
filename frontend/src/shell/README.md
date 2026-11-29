@@ -46,4 +46,4 @@ Each lane edits only its own slot file(s) and new files it adds next to them (e.
 
 ## Running without a backend
 
-`?mock=1` uses the offline mock map API. Without `VITE_COGNITO_*` it also opens the shell with a local mock user (no sign-in). The existing profile and study-group screens still call the real backend and show "Sign in again to continue." in that mode. `?mock=1&mockReset=1` starts from the mock seed; mock changes persist in localStorage.
+`?mock=1` (dev builds only; production builds ignore it and do not contain the mock) uses the offline mock map API. Without `VITE_COGNITO_*` it also opens the shell with a local mock user (no sign-in). The existing profile and study-group screens still call the real backend and show "Sign in again to continue." in that mode. `?mock=1&mockReset=1` starts from the mock seed; mock changes persist in localStorage.

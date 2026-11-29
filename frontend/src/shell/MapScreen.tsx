@@ -142,7 +142,7 @@ export default function MapScreen({ api, active, reloadKey, onOpenSettings, onCr
         </div>
       )}
       {message && <div className="shell-map-message">{message}</div>}
-      {api.mode === "mock" && <span className="shell-mock-badge">Mock data</span>}
+      {import.meta.env.DEV && api.mode === "mock" && <span className="shell-mock-badge">Mock data</span>}
     </section>
   );
 }
