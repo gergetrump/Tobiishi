@@ -42,6 +42,8 @@ interface MapInput { islands; members; selectedIslandId?; interactive?; seed? }
 | `getTopicLesson(islandId, topicId)` | `GET /configuration`, the topic with its `lesson` (rejects when it has none). Feeds the lesson reader. |
 | `listPublicGroups()` | `GET /api/groups/public` → `[{id, name, description\|null, member_count, joined}]`. 404 or 501 (backend not deployed) rejects with `PublicGroupsUnavailable`; the UI shows "no public groups available yet". Non-members see only the member count. |
 | `leaveGroup(groupId)` | `POST /api/groups/{id}/leave` (204; 409 for the owner, 404 for a non-member). Deletes the leaver's progress and notes in that group; the UI confirms first. Reloads the map. |
+| `deleteGroup(groupId)` | `DELETE /api/groups/{id}` (204; owner only: 403 for a member who is not the owner, 404 for a missing group or non-member). Removes topics, progress, notes and memberships; uploaded files become inaccessible. 404/405/501 reject with `OwnerControlsUnavailable` ("Not available on this server yet."). Reloads the map. |
+| `setGroupOpen(groupId, open)` | `PUT /api/groups/{id}/open` with `{"open": true\|false}` (204; owner only, same errors and fallback). Lists or unlists the group in Discover for everyone; existing members stay. `StudyGroup.openJoin` mirrors `open_join` of `GET /api/groups` (absent counts as closed). |
 | `joinPublicGroup(groupId)` | `POST /api/groups/{id}/join` (204; 404 if not joinable), then the map reloads and the shell focuses the new island. |
 | `requestGeneration`, `getGenerationJob` | No backend. Reject with `NotImplementedInBackend` (`feature`, `proposedEndpoint`); the UI shows "not available yet". |
 | `markComplete(islandId, topicId)` | `PUT /api/groups/{id}/topics/{topic}/completion` (204). |
