@@ -55,7 +55,17 @@
     .step small { display:block; color:var(--muted); font-size:clamp(15px,1.35vw,20px); line-height:1.35; margin-top:12px; }
     .flow .takeaway { font-size:clamp(22px,2.25vw,34px); margin-top:30px; color:var(--gold); }
     .learn { grid-template-columns:1fr 1fr; align-items:center; }
-    .learn .shot { width:100%; max-height:70vh; }
+    .knowledge-card { width:min(100%,720px); max-height:70vh; overflow:auto; padding:clamp(22px,2.5vw,38px); border-radius:28px; background:#f5eed9; color:#17273b; box-shadow:0 28px 85px #06132699; }
+    .knowledge-card .top { display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:22px; font-size:clamp(12px,1vw,16px); font-weight:900; letter-spacing:.13em; }
+    .knowledge-card .kind { padding:8px 12px; border-radius:99px; background:#c4ece3; color:#194641; }
+    .knowledge-card .example { color:#506173; }
+    .knowledge-card h3 { margin:0 0 12px; font:600 clamp(30px,3vw,48px)/1.08 Georgia,serif; letter-spacing:-.035em; }
+    .knowledge-card .statement { margin:0 0 14px; color:#41536a; font-size:clamp(17px,1.35vw,22px); line-height:1.35; }
+    .knowledge-card .formula { padding:14px 18px; border-radius:14px; background:#e9e0cb; font:clamp(21px,1.8vw,29px)/1.2 Georgia,serif; text-align:center; }
+    .knowledge-card dl { display:grid; gap:0; margin:20px 0 0; }
+    .knowledge-card dl div { display:grid; grid-template-columns:110px 1fr; gap:12px; padding:13px 0; border-top:1px solid #84919866; }
+    .knowledge-card dt { color:#587077; font-size:clamp(12px,1vw,15px); font-weight:900; letter-spacing:.09em; text-transform:uppercase; }
+    .knowledge-card dd { margin:0; font-size:clamp(16px,1.25vw,20px); line-height:1.3; }
     .learn .points { display:grid; gap:28px; }
     .learn .points p { margin:0; padding-left:24px; border-left:3px solid var(--cyan); font-size:clamp(21px,2vw,31px); line-height:1.3; color:var(--muted); }
     .learn .points strong { color:var(--ink); }
@@ -76,7 +86,7 @@
     .notes p { margin:0 0 14px; }
     .notes .time { color:var(--gold); font-weight:800; }
     .help { position:absolute; left:clamp(24px,4vw,64px); bottom:76px; z-index:3; font-size:12px; color:#e8f1e6a6; letter-spacing:.04em; }
-    @media (max-width:800px) { .slide { padding:28px 28px 92px; } .two,.learn { grid-template-columns:1fr; align-content:start; } .two .visual { max-height:40vh; } .shot.entry { max-height:39vh; } .cover .hero { width:86vw; max-height:32vh; right:2%; bottom:85px; } .pipeline { grid-template-columns:1fr 1fr; } .step { min-height:130px; padding:16px; } .step::after { display:none; } .step .n { margin-bottom:10px; } .island img { max-height:43vh; } .caption { bottom:115px; } .learn .visual { order:-1; } .learn .shot { max-height:34vh; } .help { display:none; } }
+    @media (max-width:800px) { .slide { padding:28px 28px 92px; } .two,.learn { grid-template-columns:1fr; align-content:start; } .two .visual { max-height:40vh; } .shot.entry { max-height:39vh; } .cover .hero { width:86vw; max-height:32vh; right:2%; bottom:85px; } .pipeline { grid-template-columns:1fr 1fr; } .step { min-height:130px; padding:16px; } .step::after { display:none; } .step .n { margin-bottom:10px; } .island img { max-height:43vh; } .caption { bottom:115px; } .learn .points { gap:10px; } .learn .points p { font-size:18px; } .knowledge-card { max-height:34vh; padding:18px; } .knowledge-card .top { margin-bottom:10px; } .knowledge-card dl { margin-top:10px; } .knowledge-card dl div { grid-template-columns:80px 1fr; padding:7px 0; } .help { display:none; } }
     @media (prefers-reduced-motion:reduce) { .slide,.progress span { transition:none; } }
   </style>
 </head>
@@ -99,9 +109,9 @@
       <div class="pipeline" aria-label="Rolling course material to updated island"><div class="step"><span class="n">01 / INPUT</span><strong>Add material over time</strong><small>New lectures arrive week by week</small></div><div class="step"><span class="n">02 / AI</span><strong>Propose island changes</strong><small>Concepts, links, lessons, exercise placement</small></div><div class="step"><span class="n">03 / EVIDENCE</span><strong>Check sources</strong><small>Page citations and quote validation</small></div><div class="step"><span class="n">04 / GROUP</span><strong>Review and publish</strong><small>Approved knowledge and island update together</small></div></div>
       <p class="takeaway">The original material remains the source of truth.</p>
     </section>
-    <section class="slide learn" aria-hidden="true" data-seconds="35" data-notes="Inside a level, the theory is built from that topic's published knowledge items. Prerequisite links put the foundations first, then theorems and methods, examples, and exercise tasks. When a student asks a question in the website chat, Tobiishi gathers the level's items and follows the relevant graph links and source citations. The student's connected local AI client uses that context to answer in the same chat window, showing its working and pointing back to the course evidence.">
+    <section class="slide learn" aria-hidden="true" data-seconds="35" data-notes="A knowledge item is a small, sourced piece of the course. This illustrative theorem has its content, a prerequisite, a link to an example, and a citation to the original lecture. The level orders items like this by their prerequisite links. When a student asks a question, Tobiishi gathers the level's relevant items and source passages. Their connected local AI client answers in the website chat with citations and working.">
       <div><p class="eyebrow">04 / How level chat answers</p><h2>Start with <span class="accent">the level's knowledge</span></h2><div class="points"><p><strong>1. Order</strong> theory by prerequisites, then examples and tasks.</p><p><strong>2. Gather</strong> connected graph items and cited source pages.</p><p><strong>3. Answer</strong> in Tobiishi's chat using your local AI client.</p></div></div>
-      <div class="visual"><img class="shot" src="assets/course-island.png" alt="A compact course island rising from the sea"></div>
+      <div class="visual"><article class="knowledge-card" aria-label="Illustrative knowledge item"><div class="top"><span class="kind">THEOREM</span><span class="example">ILLUSTRATIVE KNOWLEDGE ITEM</span></div><h3>Bayes' theorem</h3><p class="statement">How new evidence changes the probability of a hypothesis.</p><div class="formula">P(A | B) = P(B | A) × P(A) / P(B)</div><dl><div><dt>Requires</dt><dd>Conditional probability</dd></div><div><dt>Used by</dt><dd>Diagnostic test example</dd></div><div><dt>Source</dt><dd>Original lecture · cited page and passage</dd></div></dl></article></div>
     </section>
     <section class="slide close" aria-hidden="true" data-seconds="20" data-notes="Tobiishi makes a study group's materials easier to navigate, easier to trust, and easier to learn together. The island gives students a reason to return; the reviewed knowledge graph gives them a reason to rely on what they find. We are Tobiishi. Thank you.">
       <div><p class="eyebrow">The idea in one sentence</p><h2>A shared world for learning, grounded in <span class="gold">your course</span></h2><p class="tagline">Find the path. Check the evidence. Learn with your people.</p><p class="mark">TOBiiSHi</p></div>

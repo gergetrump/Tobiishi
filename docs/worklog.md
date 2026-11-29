@@ -8,6 +8,7 @@ Owner: Codex
 - Updated the three-minute judge deck and the project submission Page to match. Updated the roadmap, project summary, and architecture summary so future work follows the same product goal.
 - Files: `AGENTS.md`, `README.md`, `ROADMAP.md`, `docs/objective-knowledge-graph.md`, `docs/judge-pitch/index.html`, `docs/worklog.md`.
 - Checks: reviewed the roadmap, project summary, and graph summary together; old MVP MCP and server-chat claims were absent from these documents. The HTML parsed as six slides totaling 180 seconds with 358 speaker words; inline JavaScript syntax and Git whitespace checks passed. Open: choose and validate a supported local AI client, website-to-client connection, and account/subscription compatibility before implementation.
+- Follow-up: replaced the chat slide's island screenshot with a clearly labeled illustrative knowledge item showing kind, title, content, prerequisite link, related example, and source citation. This makes the graph's stored unit visible without using private course content. Removed the unused screenshot copy. Rechecked six slides, 180 seconds, 351 speaker words, image references and alt text, JavaScript syntax, and Git whitespace; visual browser review remains open.
 
 ## 2026-11-29 — Create three-minute judge presentation
 
