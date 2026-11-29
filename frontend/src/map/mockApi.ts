@@ -219,9 +219,44 @@ function richMockLesson(): TopicLesson {
   };
 }
 
+// ---- Mock lesson with symbol-keyed glossary entries (hover cards on formula symbols). Dummy content. ----
+function symbolMockLesson(): TopicLesson {
+  return {
+    summary: "A series adds the terms \\(a_i\\) of a sequence. The partial sum \\(S_n\\) adds the first \\(n\\) terms, and a geometric series has a constant ratio \\(r\\). This is sample content from the offline mock.",
+    goalMinutes: 8,
+    keyFormulas: ["S_n = \\sum_{i=1}^{n} a_i", "\\sum_{i=0}^{\\infty} r^i = \\frac{1}{1-r} \\quad (|r| < 1)", "|S_n - S| < \\varepsilon \\text{ for all } n \\ge N"],
+    glossary: {
+      "S_n": { text: "The partial sum of the first \\(n\\) terms: \\(S_n = a_1 + \\dots + a_n\\)." },
+      "a_i": { text: "The \\(i\\)-th term of the sequence that is being added up." },
+      "r": { text: "The ratio between two consecutive terms of a geometric series." },
+      "\\varepsilon": { text: "A small positive tolerance: how close the partial sums must get to the limit." },
+      "N": { text: "An index after which every partial sum stays within the tolerance." },
+      "convergence": { text: "The partial sums approach one finite number as more terms are added." },
+      "partial sum": { text: "The sum of only the first few terms of a series." },
+    },
+    sections: [
+      { title: "Partial sums", body: "Adding the first \\(n\\) terms gives the partial sum \\(S_n\\). A series shows convergence when the partial sum settles down.",
+        gist: "A series is the limit of its partial sums.",
+        equation: "S_n = \\sum_{i=1}^{n} a_i = a_1 + a_2 + \\dots + a_n",
+        takeaway: "Every question about a series is a question about \\(S_n\\).",
+        callouts: [{ kind: "example", title: "Four terms", body: "With \\(a_i = 1/2^i\\) the partial sum is \\(S_4 = 1/2 + 1/4 + 1/8 + 1/16 = 15/16\\)." }] },
+      { title: "The geometric series", body: "If each term is the previous one times \\(r\\), the partial sum has a closed form. For \\(|r| < 1\\) the series has convergence to \\(1/(1-r)\\).",
+        equation: "S_n = \\sum_{i=0}^{n-1} r^i = \\frac{1 - r^n}{1 - r}, \\qquad \\lim_{n \\to \\infty} S_n = \\frac{1}{1-r}",
+        takeaway: "Only a ratio with \\(|r| < 1\\) gives a finite sum." },
+      { title: "A deliberately very long section title that keeps going so that the outline row has to wrap onto several lines without breaking the layout of the rail or the panel", body: "Short body text for the long title. The tolerance \\(\\varepsilon\\) and the index \\(N\\) are the two numbers of the definition of convergence.", takeaway: "Long titles wrap." },
+    ],
+    questions: [
+      { id: "s1", prompt: "For which ratios \\(r\\) does the geometric series have a finite sum?", options: ["Only r = 0", "All r with |r| < 1", "All positive r"], correctIndex: 1, explanation: "It needs |r| < 1." },
+      { id: "s2", prompt: "What is \\(S_2\\) for the terms 3 and 4?", options: ["3", "7", "12"], correctIndex: 1, explanation: "3 + 4 = 7." },
+    ],
+  };
+}
+// ---- end of the symbol-keyed mock lesson ----
+
 /** The mock's lesson for a topic, in the shape the real lesson reader renders (`topic.lesson` of the configuration). */
 function mockLesson(title: string): TopicLesson {
   if (title === "Sorting") return richMockLesson();
+  if (title === "Series") return symbolMockLesson();
   return {
     summary: `A short, sourced walk through ${title}. This is sample content from the offline mock.`,
     sections: [
