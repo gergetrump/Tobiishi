@@ -2,14 +2,15 @@
  * State persists in localStorage (`tobiishi.map-mock.v1`) when available; `?mockReset=1` starts from the seed again. */
 import { fileError } from "../api/groupMaterials";
 import type { LevelStatus, MapInput, MapIsland, MapMember, MapTopic } from "./contract";
-import type { GenerationJob, MapApi, MapProfile, MaterialKind, MaterialSummary, StudyGroup } from "./api";
+import { NotImplementedInBackend, type GenerationJob, type MapApi, type MapProfile, type MaterialKind, type MaterialSummary, type StudyGroup } from "./api";
 
 type BaseStatus = Exclude<LevelStatus, "done">;
 type MockTopic = Omit<MapTopic, "status"> & { status: BaseStatus };
 type MockIsland = { id: string; title: string; ownerId: string; topics: MockTopic[] };
 type MockPerson = { id: string; name: string; avatarUrl?: string };
 type MockMembership = { islandId: string; memberId: string; topicId: string | null; completed: string[] };
-type MockJob = { id: string; islandId: string; topicId: string; createdAt: number; failed?: string };
+/** `failAt`: the simulated job fails once this much time has passed (see `generationFailure`). */
+type MockJob = { id: string; islandId: string; topicId: string; createdAt: number; failed?: string; failAt?: number };
 
 interface MockState {
   version: 1;
@@ -34,6 +35,11 @@ export interface MockMapApiOptions {
   generationMs?: number;
   /** Simulated request latency. */
   latencyMs?: number;
+  /**
+   * Demo of the error paths of generation. "first": the first job of each topic fails halfway (a retry succeeds);
+   * "unavailable": `requestGeneration` rejects like the real backend does today. Defaults to `?mockGeneration=`.
+   */
+  generationFailure?: "first" | "unavailable" | null;
 }
 
 const storageKey = "tobiishi.map-mock.v1";
@@ -152,6 +158,9 @@ export function createMockMapApi(options: MockMapApiOptions = {}): MapApi & { re
   const reset = options.reset ?? (typeof location !== "undefined" && new URLSearchParams(location.search).get("mockReset") === "1");
   const generationMs = options.generationMs ?? 3000;
   const latencyMs = options.latencyMs ?? 120;
+  const urlFailure = typeof location === "undefined" ? null : new URLSearchParams(location.search).get("mockGeneration");
+  const generationFailure = options.generationFailure !== undefined ? options.generationFailure
+    : urlFailure === "fail" ? "first" : urlFailure === "unavailable" ? "unavailable" : null;
   let state = load(storage, reset);
   const listeners = new Set<(input: MapInput) => void>();
 
@@ -219,6 +228,7 @@ export function createMockMapApi(options: MockMapApiOptions = {}): MapApi & { re
   function jobView(job: MockJob): GenerationJob {
     const elapsed = Date.now() - job.createdAt;
     const base = { id: job.id, islandId: job.islandId, topicId: job.topicId };
+    if (job.failAt !== undefined && elapsed >= job.failAt) job.failed ??= "The generator stopped before it finished (simulated failure).";
     if (job.failed) return { ...base, status: "failed", error: job.failed };
     if (elapsed >= generationMs) return { ...base, status: "succeeded", progress: 1 };
     if (elapsed < Math.min(300, generationMs / 4)) return { ...base, status: "queued", progress: 0 };
@@ -299,6 +309,9 @@ export function createMockMapApi(options: MockMapApiOptions = {}): MapApi & { re
 
     async requestGeneration(islandId, topicId) {
       await wait();
+      if (generationFailure === "unavailable") {
+        throw new NotImplementedInBackend("Topic generation", "POST /api/groups/{group_id}/topics/{topic_id}/generate");
+      }
       const topic = island(islandId).topics.find(item => item.id === topicId);
       if (!topic) throw new Error("Topic not found.");
       if (!state.memberships.some(row => row.islandId === islandId && row.memberId === state.me)) {
@@ -308,7 +321,9 @@ export function createMockMapApi(options: MockMapApiOptions = {}): MapApi & { re
         && ["queued", "running"].includes(jobView(job).status));
       if (pending) return jobView(pending);
       if (topic.status === "generated") throw new Error("This topic has already been generated.");
+      const firstForTopic = !Object.values(state.jobs).some(job => job.islandId === islandId && job.topicId === topicId);
       const job: MockJob = { id: newId("job"), islandId, topicId, createdAt: Date.now() };
+      if (generationFailure === "first" && firstForTopic) job.failAt = generationMs / 2;
       state.jobs[job.id] = job;
       save();
       setTimeout(() => { if (settleJobs()) emit(); }, generationMs + 20);
