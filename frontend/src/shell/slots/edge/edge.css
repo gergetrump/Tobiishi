@@ -1,0 +1,150 @@
+/* Edge UI: jump-to trigger and panel. Cream tokens from shell/theme.css. Two-class selectors beat `.landing button`. */
+.shell-layers .edge-jump-btn {
+  position: absolute;
+  top: var(--map-edge);
+  left: calc(var(--map-edge) + var(--map-ctl-size) + 8px);
+  display: grid;
+  place-items: center;
+  width: var(--map-ctl-size);
+  height: var(--map-ctl-size);
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--map-cream-2) 92%, transparent);
+  box-shadow: var(--map-shadow-ctl);
+  color: var(--map-ink);
+  cursor: pointer;
+}
+.shell-layers .edge-jump-btn:hover:not(:disabled),
+.shell-layers .edge-jump-btn[aria-expanded="true"] { background: var(--map-cream); }
+.shell-layers .edge-jump-btn:focus-visible,
+.shell-layers .edge-close:focus-visible { outline: 2px solid var(--map-accent); outline-offset: 2px; }
+
+.edge-scrim { position: absolute; inset: 0; }
+
+.edge-panel {
+  position: absolute;
+  top: calc(var(--map-edge) + var(--map-ctl-size) + 8px);
+  left: var(--map-edge);
+  display: flex;
+  flex-direction: column;
+  width: min(22rem, calc(100% - 2 * var(--map-edge)));
+  max-height: calc(100% - 2 * var(--map-edge) - var(--map-ctl-size) - 8px);
+  overflow: hidden;
+  border-radius: var(--map-r-card);
+  background: var(--map-cream);
+  box-shadow: var(--map-shadow);
+  color: var(--map-ink);
+  font-family: var(--map-font-ui);
+  font-size: 14px;
+  transform-origin: top left;
+  animation: edge-pop .16s ease-out;
+}
+
+.edge-panel-head {
+  display: flex;
+  gap: 8px;
+  padding: 10px;
+  border-bottom: 1px solid var(--map-rule);
+}
+
+.shell-layers .edge-search {
+  flex: 1;
+  min-width: 0;
+  height: 36px;
+  padding: 0 10px;
+  border: 1px solid var(--map-rule);
+  border-radius: 8px;
+  background: var(--map-cream-2);
+  color: var(--map-ink);
+  font: inherit;
+}
+.shell-layers .edge-search:focus-visible { outline: 2px solid var(--map-accent); outline-offset: 1px; }
+
+.shell-layers .edge-close {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--map-ink-2);
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+}
+.shell-layers .edge-close:hover:not(:disabled) { background: var(--map-track); }
+
+.edge-list { overflow-y: auto; overscroll-behavior: contain; padding: 4px 6px 8px; }
+
+.edge-group-title {
+  padding: 10px 8px 4px;
+  color: var(--map-ink-2);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+
+.edge-opt {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.edge-opt.is-active { background: var(--map-track); }
+.edge-depth-1 { margin-left: 14px; min-height: 32px; font-size: 13px; }
+.edge-opt-text { display: grid; flex: 1; min-width: 0; }
+.edge-opt-label, .edge-opt-hint { overflow-wrap: anywhere; }
+.edge-opt-hint { color: var(--map-ink-2); font-size: 12px; }
+.edge-opt-note { flex: none; color: var(--map-ink-2); font-size: 11px; font-style: italic; white-space: nowrap; }
+.edge-depth-0:not(.edge-st-done):not(.edge-st-known):not(.edge-st-generated):not(.edge-st-fogged) .edge-opt-label { font-weight: 600; }
+.edge-st-fogged { opacity: .55; }
+.edge-glyph { flex: none; width: 16px; text-align: center; color: var(--map-ink-2); }
+.edge-glyph-done { color: var(--map-ok); font-weight: 700; }
+.edge-glyph-generated { color: var(--map-accent); }
+.edge-avatar {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  overflow: hidden;
+  border-radius: 50%;
+  background: var(--map-rule);
+  color: var(--map-ink);
+  font-size: 11px;
+  font-weight: 600;
+}
+.edge-avatar img { width: 100%; height: 100%; object-fit: cover; }
+.edge-empty { margin: 0; padding: 16px 10px; color: var(--map-ink-2); text-align: center; }
+
+@keyframes edge-pop { from { opacity: 0; transform: translateY(-6px) scale(.97); } }
+@keyframes edge-sheet { from { transform: translateY(100%); } }
+
+/* Narrow screens: bottom sheet over a dimmed map (the engine's level card and zoom buttons are covered only while it is open). */
+@media (max-width: 640px) {
+  .edge-scrim { background: var(--map-scrim); }
+  .edge-panel {
+    top: auto;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    width: auto;
+    max-height: 70%;
+    border-radius: var(--map-r-card) var(--map-r-card) 0 0;
+    transform-origin: bottom;
+    animation: edge-sheet .2s ease-out;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .edge-panel { animation: none; }
+}

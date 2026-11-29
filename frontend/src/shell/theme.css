@@ -21,3 +21,31 @@
   --map-font-text: "Newsreader Variable", "Iowan Old Style", Georgia, serif;
   --map-edge: 16px;
 }
+
+/* edge-ui lane: settings page polish (cream card look, matches the map's own cards). */
+.shell-settings.workspace-panel {
+  max-width: 40rem;
+  border-color: var(--map-rule);
+  background: var(--map-cream);
+  color: var(--map-ink);
+}
+.shell-settings h1 { margin-top: 0; font-family: var(--map-font-text); }
+.shell-settings h2 { margin: 0 0 .25rem; font-size: 1.05rem; }
+.shell-settings section > p { margin: .25rem 0; color: var(--map-ink-2); overflow-wrap: anywhere; }
+.shell-settings .settings-identity { color: var(--map-ink); font-weight: 600; }
+.shell-settings .auth-actions { margin-top: .75rem; }
+.shell-settings .auth-actions button,
+.shell-settings .panel-controls button[type="button"] {
+  border-color: var(--map-rule);
+  background: var(--map-cream-2);
+  color: var(--map-ink);
+  white-space: normal;
+}
+.shell-settings .auth-actions button:hover:not(:disabled),
+.shell-settings .panel-controls button[type="button"]:hover:not(:disabled) { background: var(--map-track); }
+.shell-settings .auth-actions .settings-signout { color: var(--map-accent); }
+.shell-settings section + section { border-top-color: var(--map-rule); }
+@media (prefers-reduced-motion: no-preference) {
+  .shell-settings.workspace-panel { animation: settings-in .18s ease-out; }
+}
+@keyframes settings-in { from { opacity: 0; transform: translateY(8px); } }

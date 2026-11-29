@@ -23,17 +23,23 @@ export default function SettingsView({ claims, busy, onOpen, onClose, onSignOut 
         </div>
         <h1 id="settings-title" tabIndex={-1}>Settings</h1>
 
-        <section aria-labelledby="settings-account">
-          <h2 id="settings-account">Account</h2>
-          <p>{identity}</p>
+        <section aria-labelledby="settings-profile">
+          <h2 id="settings-profile">Profile</h2>
+          <p>Your name and picture, as other group members see them.</p>
           <div className="auth-actions">
             <button type="button" onClick={() => onOpen("profile")}>Your profile</button>
           </div>
         </section>
 
+        <section aria-labelledby="settings-account">
+          <h2 id="settings-account">Account</h2>
+          <p>Signed in as</p>
+          <p className="settings-identity">{identity}</p>
+        </section>
+
         <section aria-labelledby="settings-groups">
           <h2 id="settings-groups">Study groups</h2>
-          <p>Members, file storage, topics and invite links of each group.</p>
+          <p>Each study group is one course and one island. Manage members, materials and invite links, or add a group.</p>
           <div className="auth-actions">
             <button type="button" onClick={() => onOpen("groups")}>Manage study groups</button>
             <button type="button" onClick={() => onOpen("create")}>Create study group</button>
@@ -42,9 +48,9 @@ export default function SettingsView({ claims, busy, onOpen, onClose, onSignOut 
         </section>
 
         <section aria-labelledby="settings-session">
-          <h2 id="settings-session">Session</h2>
+          <h2 id="settings-session">Sign out</h2>
           <div className="auth-actions">
-            <button type="button" disabled={busy} onClick={onSignOut}>Sign out</button>
+            <button type="button" className="settings-signout" disabled={busy} onClick={onSignOut}>Sign out</button>
           </div>
         </section>
       </div>
