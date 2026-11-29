@@ -237,3 +237,12 @@ Owner: Claude
 
 - Follow-up 2 (same day): ring ends are flat (cut across the band, outlined on the track) instead of rounded. The glow is a separate additive, non-depth-tested pass measured from the filled part only, so it wraps around the leading end, falls off cubically (no visible edge) and bleeds past the house wall instead of being hard-clipped by it; the solid band stays depth-tested and its leading end fades softly. Badge numbers: bigger badge and glyph, bolder stroke, smooth alpha edges instead of a hard cutoff (the stair-stepped look); label canvas 160 px high, titles capped at 30 characters.
 - Follow-up 3: the glow pass is depth-tested again so it no longer shows through houses (it ends at the house silhouette).
+
+## 2026-11-29 — Hex map: restore the earlier, denser fog
+
+Owner: Claude
+
+- Cherry-picked only 9803b09 ("local zone mist from the first version") from `feature/hexmap-isles-fog`: the older `Mist.ts` (solid zones plus drifting veil zones), no per-surface `mistAmount` in `DefaultMaterial`, `Roads`, `Seabed`, `Tiles`, `Water`, and the old example fog zones. The tile colour code in `Tiles.ts` was kept.
+- Adapted to `applyFog`: `MistZone` and `MapData.fogZones` get `peak` and `core` back; zones are now radius 15, peak 1, core 0.6, and the blurred zone density goes through `smoothstep(0, 0.85, d)` in `Mist.setHexRegion`, so fogged ground reads as a soft, nearly opaque bank that still fades out at its edge and overlapping zones merge into one bank.
+- Checks: headless Chrome with WebGPU, `?courses=5&seed=7`, screenshots at fog 0, 25, 45, 80 percent by day and at 45 percent by night; the fog slider updates the mist live. Strict type check not run (no tsconfig in the checkout).
+- Open: at night the mist stays a bright grey patch (haze is sky mixed 30 percent towards white); a night-dependent dimming was not done.

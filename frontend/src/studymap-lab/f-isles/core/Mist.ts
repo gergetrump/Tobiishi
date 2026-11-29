@@ -9,6 +9,10 @@ export interface MistZone {
   radius: number;
   /** A shifting veil instead of solid mist: thinner, with drifting gaps that let the ground show through. */
   veil?: boolean;
+  /** Densest the mist gets inside the zone, 0..1 (default 1). */
+  peak?: number;
+  /** Fraction of the radius that stays at full density before it thins out (default 0.45). */
+  core?: number;
 }
 
 const SIZE = 256;
@@ -79,7 +83,7 @@ export class Mist {
         let zoneMist = 0, veil = 0;
         for (const zone of zones) {
           const d = Math.hypot(x - zone.x, z - zone.z);
-          const m = 1 - smoothstep(zone.radius * 0.45, zone.radius, d);
+          const m = (1 - smoothstep((zone.core ?? 0.45) * zone.radius, zone.radius, d)) * (zone.peak ?? 1);
           if (zone.veil) veil = Math.max(veil, m);
           else zoneMist = Math.max(zoneMist, m);
         }
@@ -91,7 +95,7 @@ export class Mist {
     const softZones = boxBlur(boxBlur(rawZones, SIZE, 3), SIZE, 3);
     const softVeil = boxBlur(boxBlur(rawVeil, SIZE, 3), SIZE, 3);
     for (let o = 0; o < raw.length; o++) {
-      this.data[o * 2] = Math.round(Math.min(1, Math.max(soft[o], softZones[o])) * 255);
+      this.data[o * 2] = Math.round(Math.min(1, Math.max(soft[o], smoothstep(0, 0.85, softZones[o]))) * 255);
       this.data[o * 2 + 1] = Math.round(Math.min(1, softVeil[o]) * 255);
     }
     this.texture.needsUpdate = true;

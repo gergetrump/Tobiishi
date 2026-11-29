@@ -467,7 +467,7 @@ export function applyFog(map: MapData, pct: number) {
     for (const id of c.levelIds.slice(c.levelIds.length - k)) {
       fogged.add(id);
       const t = map.tiles[map.levelTile.get(id)!];
-      if (t) zones.push({ x: t.x, z: t.z, radius: 12, peak: 0.95, core: 0.45 });
+      if (t) zones.push({ x: t.x, z: t.z, radius: 15, peak: 1, core: 0.6 });
     }
   }
   map.fogged = fogged;
