@@ -19,6 +19,8 @@ export interface GenParams {
   courses: number;
   /** Per course, percent (0..100) of the lecture items finished. Missing entries count as 0. */
   progressPct: number[];
+  /** Percent (0..100) of each course's later chapters that are not generated yet (hidden in mist). */
+  fogPct?: number;
 }
 
 /* ---------- course content ---------- */
@@ -106,7 +108,7 @@ function segDist(p: P, a: P, b: P) {
 
 /* ---------- one island ---------- */
 
-interface LocalTile { hex: Hex; step: number; biome: Biome; levelId?: string; coast: boolean }
+interface LocalTile { hex: Hex; step: number; biome: Biome; levelId?: string; coast: boolean; shore: number }
 interface Island1 {
   tiles: Map<string, LocalTile>;
   anchors: Map<string, Hex>;
@@ -116,6 +118,8 @@ interface Island1 {
 }
 
 const STEP_U = 3.8;
+/** Direction of the right of the screen on the ground (camera yaw 45 degrees, see View.theta), in hex-width space. */
+const SCREEN_RIGHT = -Math.PI / 4;
 const R_COAST = 2.9;
 const WATER_T = 0.4;
 
@@ -128,17 +132,28 @@ function generateIsland(levels: Level[], seed: number, T0: number): Island1 {
   /* 1. layout in graph space: lectures along u with a meandering v, exercises beside their lecture */
   const pos = new Map<string, P>();
   const lectures = levels.filter((l) => l.kind === "topic");
-  let v = 0;
+  // Each course walks in its own direction: it trends towards the right of the screen but curves, and may climb,
+  // drop or double back a little (heading is pulled back to the course's own base direction at every step).
+  const base = SCREEN_RIGHT + (rand() * 2 - 1) * 0.95;
+  let h = base;
+  let cur: P = { x: 0, y: 0 };
+  const heading = new Map<string, number>();
   lectures.forEach((l, i) => {
-    v = 0.55 * v + 0.45 * (rand() * 2 - 1) * 2.2;
-    pos.set(l.id, { x: i * STEP_U, y: v });
+    if (i > 0) {
+      h += (base - h) * 0.3 + (rand() * 2 - 1) * 0.7;
+      cur = { x: cur.x + Math.cos(h) * STEP_U, y: cur.y + Math.sin(h) * STEP_U };
+    }
+    pos.set(l.id, { ...cur });
+    heading.set(l.id, h);
   });
   let side = rand() < 0.5 ? 1 : -1;
   for (const l of levels) {
     if (l.kind !== "exercise") continue;
-    const pp = pos.get(l.requires[0])!;
+    const parent = l.requires[0];
+    const pp = pos.get(parent)!, hh = heading.get(parent)!;
     side = -side;
-    pos.set(l.id, { x: pp.x + 0.5, y: pp.y + side * (2.4 + rand() * 0.6) });
+    const off = side * (2.4 + rand() * 0.6);
+    pos.set(l.id, { x: pp.x + Math.cos(hh) * 0.5 + Math.cos(hh + Math.PI / 2) * off, y: pp.y + Math.sin(hh) * 0.5 + Math.sin(hh + Math.PI / 2) * off });
   }
   // snap to hexes, keeping at least 2 hexes between levels
   const anchors = new Map<string, Hex>();
@@ -169,7 +184,7 @@ function generateIsland(levels: Level[], seed: number, T0: number): Island1 {
   const e0 = new Map<string, number>();
   const hexes = new Map<string, Hex>();
   for (let r = Math.floor(minY / 0.866) - 1; r <= Math.ceil(maxY / 0.866) + 1; r++) {
-    for (let q = Math.floor(minX - maxY) - 2; q <= Math.ceil(maxX - minY) + 2; q++) {
+    for (let q = Math.floor(minX - maxY / 1.7320508) - 2; q <= Math.ceil(maxX - minY / 1.7320508) + 2; q++) {
       const h = { q, r };
       const p = P(h);
       if (p.x < minX || p.x > maxX || p.y < minY || p.y > maxY) continue;
@@ -321,7 +336,7 @@ function generateIsland(levels: Level[], seed: number, T0: number): Island1 {
   for (const k of roadTiles) if (!anchorKeys.has(k) && (biome.get(k) === "forest" || biome.get(k) === "pines")) biome.set(k, "meadow");
 
   const tiles = new Map<string, LocalTile>();
-  for (const k of keep) tiles.set(k, { hex: hexOf(k), step: step.get(k)!, biome: biome.get(k)!, coast: distCoast.get(k) === 0 });
+  for (const k of keep) tiles.set(k, { hex: hexOf(k), step: step.get(k)!, biome: biome.get(k)!, coast: distCoast.get(k) === 0, shore: distCoast.get(k)! });
   for (const l of levels) tiles.get(key(anchors.get(l.id)!))!.levelId = l.id;
   return { tiles, anchors, roads, circles: pts.map((c) => ({ c, r: R_COAST + 1.2 })) };
 }
@@ -337,7 +352,9 @@ function arrange(isles: Island1[], seed: number): { dq: number; dr: number }[] {
   const spread = 15 * Math.sqrt(K);
   const centres = Array.from({ length: K }, (_, i) => {
     const a = i * 2.39996 + rand() * 0.4, rad = K === 1 ? 0 : spread * Math.sqrt((i + 0.5) / K);
-    return { x: Math.cos(a) * rad * 1.4, y: Math.sin(a) * rad * 0.8 };
+    // spread wider across the screen than up and down, then turn into ground coordinates
+    const sx = Math.cos(a) * rad * 1.5, sy = Math.sin(a) * rad * 0.75;
+    return { x: (sx + sy) * Math.SQRT1_2, y: (sy - sx) * Math.SQRT1_2 };
   });
   const cluster = isles.map((_, i) => i % K);
   const outlier = n >= 5 ? n - 1 : -1;
@@ -408,7 +425,7 @@ export function generateMap(params: GenParams): MapData {
       const px = toPixel(h, HEX_SIZE);
       const idx = tiles.length;
       byKey.set(key(h), idx);
-      tiles.push({ index: idx, hex: h, x: px.x, z: px.y, step: lt.step, height: lt.step * STEP_HEIGHT, biome: lt.biome, coast: false, landmass: i, levelId: lt.levelId });
+      tiles.push({ index: idx, hex: h, x: px.x, z: px.y, step: lt.step, height: lt.step * STEP_HEIGHT, biome: lt.biome, coast: false, landmass: i, levelId: lt.levelId, shore: lt.shore });
       if (lt.levelId) levelTile.set(lt.levelId, idx);
     }
     allLevels.push(...courses[i].levels);
@@ -427,12 +444,34 @@ export function generateMap(params: GenParams): MapData {
   for (const t of tiles) { minX = Math.min(minX, t.x); maxX = Math.max(maxX, t.x); minZ = Math.min(minZ, t.z); maxZ = Math.max(maxZ, t.z); }
   const m = HEX_SIZE * 4;
   const island: Island = { id: "archipelago", title: "Study archipelago", subtitle: `${count} courses`, levels: allLevels };
-  return {
+  const result: MapData = {
     tiles, byKey, island,
     courses: courses.map((c) => ({ id: c.id, title: c.title, levelIds: c.levels.map((l) => l.id) })),
     progress, available, levelTile, roads, ships: NOTES, fogZones: [],
     bounds: { minX: minX - m, maxX: maxX + m, minZ: minZ - m, maxZ: maxZ + m },
   };
+  applyFog(result, params.fogPct ?? 0);
+  return result;
+}
+
+/**
+ * Hide the last `pct` percent of every course's chapters in mist: they exist but are not generated yet. Updates
+ * `map.fogged` and `map.fogZones` (the first chapter of a course always stays visible). Call `Mist.setHexRegion` and
+ * rebuild the markers afterwards when changing it at runtime.
+ */
+export function applyFog(map: MapData, pct: number) {
+  const fogged = new Set<string>();
+  const zones: MapData["fogZones"] = [];
+  for (const c of map.courses ?? []) {
+    const k = Math.min(c.levelIds.length - 1, Math.round((Math.max(0, Math.min(100, pct)) / 100) * c.levelIds.length));
+    for (const id of c.levelIds.slice(c.levelIds.length - k)) {
+      fogged.add(id);
+      const t = map.tiles[map.levelTile.get(id)!];
+      if (t) zones.push({ x: t.x, z: t.z, radius: 12, peak: 0.95, core: 0.45 });
+    }
+  }
+  map.fogged = fogged;
+  map.fogZones = zones;
 }
 
 void DIRS;

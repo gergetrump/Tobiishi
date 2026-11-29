@@ -1,7 +1,7 @@
 import * as THREE from "three/webgpu";
 import { Ctx } from "./context";
 import { worldSteps, type World } from "./world/World";
-import { generateMap, progressForMap } from "./data/generateMap";
+import { applyFog, generateMap, progressForMap } from "./data/generateMap";
 import { mountMapControls, readParams } from "./ui/MapControls";
 import { loadMarkerFont } from "./ui/LevelMarkers";
 import { View } from "./view/View";
@@ -180,6 +180,11 @@ async function main() {
   mountMapControls(params, {
     courseTitles: map.courses!.map((c) => c.title),
     onProgress: (pct) => ui.setProgress(progressForMap(map, pct)),
+    onFog: (pct) => {
+      applyFog(map, pct);
+      ctx.mist.setHexRegion(map.tiles, map.fogZones);
+      ui.rebuild(world);
+    },
   });
   (window as any).__world = { ctx, ui, ships, audio, decor, grass, rainLines, windLines, leaves, lightnings, ...world };
   const done = intro.reveal(view);

@@ -16,6 +16,31 @@ const TINT: Record<string, [number, number, number]> = {
   snow: [1.12, 1.15, 1.22],
 };
 
+const SAND: [number, number, number] = [1.14, 1.04, 0.82];
+
+/**
+ * Tile tint: the biome colour, pulled towards sand on the shore and a little deeper and greener inland, lighter on
+ * higher ground, plus a random per-tile wobble and slow patches so neighbouring tiles drift together.
+ */
+function tileColor(t: MapData["tiles"][number]): [number, number, number] {
+  const base = TINT[t.biome] ?? TINT.meadow;
+  const shore = t.shore ?? 3;
+  const near = Math.exp(-shore * 0.9);
+  const inland = Math.min(1, shore / 5);
+  let [r, g, b] = base;
+  if (t.biome !== "snow" && t.biome !== "sand") {
+    const k = 0.34 * near;
+    r += (SAND[0] - r) * k; g += (SAND[1] - g) * k; b += (SAND[2] - b) * k;
+    r *= 1 - 0.05 * inland; g *= 1 + 0.06 * inland; b *= 1 - 0.02 * inland;
+  }
+  const patch = Math.sin(t.x * 0.21 + 1.3) * Math.sin(t.z * 0.17 + 0.4);
+  const lift = 1 + (t.step - 1) * 0.04;
+  r *= (1 + (hash(t.index) - 0.5) * 0.16 + patch * 0.05) * lift;
+  g *= (1 + (hash(t.index + 91.7) - 0.5) * 0.13 - patch * 0.02) * lift;
+  b *= (1 + (hash(t.index + 17.3) - 0.5) * 0.17 - patch * 0.05) * lift;
+  return [r, g, b];
+}
+
 /** All tiles as one instanced hex-prism mesh; heights and hover lift are applied in the vertex shader. */
 export class Tiles {
   readonly mesh: THREE.InstancedMesh;
@@ -27,9 +52,8 @@ export class Tiles {
     const colors = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3);
     for (const t of map.tiles) {
       data.set([t.x, t.height, t.z, t.index], t.index * 4);
-      const k = TINT[t.biome] ?? TINT.meadow;
-      const v = 0.95 + 0.1 * hash(t.index);
-      colors.setXYZ(t.index, k[0] * v, k[1] * v, k[2] * v);
+      const [r, g, b] = tileColor(t);
+      colors.setXYZ(t.index, r, g, b);
     }
     const attr: any = instancedBufferAttribute(new THREE.InstancedBufferAttribute(data, 4), "vec4");
 

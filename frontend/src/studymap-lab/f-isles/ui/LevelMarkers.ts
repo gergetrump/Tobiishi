@@ -181,7 +181,7 @@ export class LevelMarkers {
       counts.set(level.course ?? "", c);
       const n = c[level.kind]++;
       const tile = map.levelTile.get(level.id);
-      if (tile === undefined) continue;
+      if (tile === undefined || map.fogged?.has(level.id)) continue; // not generated yet: hidden in mist
       const title = level.title.length > MAX_TITLE ? `${level.title.slice(0, MAX_TITLE - 1)}…` : level.title;
       this.markers.set(tile, this.create(tile, level.id, title, `${level.kind === "topic" ? "L" : "E"}${n}`));
     }

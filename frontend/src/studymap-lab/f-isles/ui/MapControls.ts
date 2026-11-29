@@ -7,7 +7,8 @@ export function readParams(): GenParams {
   const seed = Number(q.get("seed")) || 7;
   const p = (q.get("p") ?? "").split(",").map((v) => Math.max(0, Math.min(100, Number(v) || 0)));
   const progressPct = Array.from({ length: 12 }, (_, i) => p[i] ?? [60, 25, 0, 100][i] ?? 0);
-  return { seed, courses, progressPct };
+  const fogPct = Math.max(0, Math.min(100, Number(q.get("fog")) || 0));
+  return { seed, courses, progressPct, fogPct };
 }
 
 function writeParams(p: GenParams) {
@@ -15,6 +16,7 @@ function writeParams(p: GenParams) {
   q.set("courses", String(p.courses));
   q.set("seed", String(p.seed));
   q.set("p", p.progressPct.join(","));
+  q.set("fog", String(p.fogPct ?? 0));
   history.replaceState(null, "", `${location.pathname}?${q}`);
 }
 
@@ -36,6 +38,8 @@ export interface MapControlsHooks {
   courseTitles: string[];
   /** Called while a progress slider moves. */
   onProgress?: (pct: number[]) => void;
+  /** Called while the fog slider moves (percent of later chapters not generated yet). */
+  onFog?: (pct: number) => void;
 }
 
 /**
@@ -54,6 +58,7 @@ export function mountMapControls(params: GenParams, hooks: MapControlsHooks) {
     '<summary>Map generator</summary>' +
     `<label><span>Courses (islands)</span><b data-cv>${params.courses}</b><input data-courses type="range" min="1" max="12" step="1" value="${params.courses}" aria-label="Number of courses" /></label>` +
     `<div class="row"><input data-seed type="number" value="${params.seed}" aria-label="Seed" /><button data-shuffle type="button">Shuffle</button></div>` +
+    `<label><span>Fog: chapters not generated</span><b data-fv>${params.fogPct ?? 0}%</b><input data-fog type="range" min="0" max="100" step="5" value="${params.fogPct ?? 0}" aria-label="Fog" /></label>` +
     '<h4>Progress per course</h4><div data-list></div>';
   document.body.append(box);
 
@@ -74,6 +79,14 @@ export function mountMapControls(params: GenParams, hooks: MapControlsHooks) {
   const setSeed = (v: number) => { params.seed = v; seed.value = String(v); writeParams(params); reload(); };
   seed.onchange = () => setSeed(Math.floor(Number(seed.value)) || 1);
   q<HTMLButtonElement>("[data-shuffle]").onclick = () => setSeed(1 + Math.floor(Math.random() * 9999));
+
+  const fog = q<HTMLInputElement>("[data-fog]");
+  fog.oninput = () => {
+    params.fogPct = Number(fog.value);
+    q("[data-fv]").textContent = `${fog.value}%`;
+    writeParams(params);
+    hooks.onFog?.(params.fogPct);
+  };
 
   const list = q("[data-list]");
   hooks.courseTitles.forEach((title, i) => {

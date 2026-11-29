@@ -50,6 +50,8 @@ export interface Tile {
   coast: boolean;
   landmass: number;
   levelId?: string;
+  /** Hex steps to the nearest water (0 = coast tile). */
+  shore?: number;
 }
 
 /** A road is an ordered list of tile indices; the road simply sits on top of each tile. */
@@ -79,6 +81,8 @@ export interface MapData {
   levelTile: Map<string, number>;
   roads: RoadPath[];
   ships: ShipNote[];
+  /** Levels whose area is not generated yet (hidden in mist, no marker, not openable). */
+  fogged?: Set<string>;
   /** Parts of the map that are not generated yet; they are drawn in mist. */
   fogZones: { x: number; z: number; radius: number; peak?: number; core?: number }[];
   /** World-space bounds of land, with margin. */

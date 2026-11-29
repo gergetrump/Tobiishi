@@ -154,7 +154,7 @@ export class Ui {
   /** Open the card for the level on tile `i` (or close it). */
   select(i: number) {
     const { map } = this.world;
-    const level = i >= 0 && map.tiles[i].levelId ? map.island.levels.find((l) => l.id === map.tiles[i].levelId) : undefined;
+    const level = i >= 0 && map.tiles[i].levelId && !map.fogged?.has(map.tiles[i].levelId!) ? map.island.levels.find((l) => l.id === map.tiles[i].levelId) : undefined;
     this.hideNote();
     if (!level) { this.selected = -1; this.card.hidden = true; return; }
     this.selected = i;
