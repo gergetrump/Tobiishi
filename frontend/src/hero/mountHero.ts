@@ -519,9 +519,20 @@ export async function mountHero(el: HTMLElement, opts: HeroOptions = {}): Promis
       canvas.style.cursor = state === "hero" && hovered ? "pointer" : "default";
     };
     const pick = (clientX: number, clientY: number): HeroTarget | null => {
-      if (state !== "hero") return null;
+      // not while the pedestals and labels are still popping out or flying back: nothing is drawn where it will end up
+      if (state !== "hero" || !heroShown) return null;
       const box = canvas.getBoundingClientRect();
       const px = clientX - box.left, py = clientY - box.top;
+      // The labels are drawn on top of everything, so they win over the hexes beneath them (a banner can reach over the
+      // other hex). The box is the drawn diamond plus banner; the nearest centre wins if two boxes overlap.
+      let best: HeroTarget | null = null, bestDistance = Infinity;
+      for (const t of targets) {
+        const r = labelRect[t];
+        if (px < r.x || px > r.x + r.width || py < r.y || py > r.y + r.height) continue;
+        const distance = Math.hypot(px - (r.x + r.height / 2), py - (r.y + r.height / 2));
+        if (distance < bestDistance) { best = t; bestDistance = distance; }
+      }
+      if (best) return best;
       // the hexes (with the house on top), walking down from above like the map's picking
       for (let y = MAX_STEP * STEP_HEIGHT + 3.5; y >= -0.3; y -= STEP_HEIGHT * 0.5) {
         const p = v.worldAt(clientX, clientY, y, tmp);
@@ -531,10 +542,6 @@ export async function mountHero(el: HTMLElement, opts: HeroOptions = {}): Promis
           const tile = pedestal(t);
           if (h === key(tile.hex) && tile.height + w.liftStore.value(slotOf[t]) + 1.8 >= y) return t;
         }
-      }
-      for (const t of targets) {
-        const r = labelRect[t];
-        if (px >= r.x && px <= r.x + r.width && py >= r.y && py <= r.y + r.height) return t;
       }
       return null;
     };
