@@ -1,5 +1,8 @@
 import { fetchAuthSession } from "aws-amplify/auth";
 
+const THROTTLED = new Set([429, 502, 503, 504]);
+const RETRY_DELAYS_MS = [400, 1000, 2200];
+
 export async function api<T>(path: string, method = "GET", body?: unknown, tokenType: "access" | "id" = "access", requestHeaders?: HeadersInit): Promise<T> {
   const { tokens } = await fetchAuthSession();
   const token = tokenType === "id" ? tokens?.idToken : tokens?.accessToken;
@@ -11,12 +14,21 @@ export async function api<T>(path: string, method = "GET", body?: unknown, token
   if (body !== undefined && !headers.has("Content-Type")) {
     headers.set("Content-Type", binary ? body.type || "application/octet-stream" : "application/json");
   }
-  const response = await fetch(`/api${path}`, {
+  const send = () => fetch(`/api${path}`, {
     method,
     headers,
     body: binary ? body : body === undefined ? undefined : JSON.stringify(body),
     cache: "no-store",
   });
+  let response = await send();
+  // The API is throttled (a few requests per second, a handful of concurrent calls), so a burst can come back as
+  // 429/503. Reads are idempotent: retry them a few times with a short, jittered backoff. Writes are never retried.
+  for (let attempt = 0; method === "GET" && THROTTLED.has(response.status) && attempt < RETRY_DELAYS_MS.length; attempt++) {
+    const retryAfter = Number(response.headers.get("Retry-After"));
+    const wait = Number.isFinite(retryAfter) && retryAfter > 0 ? Math.min(retryAfter * 1000, 5000) : RETRY_DELAYS_MS[attempt];
+    await new Promise(resolve => setTimeout(resolve, wait + Math.random() * 250));
+    response = await send();
+  }
   if (!response.ok) {
     const problem = await response.json().catch(() => null);
     const message = typeof problem?.detail === "string" ? problem.detail : null;

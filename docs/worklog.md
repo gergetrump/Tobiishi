@@ -690,3 +690,14 @@ Owner: Codex
 - Moved AI answers and derivations to the right margin. Selection opens a contextual Ask AI button or right-click flow. Saved notes retain numbered, color-matched highlights or section references.
 - Expanded KaTeX handling to common inline, display, fenced, and standalone equation forms. Bedrock now returns a cleaned-up question for display, with the original still stored.
 - Verified six delimited LaTeX formats, the Node 22 build, and all 64 backend tests. A signed-in visual check remains open.
+
+## 2026-11-29 — Real-backend smoke test on the testing site
+
+Owner: Klaus
+
+- Pushed the integration branch to `testing` (fast-forward `0736f5e..6a6b766`); the frontend deploy run succeeded and the testing site served the new build.
+- Tested on the deployed site with a Cognito test account, in headless Chrome: hero scene, keyboard activation of "Log in", real sign-in, map with real groups and members (profile picture as the "You" pin), Jump to with real topics, Settings, creating a group (`POST /api/groups` 201), and a PDF upload through the direct S3 flow (create session 200, S3 POST 204, complete 200). Sign-out, sign-up, invites, completion writes and the real generation flow were not exercised.
+- Finding: the API intermittently answers `503` for `GET /groups/{id}/members`, `/configuration` and `/materials`. `infra/terraform/backend/main.tf` sets the API Lambda to `reserved_concurrent_executions = 5` and the API Gateway stage to `throttling_rate_limit = 5`, `throttling_burst_limit = 10`. One map load makes about 15 to 20 requests (profile, groups, then per group configuration, members, materials and one progress call per member), so a single user can be throttled and several users certainly will. When `/configuration` fails the tolerant loader leaves that group off the map (it logs a warning; there is no on-screen notice).
+- Client mitigation: `api()` retries idempotent GETs on 429, 502, 503 and 504 up to three times with jittered backoff (honours `Retry-After`; writes are never retried), and map loading runs at most 3 requests at once (was 6).
+- Backend follow-ups: raise the throttling and concurrency limits for the testing and production stages, and add one aggregate read (groups with topics, members, progress and material counts) so a map load is a single request. Until then a heavy session can still lose a course from the map temporarily.
+- A short-lived access token was printed once to the local tool output by a debugging command; nothing was stored.

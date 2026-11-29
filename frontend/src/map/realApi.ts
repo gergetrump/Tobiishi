@@ -17,8 +17,8 @@ export interface RealMapApiDeps {
   onWarning?: (message: string, error: unknown) => void;
 }
 
-/** At most this many map-loading requests at once (each one awaits an auth session; groups x members adds up). */
-const MAX_PARALLEL_READS = 6;
+/** At most this many map-loading requests at once. The API behind it is throttled (a few requests per second), so keep this low. */
+const MAX_PARALLEL_READS = 3;
 
 /** Wraps `request` so that no more than `limit` calls run at the same time; the rest wait in order. */
 export function limitConcurrency(request: typeof api, limit: number): typeof api {
