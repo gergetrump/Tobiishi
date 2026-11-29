@@ -412,3 +412,72 @@ Owner: Codex
 
 - Added `MAP COMPONENT TRANSLATOR.md` with a copy-ready agent prompt covering renderer boundaries, live data contracts, interactions, and acceptance checks.
 - Verified the handoff's relative links, Git whitespace, and that the promotion PR includes all testing file changes.
+
+## 2026-11-28 — Rebuild the hex study map as a 3D archipelago
+
+Owner: Claude
+
+- Added `frontend/studymap-f.html` and `frontend/src/studymap-lab/f-isles/`: a three.js (WebGPU with WebGL2 fallback, TSL) hex map with a looping day/night cycle, coloured shadows, fog and bloom, animated shoreline water, drag-to-pan with inertia, zoom (default zoomed out), per-tile hover bob (tile, building, trees and road rise together), houses for levels (big = topic, small = exercise, state shown by tint, lit windows and flags), roads on each hex with plank bridges at height steps, drifting ships carrying student notes, ambient audio with an empty music playlist slot, and a loading ring with automatic reveal (no click to start).
+- Large-map handling: chunked instanced decor with frustum culling and per-chunk level of detail, a camera-following grass field that fades out with zoom, shadows disabled when zoomed far out.
+- The example map (`data/exampleMap.ts`, seeded, ~190 tiles, 14 levels) uses the prototype's Island/Level/LevelProgress shapes. Map generation (spline roads between levels) is the next task.
+- Checks: strict `tsc --noEmit` with a scratch config is clean; `npm run build` passes (the lab page is only served by the dev server, as for the earlier lab designs); browser screenshots at several zooms and times of day, narrow phone width with very long text, hover lift and drag pan verified with synthetic pointer events; no console errors. Real-GPU frame rate was not measured (headless runs at the 60 fps vsync cap).
+- Open: ambient sound clips are not shipped (licence unclear), so the map is silent until files are added to `frontend/public/studymap-lab/f/sounds/`; music tracks go in `public/studymap-lab/f/music/` and `playlist.json`; credits still to be added; earlier lab designs (b, d, e) left untouched.
+
+## 2026-11-28 — Hex map: water rebuild, weather, performance
+
+Owner: Claude
+
+- Work now lives on `feature/hexmap-isles` (agents used short-lived worktree branches, merged back; tag `hexmap-water-v1` marks the previous custom water shader).
+- Water rebuilt as a seabed plane plus one transparent surface: foam mask (shore line, thin tapered strokes travelling in towards the land, gentle rings around boats, rain splashes, ice) over a blurred copy of the scene below; foam also casts shadows onto the seabed. Boat wakes behind boats are intentionally not drawn yet.
+- Weather ported: year cycle, weather properties (rain timing, wind, clouds, electric field), wind-driven grass, rain/snow streaks, wind lines, leaves, lightning, and a temporary weather group in the debug bar (`?rain=`, `?snow=`, `?wind=`, `?lightning=`, `?year=`).
+- Performance: cheaper blur loops, pixel budget with adaptive resolution, parallel shader compile during loading. Verified in headless Chrome only; Firefox load time on a visible tab still to be confirmed.
+- Checks: strict `tsc --noEmit` (scratch config) clean after each merge; screenshots at several times of day and with forced rain; no console errors in headless Chrome.
+- Open: Firefox timing, snow ground layer (skipped), ambient sound files and music tracks, credits.
+
+## 2026-11-29 — Hex map: level badges and progress rings
+
+Owner: Claude
+
+- Replaced the plain text chips with hand-drawn style diamond badges (`L<n>` topics, `E<n>` exercises, numbered per kind in course order; `LEVEL_NUMBER_BASE` in `ui/LevelMarkers.ts`, currently 1) and a progress ring per house (SVG overlay: glowing yellow fill, grey translucent blurred remainder with a solid edge, open at the bottom, animated). Hover expands the badge into a black banner `<percent>% : <TITLE>` (nowrap, ellipsis, opens towards the side with room) and shows an enter glyph; Enter opens the hovered (else selected) level through `onOpen` (ignored in inputs/buttons/links; locked levels just open the card). Locked levels are grey. Markers hide beyond `MARKER_MAX_ZOOM` (0.6) unless hovered, off-screen, or while dragging.
+- Public `Ui` API: `setProgress(progress, available?)` (live update, recomputes unlocks), `rebuild(world)` (after map regeneration), `onSound` hook. `AudioSystem.playUi("hover" | "select")` synthesises short WebAudio tones (respects mute); wired in `main.ts`.
+- Files: `f-isles/ui/LevelMarkers.ts` (new), `ui/Ui.ts`, `audio/Audio.ts`, `main.ts` (one line), this log. Generator untouched.
+- Checks: strict `tsc --noEmit` (scratch config) clean; `npm run build` passes; headless Chrome with WebGPU: screenshots at desktop and 360 px width with 0/50/100 % and locked levels, a very long title, 14 levels on screen, hover banner on top of neighbouring badges, markers hidden when zoomed far out, Enter calls `onOpen`; no console errors.
+- Open: building tint/windows (`Buildings.ts`) do not update on `setProgress` (needs a rebuild of the world); sounds only judged by code, not by ear; badge font is a system handwriting stack (no font shipped); overlapping rings between very close levels not specially handled.
+
+## 2026-11-29 — Hex map: course-driven generator and slider panel
+
+Owner: Claude
+
+- Research (`docs/hexmap-generation-research.md`) judged the teammate's notes (`frontend/MAP_GENERATION_NOTES.md`): island size from topic count, assets from biome and elevation, roads as an overlay and start/finish marks are valid; a single level chain and per-tile biome rolls are weak; elevation must come before climate and biome.
+- Added `f-isles/data/generateMap.ts`: per course a level graph (lectures left to right with meandering depth, optional exercises branching off a lecture), a landmass grown around that graph, integer elevation with steps of at most one, smooth temperature and moisture fields, a biome table (new `sand` and `snow` biomes), A* roads, then an archipelago arrangement (clusters, gaps, one outlier from 5 courses). Deterministic from the seed.
+- Added `ui/MapControls.ts`: course-count slider and seed (regenerate by reload, state kept in the query string) and one progress slider per course (updates rings, cards and unlocks live through `ui.setProgress`). Merged the UI branch (diamond badges, rings, hover banner, sounds).
+- Checks: strict `tsc --noEmit` (scratch config) and `npm run build` pass; the generator was run headless for 1 to 12 courses and several seeds (tile counts 15 to 19 per level, biome mix varies per island); screenshots in headless Chrome with WebGPU showed the islands, roads, ring fill and badges.
+- Open: house tint, windows and flags do not follow live progress (Buildings is built once); a live rebuild instead of a reload on course changes; legibility of locked badges at small zoom; start pointer and finish flag; level spacing tuning (about 15 to 19 tiles per level, target 10 to 16).
+
+## 2026-11-29 — Hex map: Bruno-style in-scene level markers and flat progress rings
+
+Owner: Claude
+
+- Replaced the DOM/SVG badges with in-scene markers (`ui/LevelMarkers.ts`). The diamond shader, label banner, enter-key icon and reveal/conceal animation are ported from Bruno Simon's folio-2025 `InteractivePoints` (MIT); the two paper sounds and the key icon are copied from his repo (credits in `public/studymap-lab/f/CREDITS.md`). Font: Amatic SC via a Google Fonts link in `studymap-f.html`.
+- Badges are numbered per course (L1.. / E1..), white diamond with a thick black edge as in the reference, enter glyph and black banner (`<percent>% : TITLE`) on hover, drawn on top of foliage.
+- The progress ring is one flat shader lying on the tile (track and fill share the same band, so the fill is flush), depth-tested so houses hide the back part, gap facing the camera, glowing yellow fill, translucent grey track with a solid soft border.
+- Decor: level tiles get bushes only and their neighbours no trees, so the ring stays visible.
+- Checks: strict `tsc --noEmit` (scratch config) clean; screenshots in headless Chrome with WebGPU of idle, hover (banner open) and partial progress (live slider).
+- Open: the sounds were not listened to; the licence of the two audio samples is unverified (do not ship publicly until checked); the banner does not flip to the left near the right screen edge; Amatic SC needs network (fallback font otherwise); `Ui.rebuild` is untested with the new markers.
+
+- Follow-up (same day): marker text is now drawn at 2x to 8x the earlier resolution (label canvas 128 px high, number textures 512 px, shared per distinct text, mipmapped and anisotropic), titles are capped at 36 characters, pure black and a slightly over-1 white. The ring fill uses the map's reveal glow (`ctx.reveal` colour and intensity, so it follows the day cycle) with a crisp band edge and a squared falloff halo; the grey track is a rounded, outlined band with closed ends (distance to the arc's centre line). Gotcha: values used several times in that shader must be `.toVar()`, otherwise the expanded expression stalls shader compilation and the page never finishes loading.
+
+- Follow-up 2 (same day): ring ends are flat (cut across the band, outlined on the track) instead of rounded. The glow is a separate additive, non-depth-tested pass measured from the filled part only, so it wraps around the leading end, falls off cubically (no visible edge) and bleeds past the house wall instead of being hard-clipped by it; the solid band stays depth-tested and its leading end fades softly. Badge numbers: bigger badge and glyph, bolder stroke, smooth alpha edges instead of a hard cutoff (the stair-stepped look); label canvas 160 px high, titles capped at 30 characters.
+- Follow-up 3: the glow pass is depth-tested again so it no longer shows through houses (it ends at the house silhouette).
+
+## 2026-11-29 — Hex map: restore the earlier, denser fog
+
+Owner: Claude
+
+- Cherry-picked only 9803b09 ("local zone mist from the first version") from `feature/hexmap-isles-fog`: the older `Mist.ts` (solid zones plus drifting veil zones), no per-surface `mistAmount` in `DefaultMaterial`, `Roads`, `Seabed`, `Tiles`, `Water`, (not the old example fog zones: that hunk of `exampleMap.ts` was reverted). The tile colour code in `Tiles.ts` was kept.
+- Adapted to `applyFog`: `MistZone` and `MapData.fogZones` get `peak` and `core` back; `applyFog` emits two zones per fogged level, a solid one (radius 15, peak 0.93, core 0.6) and a veil one (radius 15, core 0.6), and the blurred zone density and the blurred veil density go through `smoothstep(0, 0.85, d)` in `Mist.setHexRegion`, so fogged ground reads as a soft, nearly opaque bank that still fades out at its edge and overlapping zones merge into one bank.
+- Checks: headless Chrome with WebGPU, `?courses=5&seed=7`, screenshots at fog 0, 25, 45, 80 percent by day and at 45 percent by night; the fog slider updates the mist live. Strict type check not run (no tsconfig in the checkout).
+- Open: at night the mist stays a bright grey patch (haze is sky mixed 30 percent towards white); a night-dependent dimming was not done.
+- Follow-up (fog look): zone fog is now billowy cream smoke (two drifting noise octaves, partly see-through with gaps, puff shading, warm beige by day and a dim cool blue-grey at night) in its own texture channel (G), separate from the sky-tinted map-border mist (R); the solid/veil zone split is gone (`veil` on MistZone is kept but ignored).
+- Follow-up (fog height): zone fog has a rolling top (noise-modulated, around y=3) so rooftops and tree tops poke out while ground and walls sink in, and it is denser towards the ground. Research (Google AI Mode and search results; not read in depth): stylized games usually fake volume with height fog, soft billboard particles or displaced cloud meshes rather than ray marching; a world-space height cutoff was the cheap one that fit our shader. Not done: soft depth-faded cloud meshes. Shared values in the mist shader must be `.toVar()` or compilation stalls.
+- Hex map: ribbon banner with the course title above each island (ui/CourseBanners.ts); tile tops now get absolute biome colours (lime/green/grey/sand shades per tile, beaches on the shore) via a top-face-only instance colour.
