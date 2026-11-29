@@ -145,7 +145,7 @@ export default function AvatarLayer({ handle, input }: AvatarLayerProps) {
       const key = selected ?? pinnedFan;
       setSelected(null);
       setPinnedFan(null);
-      if (key) buttons.current.get(key)?.focus({ preventScroll: true });
+      if (key) buttons.current.get(groupsRef.current.find(g => g.includes(key))?.[0] ?? key)?.focus({ preventScroll: true });
     };
     const onDown = (e: PointerEvent) => {
       if ((e.target as Element | null)?.closest?.("[data-av-item]")) return;

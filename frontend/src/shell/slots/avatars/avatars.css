@@ -11,6 +11,7 @@
   display: block; border: 0; background: none; box-shadow: none; border-radius: 0;
   cursor: pointer; color: inherit; font: inherit; -webkit-tap-highlight-color: transparent;
 }
+.av-layer .av-btn.av-btn:hover, .av-layer .av-btn.av-btn:active, .av-layer .av-btn.av-btn:focus { background: none; box-shadow: none; transform: none; filter: none; }
 .av-layer .av-btn:focus-visible { outline: none; }
 .av-layer .av-btn:focus-visible .av-face { outline: 3px solid var(--map-accent); outline-offset: 2px; }
 
@@ -82,7 +83,7 @@
   flex: none; align-self: flex-start; width: 28px; height: 28px; min-height: 0; padding: 0; margin: -4px -6px 0 0;
   border: 0; border-radius: 8px; background: transparent; color: var(--map-ink-2); font-size: 20px; line-height: 1; cursor: pointer;
 }
-.av-layer .av-card .av-x:hover { background: var(--map-track); color: var(--map-ink); }
+.av-layer .av-card .av-x.av-x:hover { background: var(--map-track); color: var(--map-ink); }
 .av-layer .av-card .av-x:focus-visible, .av-layer .av-card .av-go:focus-visible, .av-layer .av-row:focus-visible { outline: 3px solid var(--map-accent); outline-offset: 2px; }
 .av-layer .av-pct { margin: 0; font-size: 13px; }
 .av-layer .av-pct strong { font-size: 18px; }
@@ -94,14 +95,14 @@
   min-height: 36px; padding: 6px 12px; border: 0; border-radius: var(--map-r-ctl);
   background: var(--map-accent); color: var(--map-on-accent); font: 600 13px var(--map-font-ui); cursor: pointer; box-shadow: none;
 }
-.av-layer .av-card .av-go:hover { filter: brightness(1.08); }
+.av-layer .av-card .av-go.av-go:hover { background: var(--map-accent); filter: brightness(1.08); }
 
 .av-layer .av-fan { pointer-events: auto; width: min(240px, calc(100vw - 24px)); padding: 6px; display: grid; gap: 2px; max-height: 240px; overflow-y: auto; }
 .av-layer .av-row {
   display: flex; align-items: center; gap: 8px; width: 100%; min-height: 36px; padding: 4px 6px; margin: 0;
   border: 0; border-radius: 8px; background: transparent; color: var(--map-ink); font: 13px var(--map-font-ui); text-align: left; cursor: pointer;
 }
-.av-layer .av-row:hover { background: var(--map-track); }
+.av-layer .av-row.av-row:hover { background: var(--map-track); }
 .av-layer .av-row .av-face-img, .av-layer .av-row .av-face-init { flex: none; border: 2px solid var(--map-cream-2); box-sizing: border-box; }
 .av-layer .av-row.av-you-ring .av-face-img, .av-layer .av-row.av-you-ring .av-face-init { border-color: var(--map-accent); }
 .av-layer .av-row-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
