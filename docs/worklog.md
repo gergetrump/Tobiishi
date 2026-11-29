@@ -594,3 +594,15 @@ Owner: Claude
 - Demo: `transitions.html` (`?skipHero=1`, `?rise=1`, `?reduced=1`, `?webgl=1`). Credits in `public/studymap-lab/f/CREDITS.md`.
 - Checks: strict `tsc` (scratch config) clean; `npm run build` passes. Browser (agent-browser, headless Chrome): WebGPU frame times during rise, dip, 10x settings stress, unfog, double unfog, fogged unfog, island/topic add and remove: max 16.8 ms in dip/stress/unfog, one ~100 ms frame right after mount (the baseline reveal has ~280 ms there); island add keeps the existing warm-up hitches before the animation (66–200 ms, baseline 200–450 ms; one cold 2.4 s outlier). Forced WebGL2 (headless, probably software): dip/stress smooth, first unfog 533 ms once (cold compile), island rebuilds 300–550 ms frames during warm-up. Reduced motion, 390 px, destroy mid-animation, updates during a dip, `?mock=1` shell settings dip and unfog event: no console errors, all tiles end at rest.
 - Open: course banners float over the sea for the first second of the rise; WebGL2 rebuild warm-up is slow (pre-existing); not tested on a real GPU WebGL2 or Safari/Firefox; the forms lane's call site (`Onboarding.tsx`) not exercised here.
+
+## 2026-11-29 - Integration polish lane (feature/hexint-polish)
+
+Owner: polish agent. Fixes from the QA run:
+- Settings material picker: `.workspace-panel button[type="button"]` / `:is(select)` in landing.css tied or beat the picker's two-class rules, so dark-scheme paper tokens showed. Picker selectors now `.dz-picker.dz-picker ...`; `color-scheme: light` on `.shell-layers` and the picker (`dropzone.css`, `shell.css`). Other shell controls use selectors that already win.
+- Course banners: darker ink, stroke, larger glyphs (`CourseBanners.ts`).
+- Drop zone: one screen-reader message for non-PDF drags; hint text matches (`DropZoneLayer.tsx`). Scrim confirmed on.
+- Settings focus return: stale animation-frame callbacks and a stale view in the Escape handler could swallow Escape or lose the opener; the view is now tracked in a ref and focus falls back to the cog (`AppShell.tsx`).
+- Verified without change: avatar pins stay under the Jump panel at 1280 and 390 px; hero buttons are focusable native buttons and Enter emits `choose`.
+- Not reproduced: transient "0%" rectangle after a Jump flight (10 flights in mock mode, no such DOM element).
+Checks: tsc clean (scratchpad config), `npm run build` ok.
+Unverified: Space on hero buttons, flights during a running generation job, real screen readers, Firefox/Safari.

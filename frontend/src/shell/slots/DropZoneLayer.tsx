@@ -176,7 +176,7 @@ export default function DropZoneLayer({ handle, input, api }: DropZoneLayerProps
   const hole = drag && target ? `radial-gradient(circle ${HOLE_RADIUS}px at ${drag.x}px ${drag.y}px, transparent 0, transparent 60%, #000 100%)` : undefined;
   const count = drag?.count ?? 0;
   const live = drag
-    ? (target ? `Drop to add ${count === 1 ? "the file" : `${count} files`} to ${target.title}.` : "Drop onto an island to add the file to that course.")
+    ? (drag.noPdf ? "Only PDFs can be added." : target ? `Drop to add ${count === 1 ? "the file" : `${count} files`} to ${target.title}.` : "Drop onto an island to add the file to that course.")
     : uploads.announcement || hint;
 
   const showTray = uploads.items.length > 0 && !hidden;
@@ -196,7 +196,7 @@ export default function DropZoneLayer({ handle, input, api }: DropZoneLayerProps
         </div>
       )}
       {drag && !target && (
-        <div className="dz-hint" aria-hidden="true">Drop onto an island to add it to that course</div>
+        <div className="dz-hint" aria-hidden="true">{drag.noPdf ? "Only PDFs can be added" : "Drop onto an island to add it to that course"}</div>
       )}
       {!drag && hint && <div className="dz-hint dz-hint-after" aria-hidden="true">{hint}</div>}
 

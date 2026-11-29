@@ -15,6 +15,7 @@
 
 /* Slot layers: transparent to the pointer except for real controls. */
 .shell-layers {
+  color-scheme: light; /* cream UI, also under an OS dark scheme */
   position: absolute;
   inset: 0;
   z-index: 2;
