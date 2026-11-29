@@ -36,7 +36,12 @@ export type MapEvent =
   | { type: "islandDragOver"; islandId: string | null }
   | { type: "ready" }
   /** Engine addition: a topic that is not fogged was tapped, whatever its status (e.g. to offer "Generate"). */
-  | { type: "topicSelect"; islandId: string; topicId: string; status: LevelStatus };
+  | { type: "topicSelect"; islandId: string; topicId: string; status: LevelStatus }
+  /**
+   * Engine addition: an `update` could not be applied. The map keeps showing the last state it applied and later
+   * updates still run, so sending the input again (or a newer one) retries it.
+   */
+  | { type: "error"; message: string };
 
 export interface MapHandle {
   /**
