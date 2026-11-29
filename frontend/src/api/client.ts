@@ -13,7 +13,7 @@ export class ApiError extends Error {
 const THROTTLED = new Set([429, 502, 503, 504]);
 const RETRY_DELAYS_MS = [400, 1000, 2200];
 
-export async function api<T>(path: string, method = "GET", body?: unknown, tokenType: "access" | "id" = "access", requestHeaders?: HeadersInit): Promise<T> {
+export async function api<T>(path: string, method = "GET", body?: unknown, tokenType: "access" | "id" = "access", requestHeaders?: HeadersInit, options: { keepalive?: boolean } = {}): Promise<T> {
   const { tokens } = await fetchAuthSession();
   const token = tokenType === "id" ? tokens?.idToken : tokens?.accessToken;
   if (!token) throw new Error("Sign in again to continue.");
@@ -29,6 +29,8 @@ export async function api<T>(path: string, method = "GET", body?: unknown, token
     headers,
     body: binary ? body : body === undefined ? undefined : JSON.stringify(body),
     cache: "no-store",
+    // A small write that may still be in flight while the page closes (reading progress).
+    keepalive: options.keepalive || undefined,
   });
   let response = await send();
   // The API is throttled (a few requests per second, a handful of concurrent calls), so a burst can come back as

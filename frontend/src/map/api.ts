@@ -120,6 +120,13 @@ export interface MapApi {
   getTopicLesson(islandId: string, topicId: string): Promise<TopicLessonData>;
   /** Records the signed-in user's completion of a topic. */
   markComplete(islandId: string, topicId: string): Promise<void>;
+  /**
+   * Reports how much of a chapter the signed-in user has read (0..100, the server keeps the maximum). The map state is
+   * updated at once (subscribers are notified) and the request is best effort: an older backend (404/405/501) is
+   * ignored silently; a throttled one (429/503) or a network failure rejects, so the caller retries later.
+   * `keepalive` lets the request outlive the page (flush on close).
+   */
+  setReadingProgress(islandId: string, topicId: string, percent: number, options?: { keepalive?: boolean }): Promise<void>;
 
   getProfile(): Promise<MapProfile>;
   /** Saves with the revision from the last read; a stale revision rejects (HTTP 409 in the real backend).

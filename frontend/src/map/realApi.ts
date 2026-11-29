@@ -6,7 +6,7 @@ import type { MapInput } from "./contract";
 import { NotImplementedInBackend, OwnerControlsUnavailable, PublicGroupsUnavailable, type GenerationJob, type MapApi, type PublicGroup, type MapProfile, type MaterialSummary, type StudyGroup } from "./api";
 import type { Topic } from "../features/groups/GroupConfiguration";
 import {
-  buildMapInput, toMaterialSummary, toStudyGroup,
+  buildMapInput, cleanReading, toMaterialSummary, toStudyGroup, withReading,
   type BackendConfiguration, type BackendGroup, type BackendMaterial, type BackendMember, type GroupSnapshot,
 } from "./mapping";
 
@@ -83,11 +83,16 @@ export function createRealMapApi(deps: RealMapApiDeps = {}): MapApi {
     ]);
     // One request per member: the backend has no batched progress endpoint. A member who left in the meantime (404)
     // or a failed call counts as no completions.
+    // The same response carries `reading` (percent per topic); an older backend omits it.
     const progress = await Promise.all(members.map(member =>
-      read<{ completed_topic_ids: string[] }>(`/groups/${group.id}/members/${member.id}/progress`)
-        .then(result => [member.id, result.completed_topic_ids] as const)
-        .catch(error => { warn(`Could not load the progress of member ${member.id}.`, error); return [member.id, []] as const; })));
-    return { group, configuration, members, completedByMember: Object.fromEntries(progress) };
+      read<{ completed_topic_ids: string[]; reading?: unknown }>(`/groups/${group.id}/members/${member.id}/progress`)
+        .then(result => [member.id, result.completed_topic_ids, cleanReading(result.reading)] as const)
+        .catch(error => { warn(`Could not load the progress of member ${member.id}.`, error); return [member.id, [] as string[], {} as Record<string, number>] as const; })));
+    return {
+      group, configuration, members,
+      completedByMember: Object.fromEntries(progress.map(([id, completed]) => [id, completed])),
+      readingByMember: Object.fromEntries(progress.map(([id, , reading]) => [id, reading])),
+    };
   }
 
   async function fetchMap(): Promise<MapInput> {
@@ -112,6 +117,8 @@ export function createRealMapApi(deps: RealMapApiDeps = {}): MapApi {
   let started = 0;
   let applied = 0;
   let latest: MapInput | undefined;
+  /** The reading route answered 404/405/501 (an older backend): no further requests this session. */
+  let readingUnavailable = false;
 
   async function load(): Promise<{ input: MapInput; fresh: boolean }> {
     const sequence = ++started;
@@ -188,6 +195,25 @@ export function createRealMapApi(deps: RealMapApiDeps = {}): MapApi {
     async markComplete(islandId, topicId) {
       await request(`/groups/${islandId}/topics/${topicId}/completion`, "PUT");
       changed();
+    },
+
+    async setReadingProgress(islandId, topicId, percent, options = {}) {
+      const value = Math.max(0, Math.min(100, Math.round(percent)));
+      if (!Number.isFinite(value) || value <= 0) return;
+      // The map reflects it at once; the server answer only matters for the next reload.
+      const me = await currentUserId().catch(() => undefined);
+      if (me && latest) {
+        const next = withReading(latest, me, islandId, topicId, value);
+        if (next !== latest) { latest = next; listeners.forEach(listener => listener(next)); }
+      }
+      if (readingUnavailable) return;
+      try {
+        await request(`/groups/${islandId}/topics/${topicId}/reading`, "PUT", { percent: value }, "access", undefined, { keepalive: options.keepalive });
+      } catch (error) {
+        // An older backend has no such route: stop asking and show nothing. Anything else (429/503, network) is the caller's to retry.
+        if (error instanceof ApiError && [404, 405, 501].includes(error.status)) { readingUnavailable = true; return; }
+        throw error;
+      }
     },
 
     async getProfile() {

@@ -22,7 +22,11 @@ export interface MapTopic {
 export interface MapIsland { id: string; title: string; topics: MapTopic[] }
 
 /** The same person may appear once per island with the same `id`; a member is identified by (islandId, id). */
-export interface MapMember { id: string; name: string; avatarUrl?: string; islandId: string; topicId: string | null; completedTopicIds: string[] }
+export interface MapMember {
+  id: string; name: string; avatarUrl?: string; islandId: string; topicId: string | null; completedTopicIds: string[];
+  /** Reading percent (1..100) per topic ID, only for topics the member started. Absent when the backend has none. The engine ignores it. */
+  reading?: Record<string, number>;
+}
 
 export interface MapInput { islands: MapIsland[]; members: MapMember[]; selectedIslandId?: string; interactive?: boolean; seed?: number }
 
