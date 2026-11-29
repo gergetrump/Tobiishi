@@ -1,0 +1,23 @@
+/* Shared tokens for UI drawn over the map: the cream "parchment" look of the map's own topic card
+ * (studymap-lab/f-isles/ui/Ui.ts). Slot components use these instead of hard-coded colours. */
+:root {
+  --map-cream: #fbf4e6;
+  --map-cream-2: #fff8ee;
+  --map-ink: #2b2118;
+  --map-ink-2: #7a6a58;
+  --map-rule: #cbb994;
+  --map-track: #e4d7bf;
+  --map-accent: #a8271b;
+  --map-on-accent: #fff8ee;
+  --map-ok: #4f9d69;
+  --map-disabled: #bfb4a2;
+  --map-scrim: rgba(20, 16, 10, .28);
+  --map-shadow: 0 8px 28px rgba(15, 25, 55, .35);
+  --map-shadow-ctl: 0 2px 8px rgba(20, 30, 60, .3);
+  --map-r-card: 14px;
+  --map-r-ctl: 10px;
+  --map-ctl-size: 40px;
+  --map-font-ui: "Geist Variable", system-ui, -apple-system, sans-serif;
+  --map-font-text: "Newsreader Variable", "Iowan Old Style", Georgia, serif;
+  --map-edge: 16px;
+}
