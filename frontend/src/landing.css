@@ -453,16 +453,39 @@ body {
 .landing .map-island:hover { background: var(--accent-soft); }
 
 .island-land {
-  width: min(100%, 8.5rem);
-  aspect-ratio: 1.65;
-  border: 5px solid light-dark(#ece1c1, #75684d);
-  border-radius: 60% 40% 54% 46% / 63% 54% 46% 37%;
-  background: light-dark(#a5bc91, #547454);
-  box-shadow: 0 0 0 5px light-dark(#bcdce6, #254857);
-  transform: rotate(-9deg);
+  --hex-shape: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%);
+  position: relative;
+  display: block;
+  width: min(100%, 9rem);
+  aspect-ratio: 2 / 1;
+  filter: drop-shadow(0 .3rem 0 light-dark(#ad9871, #5d543d));
 }
 
-.map-islands li:nth-child(even) .island-land { transform: rotate(10deg); }
+.island-land::before,
+.island-land::after,
+.island-land > span {
+  position: absolute;
+  width: 55%;
+  height: 60%;
+  clip-path: var(--hex-shape);
+  content: "";
+}
+
+.island-land::before {
+  inset: 2% auto auto 7%;
+  background: light-dark(#acc49a, #547454);
+}
+
+.island-land::after {
+  inset: 21% 0 auto auto;
+  background: light-dark(#95b681, #486a4a);
+}
+
+.island-land > span {
+  z-index: 1;
+  inset: auto auto 0 10%;
+  background: light-dark(#b9ce9e, #648459);
+}
 
 .workspace-nav button,
 .workspace-nav a {
@@ -622,13 +645,13 @@ body {
 
 .island-focus {
   display: grid;
+  min-width: 0;
   grid-template-rows: auto 1fr;
   gap: var(--s-5);
 }
 
 .island-toolbar,
-.island-tools,
-.island-levels {
+.island-tools {
   display: flex;
   flex-wrap: wrap;
   gap: var(--s-3);
@@ -641,13 +664,9 @@ body {
   place-items: center;
   align-self: center;
   justify-self: center;
-  width: min(100%, 46rem);
+  width: 100%;
+  min-width: 0;
   min-height: clamp(17rem, 45vh, 27rem);
-  padding: clamp(1rem, 5vw, 4rem);
-  border: clamp(.35rem, 1vw, .75rem) solid light-dark(#ece1c1, #75684d);
-  border-radius: 48% 52% 47% 53% / 44% 53% 47% 56%;
-  background: light-dark(#c6d6b7, #314d37);
-  box-shadow: 0 0 0 .4rem light-dark(#bcdce6, #254857);
   animation: island-zoom var(--d-open) var(--ease-out) both;
 }
 
@@ -657,15 +676,86 @@ body {
 }
 
 .island-focus-content {
-  width: min(100%, 34rem);
+  width: 100%;
+  min-width: 0;
   text-align: center;
   overflow-wrap: anywhere;
 }
 
+.island-route {
+  overflow-x: auto;
+  margin-top: var(--s-5);
+  padding-bottom: var(--s-3);
+}
+
 .island-levels {
+  --tile-gap: clamp(1rem, 4vw, 3rem);
+  display: flex;
   justify-content: center;
-  padding: 0;
+  align-items: center;
+  gap: var(--tile-gap);
+  width: max-content;
+  min-width: 100%;
+  margin: 0;
+  padding: var(--s-3);
   list-style: none;
+}
+
+.island-levels li {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+}
+
+.island-levels li:not(:last-child)::after {
+  position: absolute;
+  top: 50%;
+  left: 100%;
+  width: var(--tile-gap);
+  border-top: 3px dashed light-dark(#526f7b, #97b8c8);
+  content: "";
+}
+
+.landing .topic-tile {
+  --hex-shape: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%);
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  place-content: center;
+  gap: var(--s-1);
+  width: clamp(10rem, 22vw, 14rem);
+  min-height: clamp(6.5rem, 14vw, 8.5rem);
+  padding: .9rem clamp(1.9rem, 4vw, 2.6rem);
+  background: transparent;
+  color: var(--ink);
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+.topic-tile::before,
+.topic-tile::after {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  clip-path: var(--hex-shape);
+  content: "";
+}
+
+.topic-tile::before {
+  background: light-dark(#8f7954, #83694d);
+  transform: translateY(.5rem);
+}
+
+.topic-tile::after { background: light-dark(#b9ce9e, #3c6142); }
+
+.landing .topic-tile:hover:not(:disabled) { background: transparent; }
+.topic-tile:hover::after,
+.topic-tile:focus-visible::after { background: light-dark(#caddb2, #4a754e); }
+
+.topic-tile-number {
+  color: var(--ink-2);
+  font: 600 .75rem/1 var(--f-mono);
 }
 
 .level-view {
@@ -698,7 +788,7 @@ body {
 
 .level-minimap .island-land {
   width: 3.25rem;
-  border-width: 3px;
+  filter: drop-shadow(0 .15rem 0 light-dark(#ad9871, #5d543d));
 }
 
 .landing .island-action {

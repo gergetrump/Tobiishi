@@ -70,16 +70,21 @@ export default function IslandView({ groupId, name, configurationVersion, onBack
             {error ? <p role="alert">{error}</p> : !configuration ? <p role="status">Loading island…</p> : (
               <>
                 {levels[0] === sampleLevel && <p>Configure topics for this group to replace the sample level.</p>}
-                <ul className="island-levels" aria-label="Island levels">
-                  {levels.map(item => (
-                    <li key={item.id}>
-                      <button type="button" className="secondary" onClick={event => {
-                        lastLevel.current = event.currentTarget;
-                        setLevel(item);
-                      }}>{item.name}</button>
-                    </li>
-                  ))}
-                </ul>
+                <div className="island-route">
+                  <ol className="island-levels" aria-label="Island topics in course order">
+                    {levels.map((item, index) => (
+                      <li key={item.id}>
+                        <button type="button" className="topic-tile" onClick={event => {
+                          lastLevel.current = event.currentTarget;
+                          setLevel(item);
+                        }}>
+                          <span className="topic-tile-number" aria-hidden="true">{index + 1}</span>
+                          <span>{item.name}</span>
+                        </button>
+                      </li>
+                    ))}
+                  </ol>
+                </div>
               </>
             )}
           </div>
@@ -97,7 +102,7 @@ export default function IslandView({ groupId, name, configurationVersion, onBack
             <p>Level content will appear here when the study engine is connected.</p>
           </article>
           <button type="button" className="secondary level-minimap" onClick={() => setLevel(undefined)}>
-            <span className="island-land" aria-hidden="true" />
+            <span className="island-land" aria-hidden="true"><span /></span>
             <span>Back to island</span>
           </button>
         </section>
