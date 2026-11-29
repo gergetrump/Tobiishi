@@ -5,7 +5,7 @@ import {
 } from "aws-amplify/auth";
 import { cognitoUserPoolsTokenProvider } from "aws-amplify/auth/cognito";
 import { defaultStorage } from "aws-amplify/utils";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import AccountDetails from "./AccountDetails";
 import placeholder from "./assets/default-avatar.png";
 import Profile from "./Profile";
@@ -79,6 +79,7 @@ function Workspace({ subject, claims, inviteToken, clearInvite, busy, onSignOut 
   const [view, setView] = useState<"map" | "profile" | "groups" | "create" | "join">(hasInvite ? "join" : "map");
   const menu = useRef<HTMLDetailsElement>(null);
   const createNav = useRef<HTMLButtonElement>(null);
+  const panelTrigger = useRef<HTMLElement>(null);
   const visibleView = profileComplete ? view : "profile";
 
   useEffect(() => {
@@ -86,6 +87,11 @@ function Workspace({ subject, claims, inviteToken, clearInvite, busy, onSignOut 
   }, [hasInvite]);
 
   function navigate(next: typeof view) {
+    if (view === "map" && next !== "map" && document.activeElement instanceof HTMLElement) {
+      panelTrigger.current = menu.current?.open
+        ? menu.current.querySelector("summary")
+        : document.activeElement;
+    }
     if (menu.current) menu.current.open = false;
     setView(next);
     if (next === "create" || next === "join") {
@@ -93,10 +99,32 @@ function Workspace({ subject, claims, inviteToken, clearInvite, busy, onSignOut 
     }
   }
 
-  function closePanel() {
-    navigate("map");
-    createNav.current?.focus();
-  }
+  const closePanel = useCallback(() => {
+    if (menu.current) menu.current.open = false;
+    setView("map");
+    requestAnimationFrame(() => {
+      const trigger = panelTrigger.current;
+      if (trigger?.isConnected && trigger.getClientRects().length) trigger.focus();
+      else createNav.current?.focus();
+      panelTrigger.current = null;
+    });
+  }, []);
+
+  useEffect(() => {
+    function onEscape(event: KeyboardEvent) {
+      if (event.key !== "Escape" || event.defaultPrevented || event.isComposing) return;
+      if (menu.current?.open) {
+        event.preventDefault();
+        menu.current.open = false;
+        menu.current.querySelector("summary")?.focus();
+      } else if (profileComplete && visibleView !== "map") {
+        event.preventDefault();
+        closePanel();
+      }
+    }
+    window.addEventListener("keydown", onEscape);
+    return () => window.removeEventListener("keydown", onEscape);
+  }, [closePanel, profileComplete, visibleView]);
 
   return (
     <>
@@ -108,12 +136,7 @@ function Workspace({ subject, claims, inviteToken, clearInvite, busy, onSignOut 
             <button type="button" aria-pressed={visibleView === "join"} onClick={() => navigate("join")}>Join study group</button>
           </nav>
         )}
-        <details ref={menu} className="profile-menu" onKeyDown={event => {
-          if (event.key === "Escape" && event.currentTarget.open) {
-            event.currentTarget.open = false;
-            event.currentTarget.querySelector("summary")?.focus();
-          }
-        }}>
+        <details ref={menu} className="profile-menu">
           <summary aria-label="Account menu">
             <img src={picture.startsWith("data:image/jpeg;base64,") ? picture : placeholder} alt="" width="36" height="36" />
             <span aria-hidden="true">⌄</span>

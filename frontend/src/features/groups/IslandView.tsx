@@ -86,7 +86,11 @@ export default function IslandView({ groupId, name, configurationVersion, onBack
         </div>
       </div>
       {level && (
-        <section className="level-view" aria-labelledby="level-title">
+        <section className="level-view" aria-labelledby="level-title" onKeyDown={event => {
+          if (event.key !== "Escape" || event.defaultPrevented || event.nativeEvent.isComposing) return;
+          event.preventDefault();
+          setLevel(undefined);
+        }}>
           <article className="level-reading">
             <p className="section-label">{name}</p>
             <h1 id="level-title" ref={levelTitle} tabIndex={-1}>{level.name}</h1>
