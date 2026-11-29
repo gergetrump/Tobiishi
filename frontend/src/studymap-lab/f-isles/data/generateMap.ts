@@ -467,7 +467,11 @@ export function applyFog(map: MapData, pct: number) {
     for (const id of c.levelIds.slice(c.levelIds.length - k)) {
       fogged.add(id);
       const t = map.tiles[map.levelTile.get(id)!];
-      if (t) zones.push({ x: t.x, z: t.z, radius: 15, peak: 1, core: 0.6 });
+      if (t) {
+        // a solid, thinner bank plus a dense drifting veil on top of it: reads as one soft cloud over the stretch
+        zones.push({ x: t.x, z: t.z, radius: 15, peak: 0.93, core: 0.6 });
+        zones.push({ x: t.x, z: t.z, radius: 15, core: 0.6, veil: true });
+      }
     }
   }
   map.fogged = fogged;

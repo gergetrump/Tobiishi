@@ -96,7 +96,7 @@ export class Mist {
     const softVeil = boxBlur(boxBlur(rawVeil, SIZE, 3), SIZE, 3);
     for (let o = 0; o < raw.length; o++) {
       this.data[o * 2] = Math.round(Math.min(1, Math.max(soft[o], smoothstep(0, 0.85, softZones[o]))) * 255);
-      this.data[o * 2 + 1] = Math.round(Math.min(1, softVeil[o]) * 255);
+      this.data[o * 2 + 1] = Math.round(Math.min(1, smoothstep(0, 0.85, softVeil[o])) * 255);
     }
     this.texture.needsUpdate = true;
   }
