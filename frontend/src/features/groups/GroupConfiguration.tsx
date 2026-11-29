@@ -1,10 +1,21 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { api } from "../../api/client";
 
+export type QuizQuestion = {
+  id: string;
+  prompt: string;
+  options: string[];
+  correctIndex: number;
+  explanation: string;
+};
+
 export type TopicLesson = {
   summary: string;
-  sections: { title: string; pages: string; body: string; takeaway: string }[];
+  sourceMaterialId?: string;
+  sourcePage?: number;
+  sections: { title: string; pages: string; body: string; takeaway: string; equation?: string; sourcePage?: number }[];
   check: { question: string; answer: string };
+  questions?: QuizQuestion[];
 };
 export type Topic = { id: string; name: string; lesson?: TopicLesson };
 export type Configuration = { name: string; description: string; topics: Topic[]; revision: number };

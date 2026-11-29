@@ -421,3 +421,11 @@ Owner: Codex
 - Added a prototype-style reading view with an outline, takeaway callouts, and revealable answers. The configuration API preserves seeded readings by topic ID across topic edits. The disposable testing seed function was removed after verifying the group and membership.
 - Node 22 build, all 63 backend tests, and Git whitespace checks passed.
 - Applied a reviewed API-only Terraform update in testing. The health endpoint reported backend revision `d384fae`, and database readiness passed.
+
+## 2026-11-29 — Add math, scored quizzes, and PDF citations to Advanced Control
+
+Owner: Codex
+
+- Added KaTeX display and inline rendering, three-question scored attempts drawn from four curated questions per chapter, and answer explanations. Retrying rotates the questions. Scores are shown for the current attempt. Badge completion remains manual.
+- Added a PDF.js pane that opens from chapter and section headings and uses the existing membership-checked material API. Saved the PDF privately in the testing materials bucket and linked all six chapter starts and 24 sections. The source and quiz data stay out of Git.
+- Applied the reviewed testing S3 CORS update for browser GET access to signed files. Verified exact PDF bytes, the testing origin response, anonymous denial, the Node 22 build, the chapter page anchors, and 59 LaTeX expressions. Removed both disposable seed functions and their logs. Signed-in visual review remains open.
