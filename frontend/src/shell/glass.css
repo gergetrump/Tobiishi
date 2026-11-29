@@ -40,7 +40,6 @@
 
 /* Panels and cards. */
 .edge-panel,
-.av-layer [data-av-float],
 .shell-map .dl-card,
 .shell-map .dl-hint,
 .hero-card {
@@ -72,24 +71,40 @@
 }
 
 /* Floating banner with a time-of-day glow behind it: "Loading your study map…" and the hero screens' notices. */
+/* Same ribbon as the course titles on the islands ("Analysis 1"): parchment band, curled darker end tabs, brown
+ * hand-lettered title (CourseBanners.ts). */
 .shell-loading,
-.hero-loading {
+.hero-loading,
+.tt-cover-text {
   position: relative;
   isolation: isolate;
-  padding: 12px 24px;
-  border: 1px solid var(--glass-edge);
-  border-radius: 999px;
-  background: var(--glass-fill-strong);
-  -webkit-backdrop-filter: var(--glass-blur);
-  backdrop-filter: var(--glass-blur);
-  box-shadow: var(--glass-shadow);
-  color: var(--glass-ink);
-  font-weight: 600;
-  letter-spacing: .02em;
+  padding: 10px 34px 12px;
+  border: 2.5px solid rgba(90, 65, 35, .5);
+  border-radius: 3px;
+  background: linear-gradient(#e3d0ae, #cfb690);
+  box-shadow: 0 6px 18px rgba(30, 20, 50, .3);
+  color: #2a190b;
+  font: 700 clamp(22px, 5vw, 30px)/1.1 "Amatic SC", "Bradley Hand", "Segoe Print", "Marker Felt", cursive;
+  letter-spacing: .12em;
+  text-shadow: 0 0 8px rgba(255, 248, 232, .85);
   text-align: center;
-  max-width: calc(100vw - 32px);
+  white-space: nowrap;
+  max-width: calc(100vw - 64px);
+  transform: rotate(-1.2deg);
 }
-.hero-loading { position: fixed; }
+.hero-loading { position: fixed; transform: translate(-50%, -50%) rotate(-1.2deg); }
+.hero-loading.hero-notice { transform: translateX(-50%) rotate(-1.2deg); }
+.shell-loading::after,
+.hero-loading::after,
+.tt-cover-text::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 6px -20px -8px;
+  background: #a68b66;
+  border: 2.5px solid rgba(90, 65, 35, .45);
+  clip-path: polygon(0 0, 100% 0, calc(100% - 12px) 50%, 100% 100%, 0 100%, 12px 50%);
+}
 .shell-loading::before,
 .hero-loading::before,
 .tt-cover-text::before {
@@ -133,12 +148,13 @@
   border: 2.5px solid #e29be0;
   border-radius: 50% 50% 0 50%;
   transform: rotate(45deg);
-  box-shadow: 0 3px 10px rgba(40, 20, 70, .28), 0 0 14px rgba(226, 155, 224, .55);
+  /* the same lilac-white glow as the filling progress rings on the map */
+  box-shadow: 0 0 6px rgba(255, 255, 255, .9), 0 0 16px rgba(226, 155, 224, .85), 0 0 32px rgba(190, 140, 255, .5);
 }
-.av-layer .av-face { left: 2px; top: 2px; width: 38px; height: 38px; border: 2px solid #fff; box-shadow: none; box-sizing: content-box; }
-.av-layer .av-face-img, .av-layer .av-face-init { width: 100% !important; height: 100% !important; }
+.av-layer .av-btn .av-face { left: 2px; top: 2px; width: 38px; height: 38px; border: 2px solid #fff; box-shadow: none; box-sizing: content-box; }
+.av-layer .av-btn .av-face-img, .av-layer .av-btn .av-face-init { width: 100% !important; height: 100% !important; }
 .av-layer .av-tail { display: none; }
-.av-layer .av-you-ring::before { border-color: #d36fd0; box-shadow: 0 3px 10px rgba(40, 20, 70, .3), 0 0 18px rgba(226, 155, 224, .9); }
+.av-layer .av-you-ring::before { border-color: #d36fd0; box-shadow: 0 0 8px rgba(255, 255, 255, 1), 0 0 22px rgba(226, 155, 224, 1), 0 0 44px rgba(190, 140, 255, .7); }
 .av-layer .av-you-ring .av-face { border-color: #fff; }
 .av-layer .av-you {
   left: 50%; bottom: auto; top: -30px;

@@ -12,9 +12,6 @@ const CSS = `
   transform:translate(-50%,-50%);color:#f3f8fb;font:600 15px/1.3 system-ui,sans-serif;letter-spacing:.02em;text-align:center;
   max-width:calc(100vw - 32px);opacity:0;transition:opacity .35s ease}
 .tt-cover-wait[data-on]{opacity:1}
-.tt-cover-text{position:relative;isolation:isolate;padding:12px 24px;border-radius:999px;color:#2a2030;white-space:nowrap;
-  background:rgba(255,250,242,.62);border:1px solid rgba(255,255,255,.62);-webkit-backdrop-filter:blur(14px) saturate(1.5);backdrop-filter:blur(14px) saturate(1.5);
-  box-shadow:0 8px 30px rgba(20,24,60,.28),inset 0 1px 0 rgba(255,255,255,.7)}
 .tt-cover-ring{width:44px;height:44px;border-radius:50%;border:3px solid rgba(243,248,251,.28);border-top-color:#f3f8fb;
   animation:tt-spin 1.1s linear infinite}
 @keyframes tt-spin{to{transform:rotate(360deg)}}

@@ -59,6 +59,9 @@ export class Pins {
   constructor(private ctx: Ctx, private world: { view: View; lift: Lift }) {
     const material = new DefaultMaterial(ctx, { vertexColors: true, instanceColors: true });
     this.mesh = this.makeMesh(pinGeometry(), material, CAPACITY);
+    // The in-world pin stays invisible: the host draws a glowing DOM marker at its head instead. The instance
+    // positions are still kept, because the markers are anchored to them.
+    this.mesh.visible = false;
     ctx.scene.add(this.mesh);
     ctx.ticker.events.on("tick", this.tick, 9);
   }
