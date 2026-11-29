@@ -518,3 +518,14 @@ Owner: Claude
 - The backend has no per-topic status or generation endpoint: the real client derives a placeholder status and rejects generation with `NotImplementedInBackend`. Contract, endpoint mapping, the two upload paths and proposed backend extensions are in `docs/map-contract.md`.
 - Checks: strict `tsc --noEmit` (scratch config) clean for the new files and `GroupMaterials.tsx`; `npm run build` passes (the map module is not imported by an entry yet, so the build does not cover it); throwaway scripts (not committed) checked the status derivation, member mapping, the mock's upload, generation, completion, profile revision, invite and persistence behaviour (including throwing storage) and the real client's mapping with a fake request function.
 - Open: the real client was not run against the testing backend; `loadMap()` makes one progress request per member; the engine must key members by `(islandId, id)`.
+
+## 2026-11-29 — Edge UI: jump-to menu and settings polish
+
+Owner: Claude
+
+- `shell/slots/EdgeUi.tsx` now renders the settings cog plus a "Jump to" menu (`slots/edge/JumpMenu.tsx`, `jumpItems.ts`, `edge.css`). The panel has a search field and grouped options: My position (latest completed topic, else current topic, else first island), My courses with their topics (fogged topics dim, "not generated yet"), Friends. Click or Enter calls `flyToIsland` / `flyToTopic` / `flyToMember` and closes it; `J` opens it, arrows move, Escape closes and returns focus to the trigger. Popover on desktop, bottom sheet at 640 px and below; reduced motion disables the animation.
+- Settings page: sections Profile, Account, Study groups, Sign out in the cream tokens (`theme.css`, lane-prefixed block); behaviour and links unchanged.
+- `index.html`: Amatic SC font link for the engine's course banners.
+- Shell-owned edit: `MapScreen.tsx` passes `api` to `EdgeUi` (new optional prop) so "My position" can read `currentUserId()`.
+- Checks: strict `tsc` (scratch config) clean, `npm run build` passes; browser (mock mode): open/close, `J`, arrows, Enter, Escape and focus return, filter, long German names and 100 topics, no match, 390 px sheet, settings at 1280 and 390 px; no console errors.
+- Open: not tested at real browser 200% zoom (checked a 640x400 viewport only), with screen readers, or with a real avatar image; the mock badge sits above the open sheet on narrow screens (mock only).

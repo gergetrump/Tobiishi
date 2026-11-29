@@ -121,7 +121,7 @@ export default function MapScreen({ api, active, reloadKey, onOpenSettings, onCr
           <AvatarLayer handle={handle} input={input} />
           <DropZoneLayer handle={handle} input={input} api={api} />
           <GenerationLayer handle={handle} input={input} api={api} />
-          <EdgeUi handle={handle} input={input} onOpenSettings={onOpenSettings} />
+          <EdgeUi handle={handle} input={input} onOpenSettings={onOpenSettings} api={api} />
         </div>
       )}
       {message && <div className="shell-map-message">{message}</div>}
