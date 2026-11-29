@@ -50,6 +50,7 @@ interface MapInput { islands; members; selectedIslandId?; interactive?; seed? }
 | `getProfile`, `putProfile` | `GET`/`PUT /api/me/documents/profile` with `revision`; `displayName` and `picture` (JPEG data URL, at most 120 000 characters to be shown to others) are read from and merged into the document, other fields (bio) are kept. Stale revision → 409. |
 | `listGroups`, `createGroup(name)` | `GET`/`POST /api/groups`. `GET` items carry `open_join: bool`. |
 | Open groups (backend) | `GET /api/groups/public` → `[{id, name, description, member_count, joined}]`; `POST /api/groups/{g}/join` and `/leave` (204; leave is 409 for the owner); owner only: `PUT /api/groups/{g}/open` `{open: bool}` and `DELETE /api/groups/{g}` (204; 403 `Only the owner can ...` for other members, 404 for non-members). Deleting does not remove S3 objects. |
+| Lesson import (backend) | `PUT /api/groups/{g}/topics/{t}/lesson` (lesson/2 JSON, <= 400 KB, 204) and `DELETE` on the same path (204); owner only (403 for members, 404 for non-members or an unknown topic); 422 with a message list for invalid bodies. Does not bump the configuration revision; a configuration `PUT` keeps lessons by topic id. Schema in `backend/app/lesson_import.py`. |
 | `acceptInvite(token)` | `POST /api/invites/accept` with `{token}` and the Cognito **ID** token (email check). |
 
 Authentication stays client-side (Amplify). The real client takes an optional `request` function, defaulting to `api()` in `src/api/client.ts`, which attaches the session token.

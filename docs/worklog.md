@@ -784,3 +784,12 @@ Owner: Klaus (branch `feature/hexint-graphics`, from `feature/hexmap-integration
 - Loading text ("Loading your study map", hero notices) is a floating glass banner with a time-of-day glow (`shell/timeOfDay.ts` sets `data-tod` on the root); in the transition cover the banner floats above the ring.
 - Map pins are teardrops with a lilac rim, and the "You" tag floats above in a white label.
 - Checks: `vite build` green. Not yet checked visually in a browser.
+
+## 2026-11-29 — Owner lesson import API
+
+Owner: Klaus (branch `feature/hexint-lessonapi`, from `feature/hexmap-integration`)
+
+- `PUT` and `DELETE /api/groups/{g}/topics/{t}/lesson` (owner only; 403/404 as the other owner routes): lessons no longer need direct SQL. The body is validated by a strict pydantic `lesson/2` schema (`backend/app/lesson_import.py`): the shape the reader renders plus optional additions (`goalMinutes`, `keyFormulas`, `glossary`, section `gist`/`why`/`callouts`, question `kind` mcq|num, `wrong`, `hints`). Unknown keys, duplicate section titles or question ids, bad `correctIndex`, NUL characters and bodies over 400 KB give 422 with a message list. The input is stored as sent.
+- Choice: the write does not bump `configuration_revision` (content, not configuration), so an open configuration form is not invalidated; the configuration `PUT` still preserves lessons by topic id.
+- Also: both routes in `local.group_routes` and the manual-deploy runbook; README and `docs/map-contract.md` rows. Nothing deployed or pushed.
+- Checks: `terraform fmt -check` and `validate` pass; full backend suite with local PostgreSQL 17 passed (102 tests), 10 lesson tests, 1 DB-backed test skipped without a database.
