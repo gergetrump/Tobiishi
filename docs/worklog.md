@@ -793,3 +793,10 @@ Owner: Klaus (branch `feature/hexint-lessonapi`, from `feature/hexmap-integratio
 - Choice: the write does not bump `configuration_revision` (content, not configuration), so an open configuration form is not invalidated; the configuration `PUT` still preserves lessons by topic id.
 - Also: both routes in `local.group_routes` and the manual-deploy runbook; README and `docs/map-contract.md` rows. Nothing deployed or pushed.
 - Checks: `terraform fmt -check` and `validate` pass; full backend suite with local PostgreSQL 17 passed (102 tests), 10 lesson tests, 1 DB-backed test skipped without a database.
+## 2026-11-29 — Scroll-book lesson reader
+
+Owner: Klaus (branch `feature/hexint-scrollreader`, from `feature/hexmap-integration`)
+
+- The lesson reader renders the optional lesson/2 fields (see `docs/map-contract.md`): gist, "Why it matters", callouts by kind, key formulas strip, reading goal, glossary popovers; the quiz gains numeric questions with tolerance and unit, a hint ladder and per-wrong-option messages. Old lessons render as before (`pages`, `takeaway` and `check` are now optional in the types).
+- Files: `features/groups/` (`LessonRich.tsx`, `lessonRich.css`, `LessonReader`, `LessonQuiz`, `LessonTutor`, `LessonMath`, `GroupConfiguration` types), `map/mockApi.ts` (mock "Sorting" lesson with every field).
+- Checks: strict `tsc` clean apart from the known `isEvalSupported` error; `npm run build` green, no mock markers in `dist`; headless `?mock=1` at 1280 and 390 px, including long titles and callouts, empty glossary, wrong numeric input, wrong mcq option and a keyboard-only glossary open and Escape. Not verified: the backend validator (built in parallel), the PDF source pane with a lesson that uses the new fields, screen reader output.

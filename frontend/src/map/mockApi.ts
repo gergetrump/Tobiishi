@@ -146,8 +146,67 @@ function publicCatalog(): Array<{ island: MockIsland; description: string | null
   ];
 }
 
+/** A lesson using every optional field of the richer shape (lesson/2), about a made-up topic. */
+function richMockLesson(): TopicLesson {
+  return {
+    summary: "Sorting networks compare fixed pairs of wires, so the comparisons never depend on the data. This is sample content from the offline mock.",
+    goalMinutes: 12,
+    keyFormulas: [
+      "C(n) \\le n\\lceil \\log_2 n \\rceil^{2}",
+      "D(2^k) = \\frac{k(k+1)}{2}",
+      "\\text{sorted} \\iff \\forall\\, i<j:\\; y_i \\le y_j \\text{ for every input from } \\{0,1\\}^n",
+    ],
+    glossary: {
+      "comparator": { text: "A gate with two wires that puts the smaller value on the upper wire and the larger on the lower wire." },
+      "depth": { text: "The number of comparator layers, counted when independent comparators run in parallel." },
+      "zero-one principle": { text: "A network that sorts every input of zeros and ones sorts every input of numbers." },
+    },
+    sections: [
+      { title: "Comparators and wires", pages: "1-2", body: "A comparator takes two wires and swaps their values when they are out of order. A network is a fixed list of comparators, so its depth does not depend on the input.",
+        gist: "A sorting network is a fixed wiring diagram of comparators.",
+        why: "Because the comparisons are fixed, every layer can run in parallel in hardware, and a network can be checked without running it on real data.",
+        takeaway: "The same comparators run on every input.",
+        callouts: [
+          { kind: "example", title: "Two wires", body: "Inputs (5, 2) enter one comparator. The upper wire leaves with 2 and the lower with 5.\n\nWith inputs (2, 5) nothing changes, so the comparator is idle but still present." },
+          { kind: "steps", title: "Check a network by hand", body: "1. Write the four inputs on four wires.\n2. Apply the first layer of comparators.\n3. Apply the second layer using the new values.\n4. Read the outputs from top to bottom and confirm they ascend." },
+        ] },
+      { title: "The zero-one principle", pages: "3", body: "To test a network it is enough to try all inputs made of zeros and ones. For n wires that is \\(2^n\\) cases instead of \\(n!\\) orderings, and a comparator treats zeros and ones like any two values.",
+        gist: "Test with zeros and ones only, and you have tested everything.",
+        why: "It turns an unbounded testing problem into a finite one, and it is the reason the proofs in this chapter stay short.",
+        takeaway: "Checking \\(2^n\\) bit patterns proves correctness for all inputs.",
+        callouts: [
+          { kind: "trap", title: "Not a statement about speed", body: "The principle says nothing about how many comparators you need. A correct network can still be far larger than necessary." },
+          { kind: "deeper", title: "Why monotone maps matter", body: "Applying a monotone function such as \\(f(x) = [x > t]\\) to every wire commutes with each comparator. A network that fails on some input therefore fails on the zero-one input obtained by choosing a suitable threshold \\(t\\)." },
+        ] },
+      { title: "Counting comparators and depth", pages: "4-5", body: "Merging two sorted halves recursively gives a comparator count that grows like n log squared n. The depth of this construction is the sum of the layers needed at each merge level, which is much smaller than the comparator count.",
+        gist: "Recursive merging gives networks of size \\(O(n \\log^2 n)\\).",
+        equation: "C(n) = 2\\,C\\!\\left(\\tfrac{n}{2}\\right) + \\frac{n}{2}\\log_2 n \\;\\Rightarrow\\; C(n) = \\sum_{j=1}^{\\log_2 n} 2^{\\log_2 n - j}\\cdot \\frac{2^{j}}{2}\\, j = \\frac{n}{2}\\sum_{j=1}^{\\log_2 n} j = \\frac{n \\log_2 n\\,(\\log_2 n + 1)}{4}",
+        why: "Size and depth trade off differently in software and in hardware, so you should always ask which of the two a design needs.",
+        takeaway: "Merging halves costs about n log squared n comparators in total.",
+        callouts: [
+          { kind: "example", body: "For n = 8 the formula gives 8 \\cdot 3 \\cdot 4 / 4 = 24 comparators, and the depth is \\(3 \\cdot 4 / 2 = 6\\) layers." },
+        ] },
+    ],
+    questions: [
+      { id: "r1", kind: "num", prompt: "How many layers does a sorting network built this way have for n = 16 wires? Use \\(D(2^k) = k(k+1)/2\\).", answer: 10, tol: 0.01, unit: "layers",
+        hints: ["Write n as a power of two first.", "Here k = 4.", "Substitute k = 4 into k(k+1)/2."],
+        explanation: "With k = 4 we get 4 \\cdot 5 / 2 = 10 layers." },
+      { id: "r2", kind: "num", prompt: "A network has 24 comparators and 6 layers. What is the average number of comparators per layer?", answer: 4, tol: 0.5, unit: "comparators",
+        explanation: "24 / 6 = 4." },
+      { id: "r3", prompt: "Which statement is the zero-one principle?", options: ["Networks with zero depth are sorted", "A network that sorts all 0-1 inputs sorts all inputs", "Comparators may only compare zeros", "Only n! inputs need testing"], correctIndex: 1,
+        wrong: [{ index: 0, msg: "Depth is about layers, not about the inputs." }, { index: 3, msg: "That is the number of permutations, the cost the principle avoids." }],
+        hints: ["Think about which finite set of inputs suffices."],
+        explanation: "Testing all \\(2^n\\) bit patterns suffices." },
+      { id: "r4", prompt: "What is fixed in advance in a sorting network?", options: ["The list of comparators", "The input values", "The outcome of each comparison"], correctIndex: 0,
+        wrong: [{ index: 2, msg: "Outcomes depend on the data; only the positions are fixed." }],
+        explanation: "Only the wiring is fixed." },
+    ],
+  };
+}
+
 /** The mock's lesson for a topic, in the shape the real lesson reader renders (`topic.lesson` of the configuration). */
 function mockLesson(title: string): TopicLesson {
+  if (title === "Sorting") return richMockLesson();
   return {
     summary: `A short, sourced walk through ${title}. This is sample content from the offline mock.`,
     sections: [
