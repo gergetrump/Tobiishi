@@ -518,3 +518,15 @@ Owner: Claude
 - The backend has no per-topic status or generation endpoint: the real client derives a placeholder status and rejects generation with `NotImplementedInBackend`. Contract, endpoint mapping, the two upload paths and proposed backend extensions are in `docs/map-contract.md`.
 - Checks: strict `tsc --noEmit` (scratch config) clean for the new files and `GroupMaterials.tsx`; `npm run build` passes (the map module is not imported by an entry yet, so the build does not cover it); throwaway scripts (not committed) checked the status derivation, member mapping, the mock's upload, generation, completion, profile revision, invite and persistence behaviour (including throwing storage) and the real client's mapping with a fake request function.
 - Open: the real client was not run against the testing backend; `loadMap()` makes one progress request per member; the engine must key members by `(islandId, id)`.
+
+## 2026-11-29 — Generation flow in the map's generation slot
+
+Owner: Claude
+
+- `shell/slots/GenerationLayer.tsx` plus `slots/generation/`: a card anchored above a tapped `known` topic offers "Generate this section"; `requestGeneration` then `getGenerationJob` polling (0.7 s, ×1.5, max 5 s; four polling errors in a row fail the job); queued / running / ready / failed (retry) / unavailable states; one non-blocking chip row for jobs that outlive the card; jobs settle as soon as the map data shows the topic as generated.
+- `tobiishi:unfog` (cancelable, `{islandId, topicId}`) on `window` whenever an input flips a topic from fogged/known to generated/done; default highlight is a widening ring at the topic anchor (static glow with reduced motion).
+- `openLesson()` in `slots/generation/openLesson.ts`: three mock algorithm topics open the prototype lesson page; others show a "ready" stub in the card.
+- `map/mockApi.ts` (additive): `generationFailure` option / `?mockGeneration=fail|unavailable` to exercise the error paths. Contract types unchanged.
+- `docs/generation-flow.md`: flow, event contract, backend expectations, per-section record for evaluation, review workflow, mismatches between the backend `LessonDraft` (feature/study-material-generation) and prototype `lesson/1`.
+- Checks: strict `tsc` (scratch config) clean; `npm run build` passes. Headless Chrome (WebGPU) on `?mock=1`: card, running, succeeded with the building lit, failed and retry, unavailable message, long title, four chips at once, 390 px width, job finishing with the card closed, unfog event received, reduced-motion glow, `topicOpen` to `/prototype-lesson.html?lesson=sorting`, unmapped topic stub, second request attaches to the same job; no page errors.
+- Open: the engine's own card also opens on a known topic (duplicate "Not generated yet"); the topic anchor point sits about three units above the building, so the ring and card are above it rather than around it; other members' running jobs are invisible until the backend exposes them; topic removal mid-job not exercised; real backend not available.
