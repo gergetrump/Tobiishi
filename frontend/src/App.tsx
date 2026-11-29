@@ -6,9 +6,9 @@ import { HeroProvider } from "./hero/HeroBackdrop";
 import { wantsMockMapApi } from "./map";
 import AppShell from "./shell/AppShell";
 
-/** Without Cognito settings, `?mock=1` opens the shell with a local mock user so the map runs with no backend.
+/** In dev builds without Cognito settings, `?mock=1` opens the shell with a local mock user so the map runs with no backend.
  * `?mock=1&auth=1` (dev builds only) instead runs the sign-in and onboarding screens against an in-memory auth mock. */
-const mockSession = !configured && wantsMockMapApi() && !wantsMockAuth();
+const mockSession = import.meta.env.DEV && !configured && wantsMockMapApi() && !wantsMockAuth();
 const mockClaims = { sub: "mock-user", email: "mock.user@example.com", email_verified: true };
 
 export default function App() {

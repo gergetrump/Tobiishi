@@ -13,6 +13,23 @@ export interface RealMapApiDeps {
   request?: typeof api;
   /** Cognito subject of the signed-in user; defaults to `GET /api/me`. The app can pass the claim it already has. */
   getSubject?: () => Promise<string>;
+  /** Called when part of the map could not be loaded (a group or a member's progress); defaults to `console.warn`. */
+  onWarning?: (message: string, error: unknown) => void;
+}
+
+/** At most this many map-loading requests at once (each one awaits an auth session; groups x members adds up). */
+const MAX_PARALLEL_READS = 6;
+
+/** Wraps `request` so that no more than `limit` calls run at the same time; the rest wait in order. */
+export function limitConcurrency(request: typeof api, limit: number): typeof api {
+  let running = 0;
+  const waiting: (() => void)[] = [];
+  const release = () => { running--; waiting.shift()?.(); };
+  return (async (...args: Parameters<typeof api>) => {
+    if (running >= limit) await new Promise<void>(resolve => waiting.push(resolve));
+    running++;
+    try { return await request(...args); } finally { release(); }
+  }) as typeof api;
 }
 
 type MemberPage = { members: BackendMember[]; next_cursor: string | null };
@@ -32,6 +49,8 @@ function profileFrom(response: ProfileResponse): MapProfile {
 
 export function createRealMapApi(deps: RealMapApiDeps = {}): MapApi {
   const request = deps.request ?? api;
+  const read = limitConcurrency(request, MAX_PARALLEL_READS);
+  const warn = deps.onWarning ?? ((message: string, error: unknown) => console.warn(message, error));
   let subject: Promise<string> | undefined;
   const listeners = new Set<(input: MapInput) => void>();
 
@@ -46,7 +65,7 @@ export function createRealMapApi(deps: RealMapApiDeps = {}): MapApi {
     let cursor: string | null = null;
     do {
       const query: string = cursor ? `?after=${encodeURIComponent(cursor)}` : "";
-      const page: MemberPage = await request<MemberPage>(`/groups/${groupId}/members${query}`);
+      const page: MemberPage = await read<MemberPage>(`/groups/${groupId}/members${query}`);
       members.push(...page.members);
       cursor = page.next_cursor;
     } while (cursor);
@@ -55,29 +74,61 @@ export function createRealMapApi(deps: RealMapApiDeps = {}): MapApi {
 
   async function snapshot(group: BackendGroup): Promise<GroupSnapshot> {
     const [configuration, members, lectureMaterialCount] = await Promise.all([
-      request<BackendConfiguration>(`/groups/${group.id}/configuration`),
-      allMembers(group.id),
+      read<BackendConfiguration>(`/groups/${group.id}/configuration`),
+      // Without the member list the island still shows, just without people.
+      allMembers(group.id).catch(error => { warn(`Could not load the members of group ${group.id}.`, error); return []; }),
       // Only feeds the "known" placeholder status; a failure must not hide the island.
-      request<BackendMaterial[]>(`/groups/${group.id}/materials`)
+      read<BackendMaterial[]>(`/groups/${group.id}/materials`)
         .then(materials => materials.filter(material => material.kind === "lecture").length)
         .catch(() => 0),
     ]);
-    // One request per member: the backend has no batched progress endpoint.
+    // One request per member: the backend has no batched progress endpoint. A member who left in the meantime (404)
+    // or a failed call counts as no completions.
     const progress = await Promise.all(members.map(member =>
-      request<{ completed_topic_ids: string[] }>(`/groups/${group.id}/members/${member.id}/progress`)
-        .then(result => [member.id, result.completed_topic_ids] as const)));
+      read<{ completed_topic_ids: string[] }>(`/groups/${group.id}/members/${member.id}/progress`)
+        .then(result => [member.id, result.completed_topic_ids] as const)
+        .catch(error => { warn(`Could not load the progress of member ${member.id}.`, error); return [member.id, []] as const; })));
     return { group, configuration, members, completedByMember: Object.fromEntries(progress), lectureMaterialCount };
   }
 
-  async function loadMap(): Promise<MapInput> {
+  async function fetchMap(): Promise<MapInput> {
     const [me, groups] = await Promise.all([currentUserId(), request<BackendGroup[]>("/groups")]);
-    return buildMapInput(await Promise.all(groups.map(snapshot)), me);
+    // A group that fails to load is left out (with a warning) instead of taking the whole map down; if every group
+    // fails the load fails, so the user sees the error and can retry rather than an empty map.
+    const results = await Promise.allSettled(groups.map(snapshot));
+    const snapshots: GroupSnapshot[] = [];
+    results.forEach((result, index) => {
+      if (result.status === "fulfilled") snapshots.push(result.value);
+      else warn(`Could not load study group ${groups[index].id}.`, result.reason);
+    });
+    if (groups.length > 0 && snapshots.length === 0) {
+      const first = results.find((result): result is PromiseRejectedResult => result.status === "rejected");
+      throw first?.reason instanceof Error ? first.reason : new Error("Could not load your study groups.");
+    }
+    return buildMapInput(snapshots, me);
   }
+
+  // Loads run in parallel (a first load, two uploads, a completion). The one that started last is the newest, so an
+  // older load that resolves after a newer one is stale: it never replaces the newer snapshot.
+  let started = 0;
+  let applied = 0;
+  let latest: MapInput | undefined;
+
+  async function load(): Promise<{ input: MapInput; fresh: boolean }> {
+    const sequence = ++started;
+    const input = await fetchMap();
+    if (sequence < applied && latest) return { input: latest, fresh: false };
+    applied = sequence;
+    latest = input;
+    return { input, fresh: true };
+  }
+
+  const loadMap = () => load().then(result => result.input);
 
   /** Reload and notify after a change; failures here never fail the change itself. */
   function changed() {
     if (!listeners.size) return;
-    loadMap().then(input => listeners.forEach(listener => listener(input))).catch(() => undefined);
+    load().then(({ input, fresh }) => { if (fresh) listeners.forEach(listener => listener(input)); }).catch(() => undefined);
   }
 
   return {

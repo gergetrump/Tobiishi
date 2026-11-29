@@ -110,8 +110,10 @@ export default function DropZoneLayer({ handle, input, api }: DropZoneLayerProps
       arm();
     };
     const onOver = (event: DragEvent) => {
-      if (!hasFiles(event) || covered()) return;
+      if (!hasFiles(event)) return;
+      // Always cancel the default: a file dropped anywhere would otherwise make the browser open it and leave the app.
       event.preventDefault();
+      if (covered()) return;
       active = true;
       if (event.dataTransfer) event.dataTransfer.dropEffect = islandOverCheck() ? "copy" : "none";
       pending = { x: event.clientX, y: event.clientY, ...info(event) };
@@ -127,8 +129,9 @@ export default function DropZoneLayer({ handle, input, api }: DropZoneLayerProps
       if (depth === 0) end();
     };
     const onDrop = (event: DragEvent) => {
-      if (!hasFiles(event) || covered()) return;
+      if (!hasFiles(event)) return;
       event.preventDefault();
+      if (covered()) return;
       const files = Array.from(event.dataTransfer?.files ?? []);
       const finalTarget = handle.islandAtPoint(event.clientX, event.clientY);
       const island = finalTarget !== null ? islands.current.find(item => item.id === finalTarget) : undefined;

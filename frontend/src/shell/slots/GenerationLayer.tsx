@@ -63,7 +63,10 @@ export default function GenerationLayer({ handle, input, api }: GenerationLayerP
   // Escape closes the card (without stopping the event, so the shell's own Escape handling still runs).
   useEffect(() => {
     if (!open) return;
-    const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") setOpen(null); };
+    // While a page covers the map the shell makes it inert: Escape then belongs to that page.
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !document.querySelector(".shell-map[inert]")) setOpen(null);
+    };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [open]);

@@ -10,7 +10,7 @@ The signed-in app around the hex map. `App.tsx` composes `auth/AuthFlow` (Cognit
 | `../auth/AuthFlow.tsx` | Session and the sign-in logic; the screens are cards over the hero (`AuthCard`, `HeroAuth`); renders the signed-in app | shell |
 | `../auth/authClient.ts` | `AuthClient` seam (Amplify by default; dev-only mock `mockAuthClient.ts` for `?mock=1&auth=1`) | forms lane |
 | `AppShell.tsx` | Onboarding gate, map, pages over the map, Escape and focus return | shell |
-| `MapScreen.tsx` | Mounts `mountMap` full-viewport, feeds it from `createMapApi()`, loading / error / empty states, renders the slots | shell |
+| `MapScreen.tsx` | Mounts `mountMap` full-viewport, feeds it from the session API (`createMapApi({ subject })`, built once per signed-in user in `AppShell`), loading / error / empty states, renders the slots | shell |
 | `transitions.ts` | Animation hooks between screens (instant defaults) | shell |
 | `transitions.impl.ts`, `transitionCover.ts` | The installed transitions: landing scene to map, settings dip, unfog pop, `tobiishi:unfog` listener | transitions lane |
 | `useMapEvents.ts` | `useMapEvents(handle, cb, types?)`: the map's event bus for slots | shell |
@@ -28,7 +28,7 @@ The signed-in app around the hex map. `App.tsx` composes `auth/AuthFlow` (Cognit
 
 ```ts
 EdgeUi({ handle: MapHandle, input: MapInput, onOpenSettings(): void })
-AvatarLayer({ handle: MapHandle, input: MapInput })
+AvatarLayer({ handle: MapHandle, input: MapInput, api: MapApi })
 DropZoneLayer({ handle: MapHandle, input: MapInput, api: MapApi })
 GenerationLayer({ handle: MapHandle, input: MapInput, api: MapApi })
 OnboardingFlow({ claims: Claims, api: MapApi, hasInvite: boolean, onDone(result?: { clearInvite?: boolean }): void, onSignOut?(): void, busy?: boolean })
@@ -46,4 +46,4 @@ Each lane edits only its own slot file(s) and new files it adds next to them (e.
 
 ## Running without a backend
 
-`?mock=1` uses the offline mock map API. Without `VITE_COGNITO_*` it also opens the shell with a local mock user (no sign-in). The existing profile and study-group screens still call the real backend and show "Sign in again to continue." in that mode. `?mock=1&mockReset=1` starts from the mock seed; mock changes persist in localStorage.
+`?mock=1` (dev builds only; production builds ignore it and do not contain the mock) uses the offline mock map API. Without `VITE_COGNITO_*` it also opens the shell with a local mock user (no sign-in). The existing profile and study-group screens still call the real backend and show "Sign in again to continue." in that mode. `?mock=1&mockReset=1` starts from the mock seed; mock changes persist in localStorage.

@@ -1,21 +1,48 @@
-/* Entry point for the map data layer: `createMapApi()` returns the offline mock with `?mock=1` or
- * `VITE_MAP_API=mock`, otherwise the backend client. */
+/* Entry point for the map data layer: `createMapApi()` returns the backend client, or in dev builds only the offline
+ * mock with `?mock=1` or `VITE_MAP_API=mock`. In a production build `import.meta.env.DEV` is `false`, so the mock
+ * branch and its dynamic import are removed and the mock module is never emitted. */
 import type { MapApi } from "./api";
-import { createMockMapApi } from "./mockApi";
 import { createRealMapApi } from "./realApi";
 
 export * from "./api";
-export { createMockMapApi } from "./mockApi";
 export { createRealMapApi } from "./realApi";
 
+/** The offline mock is wanted: a dev build and `?mock=1` (or `VITE_MAP_API=mock`). Always false in production. */
 export function wantsMockMapApi(search = typeof location === "undefined" ? "" : location.search): boolean {
-  return new URLSearchParams(search).get("mock") === "1" || import.meta.env?.VITE_MAP_API === "mock";
+  if (!import.meta.env.DEV) return false;
+  return new URLSearchParams(search).get("mock") === "1" || import.meta.env.VITE_MAP_API === "mock";
 }
 
-let shared: MapApi | undefined;
+/** A `MapApi` that loads the mock module on first use, so the module stays out of production bundles. */
+function lazyMockMapApi(): MapApi {
+  const mock = import("./mockApi").then(module => module.createMockMapApi());
+  return {
+    mode: "mock",
+    currentUserId: () => mock.then(api => api.currentUserId()),
+    loadMap: () => mock.then(api => api.loadMap()),
+    subscribe(listener) {
+      let unsubscribe: (() => void) | undefined;
+      let stopped = false;
+      void mock.then(api => { if (!stopped) unsubscribe = api.subscribe(listener); });
+      return () => { stopped = true; unsubscribe?.(); };
+    },
+    listMaterials: (...args) => mock.then(api => api.listMaterials(...args)),
+    uploadMaterial: (...args) => mock.then(api => api.uploadMaterial(...args)),
+    requestGeneration: (...args) => mock.then(api => api.requestGeneration(...args)),
+    getGenerationJob: (...args) => mock.then(api => api.getGenerationJob(...args)),
+    markComplete: (...args) => mock.then(api => api.markComplete(...args)),
+    getProfile: () => mock.then(api => api.getProfile()),
+    putProfile: (...args) => mock.then(api => api.putProfile(...args)),
+    listGroups: () => mock.then(api => api.listGroups()),
+    createGroup: (...args) => mock.then(api => api.createGroup(...args)),
+    acceptInvite: (...args) => mock.then(api => api.acceptInvite(...args)),
+  };
+}
 
-/** One shared instance per page, so the map and the panels see the same subscriptions. */
-export function createMapApi(): MapApi {
-  shared ??= wantsMockMapApi() ? createMockMapApi() : createRealMapApi();
-  return shared;
+/** A new API for one signed-in session. Create it once per session (the shell does) and hand it to every panel, so
+ * they share subscriptions, and so a second user in the same tab never sees the first user's identity. */
+export function createMapApi(options: { subject?: string } = {}): MapApi {
+  if (import.meta.env.DEV && wantsMockMapApi()) return lazyMockMapApi();
+  const { subject } = options;
+  return createRealMapApi(subject ? { getSubject: () => Promise.resolve(subject) } : {});
 }

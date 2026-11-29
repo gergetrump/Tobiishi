@@ -4,7 +4,7 @@
  * the selection or the hover change. Pins closer than `CLUSTER_PX` collapse into one face with a "+N" badge that
  * opens a list on hover or tap. */
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { createMapApi } from "../../map";
+import type { MapApi } from "../../map";
 import type { MapHandle, MapInput } from "../../map/contract";
 import { useMapEvents } from "../useMapEvents";
 import { BadgePopover, Face, TagCard } from "./avatars/Parts";
@@ -16,6 +16,8 @@ export interface AvatarLayerProps {
   handle: MapHandle;
   /** The data currently shown on the map (`input.members`). */
   input: MapInput;
+  /** The session's API, used to find the signed-in user (the "You" marker). */
+  api: MapApi;
 }
 
 const CLUSTER_PX = 34;
@@ -24,13 +26,13 @@ const EDGE = 8;
 /** Camera zoom (0 close .. 1 whole map) above which pins fade out; the engine hides its own badges at 0.9. */
 const FAR_ZOOM = 0.9;
 
-function useCurrentUserId(): string | null {
+function useCurrentUserId(api: MapApi): string | null {
   const [me, setMe] = useState<string | null>(null);
   useEffect(() => {
     let live = true;
-    createMapApi().currentUserId().then(id => { if (live) setMe(id); }, () => { /* no "You" marker without it */ });
+    api.currentUserId().then(id => { if (live) setMe(id); }, () => { /* no "You" marker without it */ });
     return () => { live = false; };
-  }, []);
+  }, [api]);
   return me;
 }
 
@@ -45,10 +47,10 @@ function usePrefersReducedMotion(): boolean {
   return reduced;
 }
 
-export default function AvatarLayer({ handle, input }: AvatarLayerProps) {
+export default function AvatarLayer({ handle, input, api }: AvatarLayerProps) {
   const pins = useMemo(() => buildPins(input), [input]);
   const byKey = useMemo(() => new Map(pins.map(pin => [pin.key, pin])), [pins]);
-  const me = useCurrentUserId();
+  const me = useCurrentUserId(api);
   const reduced = usePrefersReducedMotion();
 
   const [groups, setGroups] = useState<string[][]>([]);
@@ -80,6 +82,8 @@ export default function AvatarLayer({ handle, input }: AvatarLayerProps) {
     let signature = "";
     const tick = () => {
       frame = requestAnimationFrame(tick);
+      // A page (Settings, profile, groups) covers the map and makes it inert: skip the projection and layout reads.
+      if (layer.current?.closest("[inert]")) return;
       // Zoomed out far, a wall of faces helps nobody (the engine hides its own badges at the same level).
       const far = handle.getZoom() > FAR_ZOOM ? "1" : "";
       const root = layer.current;
@@ -147,13 +151,14 @@ export default function AvatarLayer({ handle, input }: AvatarLayerProps) {
   useEffect(() => {
     if (!anyOpen) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
+      if (e.key !== "Escape" || layer.current?.closest("[inert]")) return;
       const key = selected ?? pinnedFan;
       setSelected(null);
       setPinnedFan(null);
       if (key) buttons.current.get(groupsRef.current.find(g => g.includes(key))?.[0] ?? key)?.focus({ preventScroll: true });
     };
     const onDown = (e: PointerEvent) => {
+      if (layer.current?.closest("[inert]")) return;
       if ((e.target as Element | null)?.closest?.("[data-av-item]")) return;
       setSelected(null);
       setPinnedFan(null);

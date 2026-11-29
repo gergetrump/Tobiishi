@@ -606,3 +606,15 @@ Owner: polish agent. Fixes from the QA run:
 - Not reproduced: transient "0%" rectangle after a Jump flight (10 flights in mock mode, no such DOM element).
 Checks: tsc clean (scratchpad config), `npm run build` ok.
 Unverified: Space on hero buttons, flights during a running generation job, real screen readers, Firefox/Safari.
+
+## 2026-11-29 — Fixapp lane: review fixes in the app-side code
+
+Owner: Claude
+
+- Session identity: `createMapApi({ subject })` builds one API per signed-in user (`AppShell` memoises it on `subject`); the module singleton and the cached `/me` lookup are gone for real sessions. `AvatarLayer` takes `api` instead of creating its own.
+- Real API loads: a sequence counter stops an older load from replacing a newer snapshot (the late caller gets the newest one, subscribers are not notified twice); a failing member progress counts as no completions, a failing member list shows the island without people, a failing group is left out with an `onWarning` (default `console.warn`), all groups failing still rejects; map-loading requests are capped at six at once.
+- Dev-only mock: `wantsMockMapApi`, the mock API (dynamic import) and the mock shell session need `import.meta.env.DEV`; the "Mock data" badge too. Production `dist` contains none of `mockApi`, `Sam Fischer`, `tobiishi.mock`, `mock-user`, `Mock data`.
+- `DropZoneLayer`: file dragover/drop are always cancelled, also while a page covers the map. `onboarding/avatar.ts`: JPEG/PNG/WebP header size check, images above 40 MP are refused before decoding. Map layers ignore Escape/pointerdown while inert and the avatar frame loop skips its work then. Settings gets the islands from the shell (`MapScreen` `onInput`) instead of calling `loadMap`.
+- Files: `map/index.ts`, `map/realApi.ts`, `App.tsx`, `shell/AppShell.tsx`, `shell/MapScreen.tsx`, `shell/README.md`, `shell/views/SettingsView.tsx`, `shell/slots/{AvatarLayer,GenerationLayer,DropZoneLayer}.tsx`, `onboarding/avatar.ts`.
+- Checks: strict `tsc` (scratch config) clean and `npm run build` passes after every commit; throwaway node checks with a fake `request` (per-instance subject, stale reload, 404 member / failing group / concurrency peak 6); browser on `?mock=1` and `?mock=1&auth=1` (map with "You" pin, sign-in and onboarding, synthetic drop while Settings is open, header sniff on real canvas JPEG/PNG/WebP and a forged 20000 x 20000 PNG header, Escape from Settings leaves the avatar tag open, Settings materials list without a reload); no console errors.
+- Open: real backend and real Cognito not exercised; a group that fails to load is only logged, there is no on-screen warning; a picture whose header size cannot be found is still decoded; two-user sign-out/sign-in checked only at unit level (the mock has a single user).
