@@ -305,3 +305,29 @@ Owner: Codex
 - Files: `frontend/MAP_GENERATION_NOTES.md`, `docs/worklog.md`.
 - Checks: reviewed the map notes diff and ran `git diff --check`.
 - Open: none for this documentation merge.
+## 2026-11-28 — Standalone study frontend prototype
+
+Owner: Claude
+
+- Added two standalone pages, `frontend/prototype.html` (course map) and `frontend/prototype-lesson.html` (lesson view), registered as Vite build inputs. The login app is unchanged.
+- Added a typed `StudyApi` adapter with a mock implementation (original dummy island and lessons, learner state in `localStorage`, a canned streaming tutor) so the frontend can be iterated on while the backend is extended. See `frontend/src/prototype/README.md` for the contract and how to swap in real endpoints.
+- Lesson view: outline sidebar, pacer and clock, question sets (multiple choice, predict, numeric, table, reveal, own questions) that withhold hints and solutions until an attempt, margin tutor threads with pinned answers, and a slide peek. Tutor edits to lesson material and a PDF viewer are not included.
+- Files: `frontend/prototype*.html`, `frontend/public/prototype/`, `frontend/src/prototype/`, `frontend/vite.config.ts`, `frontend/README.md`.
+- Checks: `npm run build` succeeds. Manually checked in a browser: map renders with progress, map to lesson navigation, KaTeX rendering, answering questions with wrong-answer feedback, persistence across reload, tutor streaming, slide dialog, peek drawer, clock, and a 390px-wide viewport, with no console errors.
+- Open: reconcile the adapter shapes with `backend/app/schemas.py`; decide how learner state, lesson content and tutor replies map onto backend routes; replace `MapView` with the final map design.
+
+## 2026-11-29 — Bring the standalone prototype onto main
+
+Owner: Codex
+
+- Cherry-picked the teammate's standalone prototype, including the HTML entry points, sample assets, and Vite inputs. Resolved documentation conflicts by appending the prototype notes to the current docs.
+- Vite built the app, map, and lesson entry points. Git whitespace check passed.
+- Open: PR review and integration of the prototype design into app navigation.
+
+## 2026-11-29 — Apply the prototype style to the app
+
+Owner: Codex
+
+- Reused the prototype's design tokens and bundled fonts across account screens, workspace navigation, group cards, and the course materials explorer. Added a labeled sample course on the welcome screen that links to the standalone map.
+- Node 22 built all three entry points. A local static server returned HTTP 200 for each, and Git whitespace checks passed.
+- Open: visual and signed-in flow review in the PR preview.

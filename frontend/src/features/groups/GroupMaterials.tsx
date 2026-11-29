@@ -118,9 +118,9 @@ export default function GroupMaterials({ groupId }: { groupId: string }) {
   }
 
   return (
-    <section aria-labelledby="materials-title">
+    <section className="materials-workspace" aria-labelledby="materials-title">
       <h3 id="materials-title">Course topics</h3>
-      {topics?.length ? <ol>{topics.map(topic => <li key={topic.id}>{topic.name}</li>)}</ol>
+      {topics?.length ? <ol className="topic-list">{topics.map(topic => <li key={topic.id}>{topic.name}</li>)}</ol>
         : topics && <p>No topics configured yet.</p>}
       <h3>Upload a file</h3>
       <form className="auth-form" onSubmit={upload}>
@@ -154,10 +154,14 @@ export default function GroupMaterials({ groupId }: { groupId: string }) {
       <h3>File explorer</h3>
       <button type="button" disabled={busy} onClick={() => void run(refresh)}>Refresh files</button>
       {files?.length ? (
-        <ul>
+        <ul className="file-list">
           {files.map(item => (
             <li key={item.id}>
-              <strong>{item.filename}</strong> · {categories[item.kind]} · {item.status}
+              <div className="file-heading">
+                <strong>{item.filename}</strong>
+                <span className="status-chip">{categories[item.kind]}</span>
+                <span className="status-chip">{item.status}</span>
+              </div>
               <div className="auth-actions">
                 <button type="button" disabled={busy} onClick={() => void run(async () => {
                   const result = await api<{ download_url: string }>(`${path}/${item.id}`);
