@@ -69,15 +69,32 @@ export function createRealMapApi(deps: RealMapApiDeps = {}): MapApi {
     return { group, configuration, members, completedByMember: Object.fromEntries(progress), lectureMaterialCount };
   }
 
-  async function loadMap(): Promise<MapInput> {
+  async function fetchMap(): Promise<MapInput> {
     const [me, groups] = await Promise.all([currentUserId(), request<BackendGroup[]>("/groups")]);
     return buildMapInput(await Promise.all(groups.map(snapshot)), me);
   }
 
+  // Loads run in parallel (a first load, two uploads, a completion). The one that started last is the newest, so an
+  // older load that resolves after a newer one is stale: it never replaces the newer snapshot.
+  let started = 0;
+  let applied = 0;
+  let latest: MapInput | undefined;
+
+  async function load(): Promise<{ input: MapInput; fresh: boolean }> {
+    const sequence = ++started;
+    const input = await fetchMap();
+    if (sequence < applied && latest) return { input: latest, fresh: false };
+    applied = sequence;
+    latest = input;
+    return { input, fresh: true };
+  }
+
+  const loadMap = () => load().then(result => result.input);
+
   /** Reload and notify after a change; failures here never fail the change itself. */
   function changed() {
     if (!listeners.size) return;
-    loadMap().then(input => listeners.forEach(listener => listener(input))).catch(() => undefined);
+    load().then(({ input, fresh }) => { if (fresh) listeners.forEach(listener => listener(input)); }).catch(() => undefined);
   }
 
   return {
