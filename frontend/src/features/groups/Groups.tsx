@@ -7,12 +7,14 @@ import GraphPreview from "../knowledge/GraphPreview";
 
 type StudyGroup = { id: string; name: string; owner_sub: string };
 
-export default function Groups({ subject, inviteToken, clearInvite, showMap, openGroups }: {
+export default function Groups({ subject, inviteToken, clearInvite, mapActive, groupsOpen, openGroups, closeGroups }: {
   subject: string;
   inviteToken: string;
   clearInvite: () => void;
-  showMap: boolean;
+  mapActive: boolean;
+  groupsOpen: boolean;
   openGroups: () => void;
+  closeGroups: () => void;
 }) {
   const [groups, setGroups] = useState<StudyGroup[]>([]);
   const [groupsLoaded, setGroupsLoaded] = useState(false);
@@ -113,10 +115,10 @@ export default function Groups({ subject, inviteToken, clearInvite, showMap, ope
   }
 
   useEffect(() => {
-    if (showMap || !focusTarget) return;
+    if (!groupsOpen || !focusTarget) return;
     document.getElementById(`group-${focusTarget}-input`)?.focus();
     setFocusTarget(undefined);
-  }, [showMap, focusTarget]);
+  }, [groupsOpen, focusTarget]);
 
   useEffect(() => {
     const pending = inviteToken || joinId;
@@ -133,9 +135,131 @@ export default function Groups({ subject, inviteToken, clearInvite, showMap, ope
     if (members) members.open = true;
   }, [joinedGroupId]);
 
-  if (showMap) {
+  function renderGroupPanel() {
+    const groupWithMaterials = groups.find(group => group.id === materialsGroup);
+    if (groupWithMaterials) {
+      return (
+        <section aria-labelledby="materials-group-title">
+          <button type="button" onClick={() => setMaterialsGroup("")}>Back to study groups</button>
+          <h2 id="materials-group-title">{groupWithMaterials.name}</h2>
+          <GroupMaterials key={groupWithMaterials.id} groupId={groupWithMaterials.id} />
+        </section>
+      );
+    }
+
+    const configuredGroup = groups.find(group => group.id === configurationGroup);
+    if (configuredGroup) {
+      return (
+        <section aria-labelledby="configuration-group-title">
+          <button type="button" onClick={() => setConfigurationGroup("")}>Back to study groups</button>
+          <h2 id="configuration-group-title">{configuredGroup.name}</h2>
+          <GroupConfiguration key={configuredGroup.id} groupId={configuredGroup.id}
+            canEdit={configuredGroup.owner_sub === subject}
+            onSave={name => setGroups(previous => previous.map(
+              group => group.id === configuredGroup.id ? { ...group, name } : group,
+            ))} />
+        </section>
+      );
+    }
+
     return (
-      <section className="map-water" aria-label="Study map">
+      <section aria-labelledby="groups-title">
+        <h2 id="groups-title">Study groups</h2>
+        {groups.length ? (
+          <ul className="group-list">{groups.map(group => (
+            <li key={group.id} id={`study-group-${group.id}`} tabIndex={-1}>
+              <div className="group-card-heading">
+                <h3>{group.name}</h3>
+                <span className="status-chip">{group.owner_sub === subject ? "Owner" : "Member"}</span>
+              </div>
+              <GroupMembers groupId={group.id} subject={subject} />
+              <div className="auth-actions">
+                <button type="button" onClick={() => setMaterialsGroup(group.id)}>Materials</button>
+                {import.meta.env.VITE_PREVIEW === "true" &&
+                  <button type="button" onClick={() => setKnowledgeGroup(group.id)}>Course knowledge &amp; graph</button>}
+                <button type="button" onClick={() => setConfigurationGroup(group.id)}>
+                  {group.owner_sub === subject ? "Configure group" : "Group details"}
+                </button>
+              </div>
+            </li>
+          ))}</ul>
+        ) : <p>{busy ? "Loading groups…" : "No study groups to display."}</p>}
+        {import.meta.env.VITE_PREVIEW === "true" && knowledgeGroup && <GraphPreview groupId={knowledgeGroup} />}
+        <div className="group-tools">
+          <form className="auth-form" onSubmit={event => run(event, async () => {
+            const group = await api<StudyGroup>("/groups", "POST", { name: groupName.trim() });
+            setGroups(previous => [...previous, group]);
+            setInviteGroup(group.id);
+            setInviteLink("");
+            setGroupName("");
+            setNotice("Study group created.");
+          })}>
+            <h3>Create a study group</h3>
+            <label>Group name
+              <input id="group-create-input" required value={groupName} maxLength={120} onChange={event => setGroupName(event.target.value)} />
+            </label>
+            <button disabled={busy || !groupName.trim()}>Create study group</button>
+          </form>
+          <form className="auth-form" onSubmit={event => run(event, joinEnteredInvitation)}>
+            <h3>Join a study group</h3>
+            <label>Invitation code or link
+              <input id="group-join-input" required value={invitation} onChange={event => setInvitation(event.target.value)}
+                autoComplete="off" spellCheck={false} />
+            </label>
+            <button disabled={busy || !invitation.trim()}>Join study group</button>
+          </form>
+          {owned.length > 0 && (
+            <form className="auth-form" onSubmit={event => run(event, async () => {
+              setInviteLink("");
+              const { token } = await api<{ token: string }>(
+                `/groups/${selectedGroup}/invite-links`, "POST", { email: inviteEmail.trim() || null },
+              );
+              const link = new URL("/", location.origin);
+              link.hash = new URLSearchParams({ invite: token }).toString();
+              setInviteLink(link.href);
+              setInviteEmail("");
+              setNotice("Invitation saved. Share the link with the invited user.");
+            })}>
+              <h3>Invite a user</h3>
+              <label>Your study group
+                <select value={selectedGroup} onChange={event => {
+                  setInviteGroup(event.target.value);
+                  setInviteLink("");
+                }}>
+                  {owned.map(group => <option value={group.id} key={group.id}>{group.name}</option>)}
+                </select>
+              </label>
+              <label>Invitee’s email (optional)
+                <input type="email" maxLength={254} value={inviteEmail} onChange={event => setInviteEmail(event.target.value)} />
+              </label>
+              <p>{inviteEmail.trim() ? "The recipient must verify this email to join." : "Anyone with this link can use it once."} Links expire after seven days.</p>
+              <button disabled={busy}>Create invite link</button>
+              {inviteLink && <label>Invitation link<input readOnly value={inviteLink} onFocus={event => event.target.select()} /></label>}
+            </form>
+          )}
+        </div>
+        {inviteToken && (
+          <form className="auth-form" onSubmit={event => run(event, joinInvite)}>
+            <h3>Study group invitation</h3>
+            <button disabled={busy}>Join study group</button>
+          </form>
+        )}
+        {joinId && <form className="auth-form" onSubmit={event => run(event, joinInvite)}>
+          <h3>Accept an invitation</h3>
+          <label>Group ID
+            <input readOnly value={joinId} />
+          </label>
+          <button disabled={busy || !joinId.trim()}>Accept invitation</button>
+        </form>}
+        {error && <p role="alert">{error}</p>}
+        {notice && <p role="status">{notice}</p>}
+      </section>
+    );
+  }
+
+  return (
+    <>
+      <section className="map-water" aria-label="Study map" inert={!mapActive}>
         {!groupsLoaded ? (
           <div className="map-message">
             {busy ? <p role="status">Loading study groups…</p> : (
@@ -171,126 +295,14 @@ export default function Groups({ subject, inviteToken, clearInvite, showMap, ope
           </ul>
         )}
       </section>
-    );
-  }
-
-  const groupWithMaterials = groups.find(group => group.id === materialsGroup);
-  if (groupWithMaterials) {
-    return (
-      <section aria-labelledby="materials-group-title">
-        <button type="button" onClick={() => setMaterialsGroup("")}>Back to study groups</button>
-        <h2 id="materials-group-title">{groupWithMaterials.name}</h2>
-        <GroupMaterials key={groupWithMaterials.id} groupId={groupWithMaterials.id} />
-      </section>
-    );
-  }
-
-  const configuredGroup = groups.find(group => group.id === configurationGroup);
-  if (configuredGroup) {
-    return (
-      <section aria-labelledby="configuration-group-title">
-        <button type="button" onClick={() => setConfigurationGroup("")}>Back to study groups</button>
-        <h2 id="configuration-group-title">{configuredGroup.name}</h2>
-        <GroupConfiguration key={configuredGroup.id} groupId={configuredGroup.id}
-          canEdit={configuredGroup.owner_sub === subject}
-          onSave={name => setGroups(previous => previous.map(
-            group => group.id === configuredGroup.id ? { ...group, name } : group,
-          ))} />
-      </section>
-    );
-  }
-
-  return (
-    <section aria-labelledby="groups-title">
-      <h2 id="groups-title">Study groups</h2>
-      {groups.length ? (
-        <ul className="group-list">{groups.map(group => (
-          <li key={group.id} id={`study-group-${group.id}`} tabIndex={-1}>
-            <div className="group-card-heading">
-              <h3>{group.name}</h3>
-              <span className="status-chip">{group.owner_sub === subject ? "Owner" : "Member"}</span>
-            </div>
-            <GroupMembers groupId={group.id} subject={subject} />
-            <div className="auth-actions">
-              <button type="button" onClick={() => setMaterialsGroup(group.id)}>Materials</button>
-              {import.meta.env.VITE_PREVIEW === "true" &&
-                <button type="button" onClick={() => setKnowledgeGroup(group.id)}>Course knowledge &amp; graph</button>}
-              <button type="button" onClick={() => setConfigurationGroup(group.id)}>
-                {group.owner_sub === subject ? "Configure group" : "Group details"}
-              </button>
-            </div>
-          </li>
-        ))}</ul>
-      ) : <p>{busy ? "Loading groups…" : "No study groups to display."}</p>}
-      {import.meta.env.VITE_PREVIEW === "true" && knowledgeGroup && <GraphPreview groupId={knowledgeGroup} />}
-      <div className="group-tools">
-        <form className="auth-form" onSubmit={event => run(event, async () => {
-          const group = await api<StudyGroup>("/groups", "POST", { name: groupName.trim() });
-          setGroups(previous => [...previous, group]);
-          setInviteGroup(group.id);
-          setInviteLink("");
-          setGroupName("");
-          setNotice("Study group created.");
-        })}>
-          <h3>Create a study group</h3>
-          <label>Group name
-            <input id="group-create-input" required value={groupName} maxLength={120} onChange={event => setGroupName(event.target.value)} />
-          </label>
-          <button disabled={busy || !groupName.trim()}>Create study group</button>
-        </form>
-        <form className="auth-form" onSubmit={event => run(event, joinEnteredInvitation)}>
-          <h3>Join a study group</h3>
-          <label>Invitation code or link
-            <input id="group-join-input" required value={invitation} onChange={event => setInvitation(event.target.value)}
-              autoComplete="off" spellCheck={false} />
-          </label>
-          <button disabled={busy || !invitation.trim()}>Join study group</button>
-        </form>
-        {owned.length > 0 && (
-          <form className="auth-form" onSubmit={event => run(event, async () => {
-            setInviteLink("");
-            const { token } = await api<{ token: string }>(
-              `/groups/${selectedGroup}/invite-links`, "POST", { email: inviteEmail.trim() || null },
-            );
-            const link = new URL("/", location.origin);
-            link.hash = new URLSearchParams({ invite: token }).toString();
-            setInviteLink(link.href);
-            setInviteEmail("");
-            setNotice("Invitation saved. Share the link with the invited user.");
-          })}>
-            <h3>Invite a user</h3>
-            <label>Your study group
-              <select value={selectedGroup} onChange={event => {
-                setInviteGroup(event.target.value);
-                setInviteLink("");
-              }}>
-                {owned.map(group => <option value={group.id} key={group.id}>{group.name}</option>)}
-              </select>
-            </label>
-            <label>Invitee’s email (optional)
-              <input type="email" maxLength={254} value={inviteEmail} onChange={event => setInviteEmail(event.target.value)} />
-            </label>
-            <p>{inviteEmail.trim() ? "The recipient must verify this email to join." : "Anyone with this link can use it once."} Links expire after seven days.</p>
-            <button disabled={busy}>Create invite link</button>
-            {inviteLink && <label>Invitation link<input readOnly value={inviteLink} onFocus={event => event.target.select()} /></label>}
-          </form>
-        )}
+      <div className="workspace-overlay" hidden={!groupsOpen}>
+        <div className="workspace-panel" role="region" aria-label="Study group workspace">
+          <div className="panel-controls">
+            <button type="button" onClick={closeGroups}>Back to map</button>
+          </div>
+          {renderGroupPanel()}
+        </div>
       </div>
-      {inviteToken && (
-        <form className="auth-form" onSubmit={event => run(event, joinInvite)}>
-          <h3>Study group invitation</h3>
-          <button disabled={busy}>Join study group</button>
-        </form>
-      )}
-      {joinId && <form className="auth-form" onSubmit={event => run(event, joinInvite)}>
-        <h3>Accept an invitation</h3>
-        <label>Group ID
-          <input readOnly value={joinId} />
-        </label>
-        <button disabled={busy || !joinId.trim()}>Accept invitation</button>
-      </form>}
-      {error && <p role="alert">{error}</p>}
-      {notice && <p role="status">{notice}</p>}
-    </section>
+    </>
   );
 }
