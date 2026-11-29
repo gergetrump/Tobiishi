@@ -1,0 +1,386 @@
+/* Offline MapApi for demos and UI work: three courses, five members, simulated uploads and a ~3 s generation job.
+ * State persists in localStorage (`tobiishi.map-mock.v1`) when available; `?mockReset=1` starts from the seed again. */
+import { fileError } from "../api/groupMaterials";
+import type { LevelStatus, MapInput, MapIsland, MapMember, MapTopic } from "./contract";
+import type { GenerationJob, MapApi, MapProfile, MaterialKind, MaterialSummary, StudyGroup } from "./api";
+
+type BaseStatus = Exclude<LevelStatus, "done">;
+type MockTopic = Omit<MapTopic, "status"> & { status: BaseStatus };
+type MockIsland = { id: string; title: string; ownerId: string; topics: MockTopic[] };
+type MockPerson = { id: string; name: string; avatarUrl?: string };
+type MockMembership = { islandId: string; memberId: string; topicId: string | null; completed: string[] };
+type MockJob = { id: string; islandId: string; topicId: string; createdAt: number; failed?: string };
+
+interface MockState {
+  version: 1;
+  me: string;
+  islands: MockIsland[];
+  /** Islands reachable through `acceptInvite`, oldest first. */
+  invitable: MockIsland[];
+  people: MockPerson[];
+  memberships: MockMembership[];
+  materials: Record<string, MaterialSummary[]>;
+  jobs: Record<string, MockJob>;
+  profile: { revision: number; document: Record<string, unknown> };
+  nextId: number;
+}
+
+export interface MockMapApiOptions {
+  /** Defaults to `localStorage` when accessible; `null` keeps state in memory only. */
+  storage?: Storage | null;
+  /** Start from the seed data, discarding saved state. Defaults to `?mockReset=1`. */
+  reset?: boolean;
+  /** Duration of a simulated generation job. */
+  generationMs?: number;
+  /** Simulated request latency. */
+  latencyMs?: number;
+}
+
+const storageKey = "tobiishi.map-mock.v1";
+const me = "mock-user-you";
+
+/** Small SVG avatar (initials on a coloured disc) as a data URL. */
+function avatar(name: string, hue: number): string {
+  const initials = name.split(/\s+/).map(part => part[0] ?? "").join("").slice(0, 2).toUpperCase();
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">`
+    + `<rect width="64" height="64" fill="hsl(${hue} 45% 82%)"/>`
+    + `<circle cx="32" cy="32" r="26" fill="hsl(${hue} 50% 42%)"/>`
+    + `<text x="32" y="40" font-family="Georgia,serif" font-size="22" text-anchor="middle" fill="#fbf4e6">${initials}</text></svg>`;
+  return `data:image/svg+xml,${encodeURIComponent(svg)}`;
+}
+
+function topics(prefix: string, rows: Array<[string, MockTopic["kind"], BaseStatus]>): MockTopic[] {
+  return rows.map(([title, kind, status], index) => ({ id: `${prefix}-t${index + 1}`, title, kind, status }));
+}
+
+function seed(): MockState {
+  const islands: MockIsland[] = [
+    { id: "mock-analysis", title: "Analysis 1", ownerId: me, topics: topics("ana", [
+      ["Sets and numbers", "topic", "generated"], ["Sequences", "topic", "generated"], ["Exercise sheet 1", "exercise", "generated"],
+      ["Series", "topic", "generated"], ["Continuity", "topic", "known"], ["Exercise sheet 2", "exercise", "known"],
+      ["Differentiation", "topic", "fogged"], ["Riemann integral", "topic", "fogged"],
+    ]) },
+    { id: "mock-algorithms", title: "Introduction to Algorithms", ownerId: "mock-user-lena", topics: topics("algo", [
+      ["Asymptotic notation", "topic", "generated"], ["Sorting", "topic", "generated"], ["Exercise: sorting", "exercise", "generated"],
+      ["Heaps and priority queues", "topic", "generated"], ["Hashing", "topic", "known"], ["Search trees", "topic", "known"],
+      ["Graph traversal", "topic", "fogged"], ["Shortest paths", "topic", "fogged"], ["Dynamic programming", "topic", "fogged"],
+    ]) },
+    { id: "mock-networks", title: "Computer Networks", ownerId: "mock-user-jonas", topics: topics("net", [
+      ["Layers and protocols", "topic", "generated"], ["Physical layer", "topic", "known"], ["Data link layer", "topic", "fogged"],
+      ["Exercise: framing", "exercise", "fogged"], ["Network layer", "topic", "fogged"], ["Transport layer", "topic", "fogged"],
+    ]) },
+  ];
+  const invitable: MockIsland[] = [
+    { id: "mock-linalg", title: "Linear Algebra", ownerId: "mock-user-aylin", topics: topics("la", [
+      ["Vector spaces", "topic", "generated"], ["Linear maps", "topic", "generated"], ["Matrices", "topic", "known"],
+      ["Determinants", "topic", "fogged"], ["Eigenvalues", "topic", "fogged"], ["Exercise sheet 1", "exercise", "fogged"],
+      ["Inner products", "topic", "fogged"],
+    ]) },
+  ];
+  const people: MockPerson[] = [
+    { id: "mock-user-lena", name: "Lena Hoffmann", avatarUrl: avatar("Lena Hoffmann", 15) },
+    { id: "mock-user-jonas", name: "Jonas Weber", avatarUrl: avatar("Jonas Weber", 200) },
+    { id: "mock-user-aylin", name: "Aylin Demir", avatarUrl: avatar("Aylin Demir", 290) },
+    // No picture: the app shows its fallback avatar.
+    { id: "mock-user-tom", name: "Tom Becker" },
+  ];
+  const memberships: MockMembership[] = [
+    { islandId: "mock-analysis", memberId: me, topicId: "ana-t2", completed: ["ana-t1", "ana-t2"] },
+    { islandId: "mock-analysis", memberId: "mock-user-lena", topicId: "ana-t4", completed: ["ana-t1", "ana-t2", "ana-t3", "ana-t4"] },
+    { islandId: "mock-analysis", memberId: "mock-user-tom", topicId: null, completed: [] },
+    { islandId: "mock-algorithms", memberId: me, topicId: "algo-t1", completed: ["algo-t1"] },
+    { islandId: "mock-algorithms", memberId: "mock-user-lena", topicId: "algo-t4", completed: ["algo-t1", "algo-t2", "algo-t3", "algo-t4"] },
+    { islandId: "mock-algorithms", memberId: "mock-user-jonas", topicId: "algo-t2", completed: ["algo-t1", "algo-t2"] },
+    { islandId: "mock-algorithms", memberId: "mock-user-aylin", topicId: "algo-t2", completed: ["algo-t1", "algo-t2"] },
+    { islandId: "mock-networks", memberId: me, topicId: null, completed: [] },
+    { islandId: "mock-networks", memberId: "mock-user-jonas", topicId: "net-t1", completed: ["net-t1"] },
+    { islandId: "mock-networks", memberId: "mock-user-aylin", topicId: null, completed: [] },
+    { islandId: "mock-linalg", memberId: "mock-user-aylin", topicId: "la-t2", completed: ["la-t1", "la-t2"] },
+    { islandId: "mock-linalg", memberId: "mock-user-tom", topicId: "la-t1", completed: ["la-t1"] },
+  ];
+  const material = (id: string, filename: string, kind: MaterialKind, mine = false): MaterialSummary =>
+    ({ id, filename, kind, status: "queued", canDelete: mine });
+  return {
+    version: 1,
+    me,
+    islands,
+    invitable,
+    people,
+    memberships,
+    materials: {
+      "mock-analysis": [material("mock-m1", "Lecture 05 Continuity.pdf", "lecture", true), material("mock-m2", "Sheet 02.pdf", "exercise")],
+      "mock-algorithms": [material("mock-m3", "Lecture 06 Search trees.pdf", "lecture")],
+      "mock-networks": [material("mock-m4", "Lecture 02 Physical layer.pdf", "lecture")],
+    },
+    jobs: {},
+    profile: { revision: 1, document: { displayName: "Sam Fischer", picture: "" } },
+    nextId: 1,
+  };
+}
+
+function defaultStorage(): Storage | null {
+  try {
+    return typeof localStorage === "undefined" ? null : localStorage;
+  } catch {
+    return null;
+  }
+}
+
+function load(storage: Storage | null, reset: boolean): MockState {
+  if (!reset) {
+    try {
+      const saved = JSON.parse(storage?.getItem(storageKey) ?? "null") as MockState | null;
+      if (saved?.version === 1 && Array.isArray(saved.islands)) return saved;
+    } catch {
+      // Unreadable or blocked storage: fall back to the seed.
+    }
+  }
+  return seed();
+}
+
+function topicProgress(status: LevelStatus, index: number): MapTopic["progress"] {
+  if (status === "done") return { reading: 1, answered: 6, total: 6, firstTry: 4 + (index % 3), done: true };
+  if (status === "generated") {
+    const answered = index % 4;
+    return { reading: [0, 0.35, 0.7, 0.2][index % 4], answered, total: 6, firstTry: Math.max(0, answered - 1), done: false };
+  }
+  return undefined;
+}
+
+export function createMockMapApi(options: MockMapApiOptions = {}): MapApi & { reset(): void } {
+  const storage = options.storage === undefined ? defaultStorage() : options.storage;
+  const reset = options.reset ?? (typeof location !== "undefined" && new URLSearchParams(location.search).get("mockReset") === "1");
+  const generationMs = options.generationMs ?? 3000;
+  const latencyMs = options.latencyMs ?? 120;
+  let state = load(storage, reset);
+  const listeners = new Set<(input: MapInput) => void>();
+
+  const wait = (ms = latencyMs) => new Promise<void>(resolve => setTimeout(resolve, ms));
+  const newId = (prefix: string) => `mock-${prefix}-${Date.now().toString(36)}-${state.nextId++}`;
+
+  function save() {
+    try {
+      storage?.setItem(storageKey, JSON.stringify(state));
+    } catch {
+      // Quota or privacy mode: keep working in memory.
+    }
+  }
+
+  function island(islandId: string): MockIsland {
+    const found = state.islands.find(item => item.id === islandId);
+    if (!found) throw new Error("Study group not found.");
+    return found;
+  }
+
+  function myName() {
+    const name = state.profile.document.displayName;
+    return typeof name === "string" && name.trim() ? name.trim() : "Study group member";
+  }
+
+  function myPicture() {
+    const picture = state.profile.document.picture;
+    return typeof picture === "string" && picture ? picture : undefined;
+  }
+
+  function snapshot(): MapInput {
+    const mine = new Map(state.memberships.filter(row => row.memberId === state.me).map(row => [row.islandId, new Set(row.completed)]));
+    const islands: MapIsland[] = state.islands.map(item => ({
+      id: item.id,
+      title: item.title,
+      topics: item.topics.map((topic, index) => {
+        const status: LevelStatus = mine.get(item.id)?.has(topic.id) ? "done" : topic.status;
+        const progress = topicProgress(status, index);
+        return progress ? { ...topic, status, progress } : { ...topic, status };
+      }),
+    }));
+    const visible = new Set(state.islands.map(item => item.id));
+    const members: MapMember[] = state.memberships.filter(row => visible.has(row.islandId)).map(row => {
+      const person = row.memberId === state.me
+        ? { id: state.me, name: myName(), avatarUrl: myPicture() }
+        : state.people.find(item => item.id === row.memberId) ?? { id: row.memberId, name: "Study group member" };
+      return { ...person, islandId: row.islandId, topicId: row.topicId, completedTopicIds: [...row.completed] };
+    });
+    return { islands, members };
+  }
+
+  function emit() {
+    save();
+    if (!listeners.size) return;
+    const input = snapshot();
+    listeners.forEach(listener => listener(input));
+  }
+
+  /** An uploaded lecture lifts the first fogged topic to known (the demo's "upload lecture N" step). */
+  function liftNextTopic(islandId: string) {
+    const next = island(islandId).topics.find(topic => topic.status === "fogged");
+    if (next) next.status = "known";
+  }
+
+  function jobView(job: MockJob): GenerationJob {
+    const elapsed = Date.now() - job.createdAt;
+    const base = { id: job.id, islandId: job.islandId, topicId: job.topicId };
+    if (job.failed) return { ...base, status: "failed", error: job.failed };
+    if (elapsed >= generationMs) return { ...base, status: "succeeded", progress: 1 };
+    if (elapsed < Math.min(300, generationMs / 4)) return { ...base, status: "queued", progress: 0 };
+    return { ...base, status: "running", progress: Math.min(0.99, elapsed / generationMs) };
+  }
+
+  /** Apply finished jobs (also those that finished while the page was closed). Returns true if anything changed. */
+  function settleJobs(): boolean {
+    let changed = false;
+    for (const job of Object.values(state.jobs)) {
+      if (jobView(job).status !== "succeeded") continue;
+      const topic = state.islands.find(item => item.id === job.islandId)?.topics.find(item => item.id === job.topicId);
+      if (topic && topic.status !== "generated") {
+        topic.status = "generated";
+        changed = true;
+      }
+    }
+    return changed;
+  }
+
+  function toGroup(item: MockIsland): StudyGroup {
+    return { id: item.id, name: item.title, ownerId: item.ownerId };
+  }
+
+  function profile(): MapProfile {
+    const field = (value: unknown) => typeof value === "string" ? value : "";
+    return {
+      revision: state.profile.revision,
+      displayName: field(state.profile.document.displayName),
+      picture: field(state.profile.document.picture),
+      document: { ...state.profile.document },
+    };
+  }
+
+  if (settleJobs()) save();
+
+  return {
+    mode: "mock",
+    async currentUserId() { return state.me; },
+
+    async loadMap() {
+      await wait();
+      if (settleJobs()) save();
+      return snapshot();
+    },
+
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => { listeners.delete(listener); };
+    },
+
+    async listMaterials(islandId) {
+      await wait();
+      island(islandId);
+      return (state.materials[islandId] ?? []).map(item => ({ ...item }));
+    },
+
+    async uploadMaterial(islandId, file, onProgress, uploadOptions = {}) {
+      island(islandId);
+      const problem = fileError(file);
+      if (problem) throw new Error(problem);
+      onProgress?.({ label: "Preparing upload…" });
+      await wait();
+      for (let percent = 0; percent <= 100; percent += 10) {
+        onProgress?.({ label: "Uploading to S3…", percent });
+        await wait(80);
+      }
+      onProgress?.({ label: "Verifying file and adding it to the explorer…" });
+      await wait(250);
+      const material: MaterialSummary = {
+        id: newId("material"), filename: file.name, kind: uploadOptions.kind ?? "lecture", status: "queued", canDelete: true,
+      };
+      (state.materials[islandId] ??= []).unshift(material);
+      if (material.kind === "lecture") liftNextTopic(islandId);
+      emit();
+      return { ...material };
+    },
+
+    async requestGeneration(islandId, topicId) {
+      await wait();
+      const topic = island(islandId).topics.find(item => item.id === topicId);
+      if (!topic) throw new Error("Topic not found.");
+      if (!state.memberships.some(row => row.islandId === islandId && row.memberId === state.me)) {
+        throw new Error("Study group not found.");
+      }
+      const pending = Object.values(state.jobs).find(job => job.islandId === islandId && job.topicId === topicId
+        && ["queued", "running"].includes(jobView(job).status));
+      if (pending) return jobView(pending);
+      if (topic.status === "generated") throw new Error("This topic has already been generated.");
+      const job: MockJob = { id: newId("job"), islandId, topicId, createdAt: Date.now() };
+      state.jobs[job.id] = job;
+      save();
+      setTimeout(() => { if (settleJobs()) emit(); }, generationMs + 20);
+      return jobView(job);
+    },
+
+    async getGenerationJob(jobId) {
+      await wait(30);
+      const job = state.jobs[jobId];
+      if (!job) throw new Error("Generation job not found.");
+      if (settleJobs()) emit();
+      return jobView(job);
+    },
+
+    async markComplete(islandId, topicId) {
+      await wait();
+      if (!island(islandId).topics.some(item => item.id === topicId)) throw new Error("Topic not found.");
+      const row = state.memberships.find(item => item.islandId === islandId && item.memberId === state.me);
+      if (!row) throw new Error("Study group not found.");
+      if (!row.completed.includes(topicId)) row.completed.push(topicId);
+      // Like the backend's last_topic_id: the most recently completed topic.
+      row.topicId = topicId;
+      emit();
+    },
+
+    async getProfile() {
+      await wait();
+      return profile();
+    },
+
+    async putProfile(next) {
+      await wait();
+      if (next.revision !== state.profile.revision) throw new Error("The document changed. Reload before saving.");
+      state.profile = {
+        revision: state.profile.revision + 1,
+        document: { ...next.document, displayName: next.displayName.trim(), picture: next.picture },
+      };
+      emit();
+      return profile();
+    },
+
+    async listGroups() {
+      await wait();
+      return state.islands.map(toGroup);
+    },
+
+    async createGroup(name) {
+      await wait();
+      const title = name.trim();
+      if (!title || title.length > 120) throw new Error("Enter a group name of up to 120 characters.");
+      // Like the backend: a new group starts without topics until the owner configures them.
+      const created: MockIsland = { id: newId("group"), title, ownerId: state.me, topics: [] };
+      state.islands.push(created);
+      state.memberships.push({ islandId: created.id, memberId: state.me, topicId: null, completed: [] });
+      emit();
+      return toGroup(created);
+    },
+
+    async acceptInvite(token) {
+      await wait();
+      if (!token.trim()) throw new Error("Enter an invitation link or code.");
+      const joined = state.invitable.shift();
+      if (!joined) throw new Error("This invitation has expired or was already used.");
+      state.islands.push(joined);
+      state.memberships.push({ islandId: joined.id, memberId: state.me, topicId: null, completed: [] });
+      emit();
+      return toGroup(joined);
+    },
+
+    reset() {
+      state = seed();
+      emit();
+    },
+  };
+}
