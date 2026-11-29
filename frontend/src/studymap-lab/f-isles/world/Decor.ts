@@ -1,6 +1,6 @@
 import * as THREE from "three/webgpu";
 import {
-  Fn, attribute, cos, mix, normalLocal, normalWorld, positionLocal, positionWorld, rotateUV, sin, step, texture, uv, vec2, vec3,
+  Fn, attribute, cos, float, mix, normalLocal, normalWorld, positionLocal, positionWorld, rotateUV, sin, step, texture, uv, vec2, vec3,
 } from "three/tsl";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { DIRS, key } from "../../core/hex";
@@ -82,6 +82,10 @@ function flowerGeometry() {
 }
 
 /* ---------- placement ---------- */
+
+/** A round tree's canopy: its scale relative to the trunk, and its height above the ground per unit of its scale. */
+const CANOPY_SCALE = 0.72;
+const CANOPY_RISE = 1.2 / CANOPY_SCALE;
 
 interface Inst { x: number; y: number; z: number; tile: number; scale: number; yaw: number; color: THREE.Color }
 interface Spot { x: number; z: number; r: number }
@@ -253,7 +257,7 @@ export class Decor {
       push("trunk", s, scale, tint());
       const pick = rnd();
       const leaf = new THREE.Color(pick < 0.7 ? LEAVES.oak : pick < 0.97 ? LEAVES.birch : LEAVES.cherry).offsetHSL((rnd() - 0.5) * 0.04, 0, (rnd() - 0.5) * 0.06);
-      push("canopy", s, 0.72 * scale, leaf, 1.2 * scale, 0);
+      push("canopy", s, CANOPY_SCALE * scale, leaf, CANOPY_SCALE * CANOPY_RISE * scale, 0);
     };
     const pine = (s: Spot) => push("pine", s, between(0.8, 1.3), tint());
     const bush = (s: Spot) => push("bush", s, between(0.8, 1.3), tint(0.12));
@@ -322,11 +326,16 @@ export class Decor {
     const c = attribute("iCol", "vec3"); // per-instance colour
     const cs = cos(b.y), sn = sin(b.y);
 
-    const position = Fn(() => {
+    // `rise`: height of the instance's origin above the ground per unit of scale (canopies sit on their trunk), so a
+    // growing tree scales from its foot on the tile
+    const positionWith = (rise: number) => Fn(() => {
       const p = positionLocal;
       const rotated = vec3(p.x.mul(cs).add(p.z.mul(sn)), p.y, p.x.negate().mul(sn).add(p.z.mul(cs)));
-      return rotated.mul(b.x).add(vec3(a.x, a.y.add(lift.liftOf(a.w)), a.z));
+      const g = lift.growOf(a.w).max(0);
+      const sink = rise ? b.x.mul(rise).mul(float(1).sub(g)) : float(0);
+      return rotated.mul(b.x.mul(g)).add(vec3(a.x, a.y.add(lift.liftOf(a.w)).sub(sink), a.z));
     })();
+    const position = positionWith(0);
     const normal = Fn(() => {
       const n = normalLocal;
       return vec3(n.x.mul(cs).add(n.z.mul(sn)), n.y, n.x.negate().mul(sn).add(n.z.mul(cs)));
@@ -353,8 +362,9 @@ export class Decor {
       alphaTest: 0.3,
       side: THREE.DoubleSide,
     });
-    canopy.positionNode = position;
-    canopy.castShadowPositionNode = position;
+    const canopyPosition = positionWith(CANOPY_RISE);
+    canopy.positionNode = canopyPosition;
+    canopy.castShadowPositionNode = canopyPosition;
     canopy.maskShadowNode = texture(sdf).r.greaterThan(0.5);
     canopy.receivedShadowPositionNode = positionWorld.add(ctx.lighting.directionUniform);
 

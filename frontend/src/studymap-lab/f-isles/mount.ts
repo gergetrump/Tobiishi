@@ -95,6 +95,7 @@ export async function mountWithEngine(el: HTMLElement, input: MapInput, opts: En
     controls: opts.controls ?? true,
     levelCard: opts.levelCard ?? true,
     reducedMotion,
+    entrance: opts.entrance ?? "reveal",
   });
   const { view, ui, pins } = engine;
   const { picking, liftStore } = engine.world;
@@ -190,7 +191,13 @@ export async function mountWithEngine(el: HTMLElement, input: MapInput, opts: En
     const sig = markerSignature(current);
     if (structureChanged || sig !== signature) {
       signature = sig;
+      // topics that leave the fog (and still exist) get their mist thinned out instead of cut away
+      const still = new Set(state.fogged);
+      const liftedIds = [...(map.fogged ?? [])].filter((id) => !still.has(id) && state.status.has(id));
+      const lifted: MapData = { ...map };
+      setFogged(lifted, liftedIds);
       setFogged(map, state.fogged);
+      engine.clearMist(lifted.fogZones);
       engine.refreshMarkers();
     }
     setPins();
@@ -271,6 +278,11 @@ export async function mountWithEngine(el: HTMLElement, input: MapInput, opts: En
       if (!busy) running = drain();
     },
     settled: () => running,
+    getZoom: () => view.zoom,
+    onFrame: (cb) => engine.onFrame(cb),
+    entered: () => engine.revealed,
+    dip: (down) => engine.dip(down),
+    celebrateTopic: (islandId, topicId) => engine.celebrate(levelKey(islandId, topicId)),
     flyToIsland(islandId) {
       const c = islandCircle(islandId);
       if (c) view.flyTo(c.x, c.z, view.zoomForRadius(c.radius));

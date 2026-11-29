@@ -63,6 +63,22 @@ export interface MapHandle {
   destroy(): void;
   /** Engine addition: resolves when the last `update` has been applied (island rebuilds are asynchronous). */
   settled?(): Promise<void>;
+  /** Engine addition: current zoom ratio, 0 = closest, 1 = the whole map. */
+  getZoom(): number;
+  /** Engine addition: `cb(dt)` runs once per rendered frame (dt in seconds) until the returned function is called. */
+  onFrame(cb: (dt: number) => void): () => void;
+  /** Engine addition (transitions): resolves when the entrance (reveal or rise) has finished. */
+  entered?(): Promise<void>;
+  /**
+   * Engine addition (transitions): the islands dip a little under the sea with a small camera drift (true, a page
+   * covers the map) or come back (false). Rapid repeats take over smoothly. Resolves when the motion ends.
+   */
+  dip?(down: boolean): Promise<void>;
+  /**
+   * Engine addition (transitions): the topic's building ducks and pops out of the ground, its tile bounces and the
+   * trees and grass around it grow back in. Instant under reduced motion. Resolves when the animation ends.
+   */
+  celebrateTopic?(islandId: string, topicId: string): Promise<void>;
 }
 
 /** Engine addition: optional third argument of `mountMap`. Everything is off or automatic by default. */
@@ -77,4 +93,10 @@ export interface MountOptions {
   levelCard?: boolean;
   /** Skip camera easing, springs and the reveal animation (default: the `prefers-reduced-motion` media query). */
   reducedMotion?: boolean;
+  /**
+   * First appearance (default "reveal"): the loading ring and a circular reveal, or "rise": the islands surface from
+   * the sea tile by tile and their trees and houses grow in (used after the landing scene). Reduced motion shows
+   * the map at once either way.
+   */
+  entrance?: "reveal" | "rise";
 }

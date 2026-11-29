@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>TOBiiSHi: transitions demo</title>
+    <link href="https://fonts.googleapis.com/css2?family=Amatic+SC:wght@700&display=block" rel="stylesheet" />
+    <script>
+      // ?webgl=1: hide WebGPU before three.js loads, so the renderer falls back to WebGL2
+      if (new URLSearchParams(location.search).has("webgl")) Object.defineProperty(navigator, "gpu", { value: undefined, configurable: true });
+    </script>
+  </head>
+  <body>
+    <script type="module" src="/src/shell/transitionsDemo.ts"></script>
+  </body>
+</html>

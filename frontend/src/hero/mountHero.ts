@@ -15,6 +15,7 @@ import { Lightnings } from "../studymap-lab/f-isles/world/Lightnings";
 import { RainLines } from "../studymap-lab/f-isles/world/RainLines";
 import { WindLines } from "../studymap-lab/f-isles/world/WindLines";
 import { worldSteps, type World } from "../studymap-lab/f-isles/world/World";
+import { Choreo, power2In } from "../studymap-lab/f-isles/world/Choreo";
 import { HeroLabel, WaterTitle, loadTitleFont } from "./heroDecals";
 import { buildHeroLayout, type HeroLayout, type HeroTarget } from "./heroMap";
 import { HeroProps, type PropSpot } from "./heroProps";
@@ -32,6 +33,12 @@ export interface HeroHandle {
   growInto(target: HeroTarget): Promise<void>;
   /** Reverse back to the two-hex hero. */
   shrinkBack(): Promise<void>;
+  /**
+   * Leave the scene (before `destroy`, e.g. when the map takes over): every island sinks from the middle outwards
+   * while its trees and houses shrink, the boat sails off and the word mark fades. Resolves when all is under water;
+   * with reduced motion the canvas fades out instead.
+   */
+  sinkAway(): Promise<void>;
   /** Screen rectangle (CSS px relative to the host element) where a form card can sit once grown. */
   formArea(): { x: number; y: number; width: number; height: number };
   destroy(): void;
@@ -72,7 +79,7 @@ const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
 interface Pose { fx: number; fz: number; zoom: number; phi: number }
 interface Rect { x: number; y: number; width: number; height: number }
-type State = "hero" | "growing" | "grown" | "shrinking";
+type State = "hero" | "growing" | "grown" | "shrinking" | "leaving";
 
 const CSS = `
 .tbh-ui{position:absolute;inset:0;pointer-events:none;overflow:hidden}
@@ -675,6 +682,45 @@ export async function mountHero(el: HTMLElement, opts: HeroOptions = {}): Promis
       await wait(Math.max(0, end - 0.9));
     };
 
+    const leave = async () => {
+      state = "leaving";
+      ++token;
+      hovered = null;
+      focused = null;
+      showButtons(false);
+      refreshRaised();
+      for (const t of targets) labels[t].setPhase("hidden", reduced);
+      if (reduced) { await fade(0); return; }
+      const choreo = new Choreo(ticker, w.liftStore);
+      cleanups.push(() => choreo.dispose());
+      const rand = rng(41);
+      const fx = live.fx, fz = live.fz;
+      const tiles = [
+        ...hero.map.tiles.map((t) => ({ slot: heroSlot(t.index), x: t.x, z: t.z })),
+        ...bgSlots.flat().map((s) => ({ slot: s.slot, x: s.tile.x, z: s.tile.z })),
+      ];
+      let far = 1;
+      for (const t of tiles) far = Math.max(far, Math.hypot(t.x - fx, t.z - fz));
+      const items: Parameters<Choreo["run"]>[0] = [];
+      for (const t of tiles) {
+        const delay = (Math.hypot(t.x - fx, t.z - fz) / far) * 0.55 + rand() * 0.1;
+        items.push({ slot: t.slot, channel: "grow", to: 0, delay, dur: 0.45, ease: power2In });
+        items.push({ slot: t.slot, channel: "offset", to: SINK, delay: delay + 0.12, dur: 0.75, ease: backIn(1.7) });
+      }
+      tweenTo("title", title!.opacity.value, 0, 0.5, 0, easeOut, (x) => { title!.opacity.value = x; });
+      const boatFrom = props!.boatAt.clone();
+      tweenTo("boat", 0, 1, 1.4, 0, easeInOut, (x) => {
+        props!.boatAt.set(lerp(boatFrom.x, boatAway.x + right.x * 6, x), 0, lerp(boatFrom.z, boatAway.z + right.z * 6, x));
+      });
+      // the sea forgets the coast once the land is under
+      void wait(0.75).then(() => {
+        if (destroyed) return;
+        (land.texture.image.data as Uint16Array).fill(0);
+        land.texture.needsUpdate = true;
+      });
+      await choreo.run(items);
+    };
+
     // transitions run one after the other
     let queue: Promise<void> = Promise.resolve();
     const enqueue = (job: () => Promise<void>) => {
@@ -705,6 +751,9 @@ export async function mountHero(el: HTMLElement, opts: HeroOptions = {}): Promis
       },
       shrinkBack() {
         return enqueue(async () => { if (grownTarget) await shrink(); });
+      },
+      sinkAway() {
+        return enqueue(leave);
       },
       formArea: () => ({ ...formArea() }),
       destroy() {

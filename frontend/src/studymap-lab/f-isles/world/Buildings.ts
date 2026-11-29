@@ -84,20 +84,26 @@ export class Buildings {
     if (!slots.length) return;
     const { ctx } = this;
     const n = slots.length;
-    const tileIdx = new Float32Array(n);
+    // per instance: the middle of its tile (x, height, z), where growth scales from, and the tile index for the lift
+    const feet = new Float32Array(n * 4);
     const mesh = new THREE.InstancedMesh(geometry, undefined as any, n);
     slots.forEach((it, i) => {
       mesh.setMatrixAt(i, it.matrix);
       mesh.setColorAt(i, new THREE.Color(1, 1, 1));
-      tileIdx[i] = it.tile;
+      const t = this.map.tiles[it.tile];
+      feet.set([t.x, t.height, t.z, it.tile], i * 4);
     });
     const lit = new THREE.InstancedBufferAttribute(new Float32Array(n), 1);
-    const idx = instancedBufferAttribute(new THREE.InstancedBufferAttribute(tileIdx, 1), "float");
+    // one buffer for both (WebGPU allows 8 vertex buffers per pipeline)
+    const tile: any = instancedBufferAttribute(new THREE.InstancedBufferAttribute(feet, 4), "vec4");
+    const idx = tile.w;
     const litNode = instancedBufferAttribute(lit, "float");
 
     const emissive = (vec3(1, 0.78, 0.4) as any).mul(attribute("glow", "float") as any).mul(litNode as any).mul(ctx.night).mul(2.6);
     const material = new DefaultMaterial(ctx, { vertexColors: true, instanceColors: true, emissiveNode: emissive });
-    const position = positionLocal.add(vec3(0, lift.liftOf(idx), 0));
+    // growth scales the house, its flag and lantern around the middle of the tile
+    const foot = tile.xyz;
+    const position = foot.add((positionLocal as any).sub(foot).mul(lift.growOf(idx).max(0))).add(vec3(0, lift.liftOf(idx), 0));
     material.positionNode = position;
     material.castShadowPositionNode = position;
     mesh.material = material;

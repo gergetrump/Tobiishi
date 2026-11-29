@@ -52,6 +52,25 @@ export class Intro {
     (ring.material as THREE.Material).dispose();
   }
 
+  /** Finish without the circular reveal (the islands rise instead): the scene shows at once, the ring shrinks away. */
+  close() {
+    const { ctx } = this;
+    const ring = this.ring;
+    ctx.reveal.distance.value = 99999;
+    const state = { s: 1 };
+    tween(ctx.ticker, state, "s", 0.001, 0.45, easeOut);
+    let t = 0;
+    ctx.ticker.events.on("tick", function step() {
+      ring.scale.setScalar(Math.max(state.s, 0.001));
+      t += ctx.ticker.delta;
+      if (t < 0.5) return;
+      ctx.ticker.events.off("tick", step);
+      ctx.scene.remove(ring);
+      ring.geometry.dispose();
+      (ring.material as THREE.Material).dispose();
+    }, 12);
+  }
+
   /** Finish: fill the ring, shrink it, reveal the map and ease the camera in. Resolves when done. */
   async reveal(view: View) {
     const { ctx } = this;
