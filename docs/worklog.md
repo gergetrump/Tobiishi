@@ -12,6 +12,17 @@ Owner: Claude
 - Checks: strict `tsc --noEmit` (scratch config, `src/main.tsx`) clean; `npm run build` passes. Headless Chrome with `?mock=1`: map mounts with islands and one canvas, cog opens settings (focus on the heading, map inert), Escape returns to the map with focus on the cog, empty state routes to the create form and Escape back, study-group page opens and closes, a completion through the API updates the map in place, 390 px width without horizontal scroll, no console errors. Unconfigured app without `?mock=1` renders the sign-in page with the unavailable notice.
 - Open: real Cognito sign-in, sign-out, session refresh and invite joining were not exercised (no credentials); the profile and study-group screens still call the real backend, so they show an error in mock mode; the header avatar picture is not shown during onboarding; the map banners use Amatic SC only when a page loads it.
 
+## 2026-11-29 — Landing hero scene for onboarding
+
+Owner: Klaus (hero lane, `feature/hexint-hero`)
+
+- Added `mountHero(el, opts)` (`frontend/src/hero/`): two pedestal hexes on the map's sea ("Log in" in front, "Sign up" behind), each with a house, flag or lantern, trees and a boat nearby, and "TOBiiSHi" in white curved on the water around the front hex. Hover (or keyboard focus) lifts a hex and opens its label; a click bounces it and emits `choose`. `growInto(target)` sinks the other hex, raises an island around the chosen one and four background islands while the camera eases back; `shrinkBack()` reverses it; `formArea()` gives the card rectangle (right half on wide screens, lower part below 760 px). Reduced motion fades instead. Events: `ready`, `choose`, `grown`. Optional `signal` aborts a mount in progress.
+- Built from the engine's own parts (Ctx, View, worldSteps, Decor, Grass, weather effects, day cycle, mist, map generator for the background islands); one renderer, everything freed by `destroy()`. Tiles start below the seabed through a negative lift; the sea's land field is swapped between precomputed states so foam only outlines land above water.
+- Engine changes (additive): `world/Tiles.ts` moves the whole tile column for a negative lift; `world/TileLift.ts` adds `kick(index, velocity)`; `ui/LevelMarkers.ts` exports its eases and `Animator`. Labels port the existing Bruno Simon InteractivePoints shaders and timings (credits in `public/studymap-lab/f/CREDITS.md`).
+- Demo: `frontend/hero.html` (`src/hero/heroDemo.ts`), added to the Vite build inputs. Query `?reduced=1`, `?t=0.45`, `?long=1`, `?remount=1`.
+- Checks: throwaway `tsc --noEmit` clean, `npm run build` passes. Visual checks in headless Chrome (WebGPU and forced WebGL2): hero, hover, bounce, growing, grown, shrinking, shrunk back, 390 px phone, reduced motion at night with long labels, keyboard Tab/Enter/Space, resize during `growInto`, mount-destroy-mount, abort during mount, destroy during `growInto`. axe: no violations.
+- Open: cold first load under WebGL2 took about 35 s in headless Chrome (shader cache cold; 2.3 s warm), not measured on real phones; the five precomputed land fields cost about 40 MB of memory; the Amatic SC marker font is not used (labels use Fraunces).
+
 ## 2026-11-29 — Run CI without feature PR deployments
 
 Owner: Codex

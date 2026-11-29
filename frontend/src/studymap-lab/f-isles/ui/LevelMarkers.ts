@@ -53,11 +53,11 @@ export function levelFraction(map: MapData, id: string) {
 
 /* ---------- small animator with gsap-style eases ---------- */
 
-type Ease = (t: number) => number;
-const pow2out: Ease = (t) => 1 - (1 - t) * (1 - t);
-const pow2in: Ease = (t) => t * t;
-const backIn = (s: number): Ease => (t) => t * t * ((s + 1) * t - s);
-const elasticOut = (amp: number, period: number): Ease => {
+export type Ease = (t: number) => number;
+export const pow2out: Ease = (t) => 1 - (1 - t) * (1 - t);
+export const pow2in: Ease = (t) => t * t;
+export const backIn = (s: number): Ease => (t) => t * t * ((s + 1) * t - s);
+export const elasticOut = (amp: number, period: number): Ease => {
   const p1 = amp >= 1 ? amp : 1;
   const p2 = period / (amp < 1 ? amp : 1);
   const p3 = (p2 / TWO_PI) * (Math.asin(1 / p1) || 0);
@@ -65,7 +65,7 @@ const elasticOut = (amp: number, period: number): Ease => {
 };
 
 interface Job { obj: any; key: string; from: number; to: number; dur: number; delay: number; ease: Ease; t: number; done?: () => void }
-class Animator {
+export class Animator {
   private jobs: Job[] = [];
   to(obj: any, key: string, to: number, dur: number, ease: Ease, delay = 0, done?: () => void) {
     this.jobs = this.jobs.filter((j) => !(j.obj === obj && j.key === key));
