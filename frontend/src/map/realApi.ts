@@ -121,10 +121,16 @@ export function createRealMapApi(deps: RealMapApiDeps = {}): MapApi {
     return { input, fresh: true };
   }
 
+  /** The public list is requested by the map's Discover mode and the Discover page: share one in-flight or recent
+   * result for a short while. A failure is dropped at once, so "Try again" asks the server again. */
+  let publicGroups: { at: number; result: Promise<PublicGroup[]> } | undefined;
+  const publicGroupsTtlMs = 30_000;
+
   const loadMap = () => load().then(result => result.input);
 
   /** Reload and notify after a change; failures here never fail the change itself. */
   function changed() {
+    publicGroups = undefined; // a join, leave or create changes the public list's counts and flags
     if (!listeners.size) return;
     load().then(({ input, fresh }) => { if (fresh) listeners.forEach(listener => listener(input)); }).catch(() => undefined);
   }
@@ -191,17 +197,24 @@ export function createRealMapApi(deps: RealMapApiDeps = {}): MapApi {
       return group;
     },
 
-    async listPublicGroups(): Promise<PublicGroup[]> {
-      try {
-        const rows = await request<BackendPublicGroup[]>("/groups/public");
-        return rows.map(row => ({
-          id: row.id, name: row.name, description: row.description?.trim() || null,
-          memberCount: row.member_count, joined: row.joined,
-        }));
-      } catch (error) {
-        if (error instanceof ApiError && (error.status === 404 || error.status === 501)) throw new PublicGroupsUnavailable();
-        throw error;
-      }
+    listPublicGroups(): Promise<PublicGroup[]> {
+      if (publicGroups && Date.now() - publicGroups.at < publicGroupsTtlMs) return publicGroups.result;
+      const result = (async (): Promise<PublicGroup[]> => {
+        try {
+          const rows = await request<BackendPublicGroup[]>("/groups/public");
+          return rows.map(row => ({
+            id: row.id, name: row.name, description: row.description?.trim() || null,
+            memberCount: row.member_count, joined: row.joined,
+          }));
+        } catch (error) {
+          if (error instanceof ApiError && (error.status === 404 || error.status === 501)) throw new PublicGroupsUnavailable();
+          throw error;
+        }
+      })();
+      const entry = { at: Date.now(), result };
+      publicGroups = entry;
+      result.catch(() => { if (publicGroups === entry) publicGroups = undefined; });
+      return result;
     },
 
     async joinPublicGroup(groupId) {
