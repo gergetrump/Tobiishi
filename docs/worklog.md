@@ -405,3 +405,10 @@ Owner: Codex
 - The shared Terraform dependency added the existing testing worker's access to the testing database app user and attached the Lambda VPC execution policy. There were no replacements or deletions. The worker code, schedule, inference endpoints, extra graph routes, and production were left out of this rollout.
 - Testing health and readiness passed. A live three-account test verified empty badges, completion persistence, repeat completion, last-topic position, nonmember denial, and access revocation on removal. The smoke accounts were removed.
 - Added the signed-in demo steps to the frontend README. Topic content and assessment-driven completion remain open.
+
+## 2026-11-29 — Hand off the island renderer integration
+
+Owner: Codex
+
+- Added `MAP COMPONENT TRANSLATOR.md` with a copy-ready agent prompt covering renderer boundaries, live data contracts, interactions, and acceptance checks.
+- Verified the handoff's relative links, Git whitespace, and that the promotion PR includes all testing file changes.
