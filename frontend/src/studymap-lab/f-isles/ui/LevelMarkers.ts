@@ -1,5 +1,5 @@
 import * as THREE from "three/webgpu";
-import { Fn, atan, color, cos, float, length, max, mix, select, sin, smoothstep, step, texture, uniform, uv, vec2, vec4 } from "three/tsl";
+import { Fn, atan, color, cos, float, length, max, min, mix, select, sin, smoothstep, step, texture, uniform, uv, vec2, vec4 } from "three/tsl";
 import type { Ctx } from "../context";
 import { levelState, type LevelState, type MapData } from "../data/types";
 import type { TileLift } from "../world/TileLift";
@@ -19,9 +19,9 @@ export const MARKER_MAX_ZOOM = 0.9;
 export const MARKER_CSS = "";
 
 /** Label canvas height in pixels; text is drawn at this size so it stays sharp when the camera is close. */
-const LABEL_PX = 128;
+const LABEL_PX = 160;
 const NUM_PX = 512;
-const MAX_TITLE = 36;
+const MAX_TITLE = 30;
 const FONT = `700 ${LABEL_PX}px "Amatic SC", "Bradley Hand", "Segoe Print", "Marker Felt", cursive`;
 const BADGE_UP = 0.45;
 /** Where the badge sits relative to the tile centre, towards the camera and to its right (world units). */
@@ -262,9 +262,9 @@ export class LevelMarkers {
       nctx.fillRect(0, 0, NUM_PX, NUM_PX);
       nctx.fillStyle = "#fff";
       nctx.strokeStyle = "#fff";
-      nctx.lineWidth = NUM_PX * 0.036;
+      nctx.lineWidth = NUM_PX * 0.06;
       nctx.lineJoin = "round";
-      nctx.font = `700 ${NUM_PX * (numberText.length > 2 ? 0.47 : 0.63)}px "Amatic SC", "Bradley Hand", "Segoe Print", cursive`;
+      nctx.font = `700 ${NUM_PX * (numberText.length > 2 ? 0.56 : 0.74)}px "Amatic SC", "Bradley Hand", "Segoe Print", cursive`;
       nctx.textAlign = "center";
       nctx.textBaseline = "middle";
       nctx.strokeText(numberText, NUM_PX / 2, NUM_PX * 0.54);
@@ -278,8 +278,7 @@ export class LevelMarkers {
     }
     const numMaterial = new THREE.MeshBasicNodeMaterial({ transparent: true, depthTest: false });
     numMaterial.outputNode = Fn(() => {
-      texture(numTexture, uv()).r.lessThan(0.5).discard();
-      return vec4(u.ink, 1);
+      return vec4(u.ink, smoothstep(0.3, 0.7, texture(numTexture, uv()).r));
     })();
     materials.push(numMaterial);
     const num = new THREE.Mesh(shared.plane, numMaterial);
@@ -292,9 +291,7 @@ export class LevelMarkers {
     /* enter-key icon, shown instead of the number while open */
     const keyMaterial = new THREE.MeshBasicNodeMaterial({ transparent: true, depthTest: false });
     keyMaterial.outputNode = Fn(() => {
-      const alpha = texture(shared.key, uv()).r;
-      alpha.lessThan(0.5).discard();
-      return vec4(u.ink, 1);
+      return vec4(u.ink, smoothstep(0.3, 0.7, texture(shared.key, uv()).r));
     })();
     materials.push(keyMaterial);
     const keyIcon = new THREE.Mesh(shared.plane, keyMaterial);
@@ -307,39 +304,61 @@ export class LevelMarkers {
     /* progress ring: one flat shader, track and fill share the same band so the fill is flush with the bar */
     const ringMaterial = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, depthTest: true });
     const reveal = this.ctx.reveal;
-    ringMaterial.outputNode = Fn(() => {
+    const RW = RING_R * RING_HALF, HWW = RING_HW * RING_HALF;
+    const L = TWO_PI - 2 * GAP_HALF;
+    /** Position along the arc (0 at one end, 1 at the other; outside 0..1 in the gap) and the plane coordinate. */
+    const arcCoords = () => {
       const p = uv().sub(0.5);
       // angle measured from the gap, which faces the camera (towards +x +z on the ground)
       const raw = atan(p.y, p.x).add(Math.PI / 4);
       const d = raw.sub(raw.div(TWO_PI).round().mul(TWO_PI));
-      const L = TWO_PI - 2 * GAP_HALF;
-      const s = select(d.lessThan(0), d.negate().sub(GAP_HALF), d.negate().add(TWO_PI).sub(GAP_HALF)).div(L);
-      const sc = s.clamp(0, 1).toVar();
-      // nearest point on the arc's centre line: distance to it gives the band with round, closed ends
-      const ac = sc.mul(-L).sub(GAP_HALF).sub(Math.PI / 4);
-      const q = vec2(cos(ac), sin(ac)).mul(RING_R * 0.5);
-      const e = length(p.sub(q)).mul(2 * RING_HALF).div(RING_HW * RING_HALF).toVar();
-      const band = smoothstep(1.0, 0.94, e);
-      const filled = step(sc.mul(0.999), u.fill).mul(step(0.002, u.fill)).toVar();
-      // track: gentle translucent grey, soft outline all the way round (ends included)
-      const border = smoothstep(0.6, 0.9, e);
-      const trackAlpha = mix(float(0.16), float(0.55), border);
+      const s = select(d.lessThan(0), d.negate().sub(GAP_HALF), d.negate().add(TWO_PI).sub(GAP_HALF)).div(L).toVar();
+      return { p, s };
+    };
+    const fade = (a: number, b: number, x: any) => float(1).sub(smoothstep(a, b, x)); // 1 below a, 0 above b
+
+    // Solid part (depth-tested, so houses hide what is behind them): track and fill share one band with flat ends
+    ringMaterial.outputNode = Fn(() => {
+      const { p, s } = arcCoords();
+      const er = length(p).mul(2 * RING_HALF).sub(RW).abs().div(HWW).toVar();
+      const shape = fade(0.94, 1.0, er).mul(smoothstep(0.0, 0.003, s)).mul(smoothstep(0.0, 0.003, float(1).sub(s)));
+      // track: gentle translucent grey with a soft outline along both edges and across both ends
+      const endDist = min(s, float(1).sub(s)).mul(L * RW);
+      const border = max(smoothstep(0.62, 0.9, er), fade(0.045, 0.1, endDist));
+      const trackAlpha = mix(float(0.14), float(0.5), border);
       const trackColor = mix(color("#c4cee2"), color("#e6ecfa"), border);
-      // fill: the map's reveal glow (white-hot core, coloured halo through the bloom), same band as the track
-      const core = smoothstep(0.6, 0.0, e);
+      // fill: the map's reveal glow, white-hot core; its leading end fades softly instead of stopping dead
+      const fill = u.fill.toVar();
+      const filled = fade(0, 0.024, s.sub(fill).add(0.012)).mul(step(0.002, fill));
+      const core = fade(0, 0.6, er);
       const glow = reveal.color.mul(reveal.intensity).mul(mix(float(0.22), float(0.85), core));
-      // the glow fades out smoothly from the band edge (squared falloff, reaches zero well inside the plane)
-      const fall = float(1).sub(e.sub(1).div(2.2).clamp(0, 1));
-      const halo = fall.mul(fall).mul(0.55);
-      const alpha = max(band.mul(mix(trackAlpha, float(1), filled)), halo.mul(filled));
-      const col = mix(trackColor, glow, filled);
-      return vec4(col, alpha.mul(u.ringAlpha).mul(u.dim));
+      return vec4(mix(trackColor, glow, filled), shape.mul(mix(trackAlpha, float(1), filled)).mul(u.ringAlpha).mul(u.dim));
     })();
     materials.push(ringMaterial);
     const ring = new THREE.Mesh(shared.ring, ringMaterial);
     ring.renderOrder = 3;
     ring.visible = false;
     this.root.add(ring);
+
+    // Glow (additive, no depth test): measured from the filled part only, so it wraps around the leading end,
+    // fades out smoothly and bleeds past the house edge instead of being clipped by it
+    const glowMaterial = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending });
+    glowMaterial.outputNode = Fn(() => {
+      const { p, s } = arcCoords();
+      const fill = u.fill.toVar();
+      const sf = s.clamp(0, fill);
+      const ac = sf.mul(-L).sub(GAP_HALF).sub(Math.PI / 4);
+      const q = vec2(cos(ac), sin(ac)).mul(RING_R * 0.5);
+      const eh = length(p.sub(q)).mul(2 * RING_HALF).div(HWW).toVar();
+      const f = float(1).sub(eh.div(3.4).clamp(0, 1));
+      const a = f.mul(f).mul(f).mul(step(0.002, fill));
+      const col = reveal.color.mul(reveal.intensity.mul(0.1).add(0.6));
+      return vec4(col, a.mul(0.7).mul(u.ringAlpha).mul(u.dim));
+    })();
+    materials.push(glowMaterial);
+    const glow = new THREE.Mesh(shared.ring, glowMaterial);
+    glow.renderOrder = 4;
+    ring.add(glow);
     this.root.add(group);
 
     const basePos = new THREE.Vector3(
@@ -410,7 +429,7 @@ export class LevelMarkers {
   pulse(tile: number) {
     const m = this.markers.get(tile);
     if (!m || m.phase !== "open") return;
-    this.anim.to(m.a, "th", 0.6, 0.1, pow2out, 0, () => this.anim.to(m.a, "th", 0.5, 1.5, elasticOut(1.3, 0.6)));
+    this.anim.to(m.a, "th", 0.68, 0.1, pow2out, 0, () => this.anim.to(m.a, "th", 0.58, 1.5, elasticOut(1.3, 0.6)));
   }
 
   private setPhase(m: Marker, phase: Phase) {
@@ -420,7 +439,7 @@ export class LevelMarkers {
     const an = this.anim, a = m.a;
     if (phase === "open") {
       m.diamond.visible = m.label.visible = m.group.visible = m.ring.visible = true;
-      an.to(a, "th", 0.5, 1.5, elasticOut(1.3, 0.4));
+      an.to(a, "th", 0.58, 1.5, elasticOut(1.3, 0.4));
       an.to(a, "thick", 0.1, 1.5, elasticOut(1.3, 0.4));
       an.to(a, "label", 0, 0.6, pow2out, 0.2);
       an.to(a, "num", 0, 0.2, pow2in);
@@ -429,7 +448,7 @@ export class LevelMarkers {
     } else if (phase === "concealed") {
       m.diamond.visible = m.group.visible = m.ring.visible = true;
       const ease = from === "hidden" ? pow2out : backIn(4.5);
-      an.to(a, "th", 0.42, 0.6, ease, 0.2);
+      an.to(a, "th", 0.5, 0.6, ease, 0.2);
       an.to(a, "thick", 0.12, 0.6, ease, 0.2);
       an.to(a, "label", -1, 0.6, pow2in);
       an.to(a, "key", 0, 0.5, pow2in);
@@ -462,7 +481,7 @@ export class LevelMarkers {
       m.label.visible = Math.abs(a.label) < 0.999 && m.phase !== "hidden";
       m.diamond.visible = a.th > 0.002;
       m.num.visible = a.num > 0.01;
-      m.num.scale.setScalar(a.num * 0.32);
+      m.num.scale.setScalar(a.num * 0.4);
       m.keyIcon.visible = a.key > 0.01;
       m.keyIcon.scale.setScalar(a.key);
       if (!m.group.visible && !m.ring.visible) continue;
