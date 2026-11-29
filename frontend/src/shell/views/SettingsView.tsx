@@ -27,14 +27,32 @@ export interface SettingsViewProps {
 
 export default function SettingsView({ claims, api, islands = [], busy, onOpen, onClose, onGroupDeleted, onSignOut }: SettingsViewProps) {
   const [owned, setOwned] = useState<StudyGroup[]>([]);
+  const [ownedState, setOwnedState] = useState<"loading" | "ready" | "failed">("loading");
+  const [reload, setReload] = useState(0);
+  // The list is read again when the map's groups change (a group that loaded late, a created or deleted group), and
+  // a failed read is retried once and then offered as "Try again": it must never look like "you own nothing".
+  const islandKey = islands.map(island => island.id).join("|");
   useEffect(() => {
     if (!api) return;
     let live = true;
-    Promise.all([api.currentUserId(), api.listGroups()])
-      .then(([me, groups]) => { if (live) setOwned(groups.filter(group => group.ownerId === me)); })
-      .catch(() => { if (live) setOwned([]); });
-    return () => { live = false; };
-  }, [api]);
+    let timer: number | undefined;
+    const read = (retry: boolean) => {
+      Promise.all([api.currentUserId(), api.listGroups()])
+        .then(([me, groups]) => {
+          if (!live) return;
+          setOwned(groups.filter(group => group.ownerId.trim() === me.trim()));
+          setOwnedState("ready");
+        })
+        .catch(() => {
+          if (!live) return;
+          if (retry) timer = window.setTimeout(() => read(false), 1200);
+          else setOwnedState("failed");
+        });
+    };
+    setOwnedState(state => state === "ready" ? state : "loading");
+    read(true);
+    return () => { live = false; window.clearTimeout(timer); };
+  }, [api, islandKey, reload]);
   const identity = typeof claims.email === "string" ? claims.email : String(claims.sub ?? "");
   return (
     <div className="workspace-overlay">
@@ -67,7 +85,14 @@ export default function SettingsView({ claims, api, islands = [], busy, onOpen, 
             <button type="button" onClick={() => onOpen("discover")}>Discover study groups</button>
             <button type="button" onClick={() => onOpen("join")}>Join with an invitation</button>
           </div>
-          {api && owned.length > 0 && (
+          {api && ownedState === "failed" && (
+            <div className="settings-owned">
+              <p role="alert">Your own groups could not be loaded.</p>
+              <button type="button" onClick={() => { setOwnedState("loading"); setReload(count => count + 1); }}>Try again</button>
+            </div>
+          )}
+          {api && ownedState === "loading" && <p role="status" className="settings-owned">Loading the groups you own…</p>}
+          {api && ownedState === "ready" && owned.length > 0 && (
             <div className="settings-owned">
               <h3>Groups you own</h3>
               {owned.map(group => (
