@@ -3,7 +3,7 @@
 import { fileError } from "../api/groupMaterials";
 import type { LevelStatus, MapInput, MapIsland, MapMember, MapTopic } from "./contract";
 import type { TopicLesson } from "../features/groups/GroupConfiguration";
-import { NotImplementedInBackend, PublicGroupsUnavailable, type GenerationJob, type MapApi, type MapProfile, type MaterialKind, type MaterialSummary, type PublicGroup, type StudyGroup } from "./api";
+import { NotImplementedInBackend, OwnerControlsUnavailable, PublicGroupsUnavailable, type GenerationJob, type MapApi, type MapProfile, type MaterialKind, type MaterialSummary, type PublicGroup, type StudyGroup } from "./api";
 
 type BaseStatus = Exclude<LevelStatus, "done">;
 type MockTopic = Omit<MapTopic, "status"> & { status: BaseStatus };
@@ -19,6 +19,8 @@ interface MockState {
   islands: MockIsland[];
   /** Islands reachable through `acceptInvite`, oldest first. */
   invitable: MockIsland[];
+  /** Ids of the groups listed in Discover (`open_join`). Missing in state saved by an older mock: filled from the catalog. */
+  openIds?: string[];
   people: MockPerson[];
   memberships: MockMembership[];
   materials: Record<string, MaterialSummary[]>;
@@ -294,8 +296,23 @@ export function createMockMapApi(options: MockMapApiOptions = {}): MapApi & { re
     return changed;
   }
 
+  function openIds(): string[] {
+    state.openIds ??= publicCatalog().map(entry => entry.island.id);
+    return state.openIds;
+  }
+
+  /** The group when the user owns it. Like the backend: 404 for a non-member, 403 for a member who is no owner.
+   * `?mockOwnerCtl=unavailable` behaves like a backend without these routes. */
+  function ownedIsland(groupId: string): MockIsland {
+    if (new URLSearchParams(location.search).get("mockOwnerCtl") === "unavailable") throw new OwnerControlsUnavailable();
+    const found = state.islands.find(item => item.id === groupId);
+    if (!found) throw new Error("Study group not found.");
+    if (found.ownerId !== state.me) throw new Error("Only the owner of this study group can do this.");
+    return found;
+  }
+
   function toGroup(item: MockIsland): StudyGroup {
-    return { id: item.id, name: item.title, ownerId: item.ownerId };
+    return { id: item.id, name: item.title, ownerId: item.ownerId, openJoin: openIds().includes(item.id) };
   }
 
   function profile(): MapProfile {
@@ -441,10 +458,15 @@ export function createMockMapApi(options: MockMapApiOptions = {}): MapApi & { re
       if (new URLSearchParams(location.search).get("mockPublic") === "unavailable") throw new PublicGroupsUnavailable();
       if (new URLSearchParams(location.search).get("mockPublic") === "error") throw new Error("The request failed. Please try again.");
       if (new URLSearchParams(location.search).get("mockPublic") === "none") return [];
-      return publicCatalog().map(({ island: item, description, members }) => {
+      const open = openIds();
+      const listed = publicCatalog().filter(entry => open.includes(entry.island.id)).map(({ island: item, description, members }) => {
         const joined = state.islands.some(owned => owned.id === item.id);
         return { id: item.id, name: item.title, description, memberCount: members + (joined && item.id !== "mock-algorithms" ? 1 : 0), joined };
       });
+      // Groups of the user that were opened but are not in the catalog.
+      const own = state.islands.filter(item => open.includes(item.id) && !publicCatalog().some(entry => entry.island.id === item.id))
+        .map(item => ({ id: item.id, name: item.title, description: null, memberCount: state.memberships.filter(row => row.islandId === item.id).length, joined: true }));
+      return [...listed, ...own];
     },
 
     async joinPublicGroup(groupId) {
@@ -469,6 +491,23 @@ export function createMockMapApi(options: MockMapApiOptions = {}): MapApi & { re
       if (owned.ownerId === state.me) throw new Error("Owners can't leave their study group.");
       state.islands = state.islands.filter(item => item.id !== groupId);
       state.memberships = state.memberships.filter(row => row.islandId !== groupId);
+      emit();
+    },
+
+    async deleteGroup(groupId) {
+      await wait();
+      ownedIsland(groupId);
+      state.islands = state.islands.filter(item => item.id !== groupId);
+      state.memberships = state.memberships.filter(row => row.islandId !== groupId);
+      delete state.materials[groupId];
+      state.openIds = openIds().filter(id => id !== groupId);
+      emit();
+    },
+
+    async setGroupOpen(groupId, open) {
+      await wait();
+      ownedIsland(groupId);
+      state.openIds = [...openIds().filter(id => id !== groupId), ...(open ? [groupId] : [])];
       emit();
     },
 

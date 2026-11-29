@@ -8,7 +8,13 @@ export type { MapInput, MapIsland, MapMember, MapTopic, LevelStatus } from "./co
 export type { MaterialKind, UploadProgress } from "../api/groupMaterials";
 
 /** A study group as listed for the signed-in user. One group is one course and one island. */
-export interface StudyGroup { id: string; name: string; ownerId: string }
+export interface StudyGroup {
+  id: string;
+  name: string;
+  ownerId: string;
+  /** Listed in Discover for everyone (`open_join`). False when the backend does not report it. */
+  openJoin: boolean;
+}
 
 export interface MaterialSummary {
   id: string;
@@ -56,6 +62,18 @@ export class PublicGroupsUnavailable extends Error {
     super("Public study groups are not available yet.");
     this.name = "PublicGroupsUnavailable";
   }
+}
+
+/** The backend has no owner controls (delete, open or close) yet: the route answered 404, 405 or 501. Show "Not available on this server yet". */
+export class OwnerControlsUnavailable extends Error {
+  constructor() {
+    super("Not available on this server yet.");
+    this.name = "OwnerControlsUnavailable";
+  }
+}
+
+export function isOwnerControlsUnavailable(error: unknown): error is OwnerControlsUnavailable {
+  return error instanceof OwnerControlsUnavailable || (error as Error | undefined)?.name === "OwnerControlsUnavailable";
 }
 
 /** The lesson of one topic as the reader needs it: the group's name and the topic with its `lesson` object. */
@@ -114,6 +132,12 @@ export interface MapApi {
   joinPublicGroup(groupId: string): Promise<void>;
   /** Leaves a study group (204). Rejects for the owner ("Owners can't leave", HTTP 409) and for non-members (404). Reloads the map. */
   leaveGroup(groupId: string): Promise<void>;
+  /** Deletes a study group with its topics, progress, notes and memberships (204; owner only: 403 for a member, 404 otherwise).
+   * Rejects with `OwnerControlsUnavailable` on an older backend. Reloads the map (subscribers are notified). */
+  deleteGroup(groupId: string): Promise<void>;
+  /** Opens or closes a group in Discover for everyone (204; owner only, same errors). Existing members stay.
+   * Rejects with `OwnerControlsUnavailable` on an older backend. */
+  setGroupOpen(groupId: string, open: boolean): Promise<void>;
   /** Accepts an invite-link token (the `invite` value from the link's `#invite=` hash). */
   acceptInvite(token: string): Promise<StudyGroup>;
 }
