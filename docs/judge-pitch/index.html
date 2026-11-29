@@ -31,12 +31,14 @@
     .cover .lede { max-width:660px; }
     .two { grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr); align-items:center; }
     .two .copy { position:relative; z-index:2; }
+    .two h2 { font-size:clamp(40px,4.5vw,72px); }
+    .two .body { font-size:clamp(18px,1.7vw,27px); }
     .shot { max-width:100%; max-height:68vh; object-fit:contain; border-radius:24px; box-shadow:0 26px 80px #08132988; }
     .shot.entry { max-height:70vh; }
     .visual { display:flex; align-items:center; justify-content:center; min-width:0; }
     .visual::before { content:""; position:absolute; width:42vw; height:42vw; border-radius:50%; background:#41dcd326; filter:blur(70px); z-index:-1; }
-    .feature-line { display:grid; gap:24px; margin-top:35px; }
-    .feature-line div { display:flex; align-items:flex-start; gap:18px; font-size:clamp(21px,2.25vw,34px); line-height:1.25; }
+    .feature-line { display:grid; gap:16px; margin-top:24px; }
+    .feature-line div { display:flex; align-items:flex-start; gap:18px; font-size:clamp(19px,1.85vw,28px); line-height:1.25; }
     .feature-line b { color:var(--gold); font-weight:700; }
     .num { display:inline-grid; place-items:center; flex:none; width:42px; height:42px; border:1px solid #70e2dc88; border-radius:50%; color:var(--cyan); font-size:16px; font-weight:800; }
     .island { grid-template-rows:auto 1fr; align-items:start; overflow:hidden; }
@@ -82,18 +84,19 @@
     .notes p { margin:0 0 14px; }
     .notes .time { color:var(--gold); font-weight:800; }
     @media (max-width:800px) { .slide { padding:28px; } .two,.learn { grid-template-columns:1fr; align-content:start; } .two .visual { max-height:40vh; } .shot.entry { max-height:39vh; } .cover::after { background:linear-gradient(180deg,#071329e8 0%,#0713298c 48%,#07132926 100%); } .cover .background { object-position:58% center; } .pipeline { grid-template-columns:1fr 1fr; } .step { min-height:130px; padding:16px; } .step::after { display:none; } .step .n { margin-bottom:10px; } .island img { max-height:43vh; } .caption { bottom:28px; } .learn .points { gap:8px; } .learn .points p { font-size:16px; } .knowledge-card { max-height:34vh; padding:18px; } .knowledge-card .top { margin-bottom:10px; } .knowledge-card dl { margin-top:10px; } .knowledge-card dl div { grid-template-columns:80px 1fr; padding:7px 0; } }
+    @media (max-width:800px) { .two .visual { max-height:25vh; } .shot.entry { max-height:24vh; } .two h2 { font-size:clamp(38px,8vw,60px); margin-bottom:16px; } .two .body { font-size:18px; } .feature-line { gap:10px; margin-top:16px; } .feature-line div { gap:12px; font-size:18px; } .num { width:34px; height:34px; font-size:13px; } }
     @media (max-width:800px) { .close { grid-template-columns:1fr; align-content:center; gap:16px; } .close h2 { font-size:clamp(42px,8vw,64px); margin-bottom:16px; } .close .tagline { font-size:clamp(21px,4vw,30px); } .close .mark { margin-top:8px; } .close .qr { width:min(190px,48vw); padding:10px; } .close .qr span { font-size:14px; } }
     @media (prefers-reduced-motion:reduce) { .slide { transition:none; } }
   </style>
 </head>
 <body>
   <main class="deck" aria-label="Tobiishi judge presentation">
-    <section class="slide cover active" aria-hidden="false" data-seconds="25" data-notes="It is the night before an exam. Your group has hundreds of lecture slides, exercise sheets, and messages, but no shared answer to one question: what should we understand next? Tobiishi turns that pile of material into a course you can explore together.">
-      <div class="copy"><p class="eyebrow">A three-minute product story</p><h1>Meet <span class="accent">Tobiishi</span></h1><p class="lede">Your course material becomes a place your study group can explore together.</p></div>
+    <section class="slide cover active" aria-hidden="false" data-seconds="25" data-notes="It is the night before an exam. Your group has hundreds of lecture slides, exercise sheets, and messages, but no shared answer to one question: what should we understand next? Tobiishi helps you lay the stepping stones between theoretical and applied knowledge together.">
+      <div class="copy"><p class="eyebrow">A three-minute product story</p><h1>Meet <span class="accent">Tobiishi</span></h1><p class="lede">Helping you lay the stepping stones between theoretical and applied knowledge <strong class="accent">together</strong>.</p></div>
       <img class="background" src="assets/cover-islands.jpeg" alt="Colorful course islands rising from the sea">
     </section>
-    <section class="slide two" aria-hidden="true" data-seconds="30" data-notes="We begin with the group. Members upload lectures, exercises, and past exams. The app organizes them by topic and gives everyone the same shared course island. The island makes the learning path visible, while each student has their own progress. You can see classmates on the map and identify who has completed the topic you are stuck on.">
-      <div class="copy"><p class="eyebrow">01 / The problem</p><h2>Files are not a <span class="gold">learning path</span></h2><p class="body">Tobiishi gives every study group one course island, built from its own material.</p><div class="feature-line"><div><span class="num">1</span><span>Shared course, <b>personal progress</b></span></div><div><span class="num">2</span><span>Classmates visible where <b>they can help</b></span></div></div></div>
+    <section class="slide two" aria-hidden="true" data-seconds="30" data-notes="We begin with the group. Members share their lectures, exercises, and past exams. Tobiishi turns that material into a collaborative AI-native knowledge base and generates learning materials from it. Everyone follows the group's shared course progress while tracking their own personal progress. The island makes that path visible.">
+      <div class="copy"><p class="eyebrow">01 / The approach</p><h2>Bridging the gap, <span class="gold">one step at a time</span></h2><p class="body">Tobiishi gives every study group one course island.</p><div class="feature-line"><div><span class="num">1</span><span>Shared material, <b>personal progress</b></span></div><div><span class="num">2</span><span>Collaborative <b>AI-native knowledge base</b></span></div><div><span class="num">3</span><span><b>Generative learning materials</b></span></div></div></div>
       <div class="visual"><img class="shot entry" src="assets/entry-islands.png" alt="Tobiishi login and sign-up islands"></div>
     </section>
     <section class="slide island" aria-hidden="true" data-seconds="32" data-notes="A course is not uploaded once and frozen. As new lectures arrive each week, Tobiishi proposes new knowledge and levels. After the group reviews them, the island grows and its path adjusts. Exercises appear after the lectures they depend on, while an exam level brings ideas from across the course together. Each student can open a level, check its sources, practice, and move their avatar forward.">
