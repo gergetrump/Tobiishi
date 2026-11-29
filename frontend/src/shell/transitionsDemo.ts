@@ -56,7 +56,7 @@ const panel = document.createElement("div");
 panel.id = "panel";
 panel.innerHTML =
   '<div class="row"><button data-a="enter">Finish onboarding</button><button data-a="openSettings">Settings</button><button data-a="stress">Settings x10</button></div>' +
-  '<div class="row"><button data-a="unfog">Unfog next</button><button data-a="unfog2">Unfog two</button><button data-a="addTopic">Add topic</button><button data-a="removeTopic">Remove topic</button></div>' +
+  '<div class="row"><button data-a="unfog">Unfog next</button><button data-a="unfog2">Unfog two</button><button data-a="unfogFogged">Unfog fogged</button><button data-a="addTopic">Add topic</button><button data-a="removeTopic">Remove topic</button></div>' +
   '<div class="row"><button data-a="addIsland">Add island</button><button data-a="removeIsland">Remove island</button><button data-a="remount">Remount</button></div>' +
   '<pre id="log" aria-live="polite"></pre>';
 document.body.append(stage, settings, panel);
@@ -93,9 +93,9 @@ const update = (next: MapInput) => {
   void handle?.settled?.().then(() => log(`update applied in ${Math.round(performance.now() - t0)} ms`));
 };
 
-const unfogNext = () => {
+const unfogNext = (only?: LevelStatus) => {
   for (const island of input.islands) {
-    const t = island.topics.find((x) => x.status === "known" || x.status === "fogged");
+    const t = island.topics.find((x) => (only ? x.status === only : x.status === "known" || x.status === "fogged"));
     if (!t) continue;
     update({ ...input, islands: input.islands.map((i) => (i.id === island.id ? { ...i, topics: i.topics.map((x) => (x.id === t.id ? { ...x, status: "generated" } : x)) } : i)) });
     window.dispatchEvent(new CustomEvent(UNFOG_EVENT, { detail: { islandId: island.id, topicId: t.id } }));
@@ -133,7 +133,8 @@ const actions: Record<string, () => unknown> = {
     }
     log("stress done");
   },
-  unfog: unfogNext,
+  unfog: () => unfogNext(),
+  unfogFogged: () => unfogNext("fogged"),
   unfog2() { unfogNext(); unfogNext(); },
   addTopic() {
     const id = `t${++counter}`;
@@ -152,6 +153,7 @@ const actions: Record<string, () => unknown> = {
     update({ ...input, islands: input.islands.slice(0, -1), members: input.members.filter((m) => m.islandId !== gone) });
   },
   async remount() {
+    if (!handle) return; // a mount is still running
     detach();
     handle?.destroy();
     handle = null;

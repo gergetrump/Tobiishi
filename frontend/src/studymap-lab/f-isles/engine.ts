@@ -290,7 +290,8 @@ export class Engine {
    * small camera drift. Repeated calls take over from wherever the last one is. Resolves when the motion ends.
    */
   dip(down: boolean): Promise<void> {
-    if (this.destroyed || !this.world) return Promise.resolve();
+    // reduced motion: the page simply covers the map
+    if (this.destroyed || !this.world || this.options.reducedMotion) return Promise.resolve();
     const { view, ctx } = this;
     if (down && !this.dipped) this.dipped = { zoom: this.undipZoom ?? view.zoomTarget };
     const back = this.dipped;
@@ -311,7 +312,7 @@ export class Engine {
         items.push({ slot: p.liftBase + t.index, channel: "offset", to: down ? DIP_DEPTH : 0, delay, dur: DIP_DUR, ease: down ? power2In : backOut(1.4) });
       }
     }
-    if (!this.options.reducedMotion && back) tween(ctx.ticker, view, "zoomTarget", down ? Math.min(1, back.zoom + 0.06) : back.zoom, DIP_DUR + 0.1, power1InOut);
+    if (back) tween(ctx.ticker, view, "zoomTarget", down ? Math.min(1, back.zoom + 0.06) : back.zoom, DIP_DUR + 0.1, power1InOut);
     return this.choreo.run(items);
   }
 
