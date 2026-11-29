@@ -1,0 +1,109 @@
+/* Avatar layer. Anchors are moved with transforms by the layer's frame loop; everything inside is laid out relative
+ * to the anchor point (the head of the engine's pin). Two-class selectors beat the leaking `.landing button` rules. */
+.av-layer { position: absolute; inset: 0; pointer-events: none; font-family: var(--map-font-ui); color: var(--map-ink); }
+
+.av-layer .av-anchor { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; will-change: transform; }
+.av-layer .av-anchor.av-open { z-index: 100000 !important; }
+
+.av-layer .av-btn {
+  position: absolute; left: -22px; top: -58px;
+  width: 44px; height: 54px; padding: 0; margin: 0; min-height: 0;
+  display: block; border: 0; background: none; box-shadow: none; border-radius: 0;
+  cursor: pointer; color: inherit; font: inherit; -webkit-tap-highlight-color: transparent;
+}
+.av-layer .av-btn.av-btn:hover, .av-layer .av-btn.av-btn:active, .av-layer .av-btn.av-btn:focus { background: none; box-shadow: none; transform: none; filter: none; }
+.av-layer .av-btn:focus-visible { outline: none; }
+.av-layer .av-btn:focus-visible .av-face { outline: 3px solid var(--map-accent); outline-offset: 2px; }
+
+.av-layer .av-face {
+  position: absolute; left: -1px; top: -1px; width: 40px; height: 40px;
+  border-radius: 50%; overflow: hidden; background: var(--map-cream);
+  border: 3px solid var(--map-cream-2); box-shadow: var(--map-shadow-ctl);
+  box-sizing: content-box; transform-origin: 50% 100%;
+  transition: transform .12s ease;
+}
+.av-layer .av-btn:hover .av-face { transform: scale(1.08); }
+.av-layer .av-face-img, .av-layer .av-face-init { display: block; border-radius: 50%; object-fit: cover; }
+.av-layer .av-face-init { display: grid; place-items: center; color: #fff; font-weight: 700; letter-spacing: .02em; }
+.av-layer .av-you-ring .av-face { border-color: var(--map-accent); }
+
+.av-layer .av-tail {
+  position: absolute; left: 17px; top: 40px; width: 10px; height: 10px;
+  background: var(--map-cream-2); transform: rotate(45deg); border-radius: 0 0 3px 0;
+  box-shadow: 2px 2px 3px rgba(20, 30, 60, .2);
+}
+.av-layer .av-you-ring .av-tail { background: var(--map-accent); }
+
+.av-layer .av-you {
+  position: absolute; left: 50%; bottom: -4px; transform: translateX(-50%);
+  padding: 1px 6px; border-radius: 6px; white-space: nowrap;
+  background: var(--map-accent); color: var(--map-on-accent); font-size: 10px; font-weight: 700; line-height: 14px;
+  box-shadow: var(--map-shadow-ctl);
+}
+.av-layer .av-plus {
+  position: absolute; right: -6px; top: -4px; min-width: 20px; height: 20px; padding: 0 4px; box-sizing: border-box;
+  border-radius: 10px; white-space: nowrap; text-align: center;
+  background: var(--map-ink); color: var(--map-on-accent); font-size: 11px; font-weight: 700; line-height: 20px;
+  box-shadow: var(--map-shadow-ctl);
+}
+
+/* Bounce: a spring-like hop with squash and stretch, like the engine's own pin hop (stiffness 160, damping 9).
+ * Two names so a repeated click restarts the animation without remounting the picture. */
+@keyframes av-hop-a { 0% { transform: translateY(0) scale(1.1, .86); } 22% { transform: translateY(-26px) scale(.94, 1.08); } 48% { transform: translateY(0) scale(1.08, .9); } 66% { transform: translateY(-9px) scale(.98, 1.03); } 84% { transform: translateY(0) scale(1.02, .98); } 100% { transform: translateY(0) scale(1); } }
+@keyframes av-hop-b { 0% { transform: translateY(0) scale(1.1, .86); } 22% { transform: translateY(-26px) scale(.94, 1.08); } 48% { transform: translateY(0) scale(1.08, .9); } 66% { transform: translateY(-9px) scale(.98, 1.03); } 84% { transform: translateY(0) scale(1.02, .98); } 100% { transform: translateY(0) scale(1); } }
+.av-layer .av-face.av-bounce-a { animation: av-hop-a .7s cubic-bezier(.3, .6, .4, 1) both; }
+.av-layer .av-face.av-bounce-b { animation: av-hop-b .7s cubic-bezier(.3, .6, .4, 1) both; }
+.av-layer.av-reduced .av-face { animation: none !important; transition: none; }
+@media (prefers-reduced-motion: reduce) { .av-layer .av-face { animation: none !important; transition: none; } }
+
+/* Floating cards: centred above the pin, shifted back inside the screen by the frame loop (--shift). */
+.av-layer [data-av-float] {
+  position: absolute; left: 0; bottom: 64px; width: max-content; box-sizing: border-box;
+  transform: translateX(calc(-50% + var(--shift, 0px)));
+  background: var(--map-cream); border: 1px solid var(--map-rule); border-radius: var(--map-r-card);
+  box-shadow: var(--map-shadow); color: var(--map-ink); text-align: left;
+}
+.av-layer [data-av-float][data-flip="below"] { bottom: auto; top: 12px; }
+.av-layer .av-pop { pointer-events: none; max-width: min(260px, calc(100vw - 24px)); padding: 10px 12px; display: grid; gap: 2px; }
+.av-layer .av-pop-name, .av-layer .av-card-name { overflow-wrap: anywhere; font-size: 14px; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.av-layer .av-pop-count { font-size: 12px; color: var(--map-ink-2); margin-bottom: 4px; }
+.av-layer .av-muted { color: var(--map-ink-2); font-size: 12px; margin: 0; overflow-wrap: anywhere; }
+
+.av-layer .av-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; max-height: 148px; overflow-y: auto; }
+.av-layer .av-list li { display: flex; align-items: flex-start; gap: 6px; font-size: 12.5px; line-height: 1.3; }
+.av-layer .av-list li span { min-width: 0; overflow-wrap: anywhere; }
+.av-layer .av-glyph { flex: none; width: 14px; height: 14px; margin-top: 1px; color: var(--map-ok); }
+.av-layer .av-list-scroll { max-height: 110px; }
+
+.av-layer .av-card { pointer-events: auto; width: min(290px, calc(100vw - 24px)); padding: 12px 14px 14px; display: grid; gap: 8px; }
+.av-layer .av-card-head { display: flex; align-items: center; gap: 10px; }
+.av-layer .av-card-head .av-face-img, .av-layer .av-card-head .av-face-init { flex: none; }
+.av-layer .av-card-who { min-width: 0; flex: 1; display: grid; gap: 1px; }
+.av-layer .av-card .av-x {
+  flex: none; align-self: flex-start; width: 28px; height: 28px; min-height: 0; padding: 0; margin: -4px -6px 0 0;
+  border: 0; border-radius: 8px; background: transparent; color: var(--map-ink-2); font-size: 20px; line-height: 1; cursor: pointer;
+}
+.av-layer .av-card .av-x.av-x:hover { background: var(--map-track); color: var(--map-ink); }
+.av-layer .av-card .av-x:focus-visible, .av-layer .av-card .av-go:focus-visible, .av-layer .av-row:focus-visible { outline: 3px solid var(--map-accent); outline-offset: 2px; }
+.av-layer .av-pct { margin: 0; font-size: 13px; }
+.av-layer .av-pct strong { font-size: 18px; }
+.av-layer .av-bar { height: 8px; border-radius: 4px; background: var(--map-track); overflow: hidden; }
+.av-layer .av-bar span { display: block; height: 100%; background: var(--map-ok); border-radius: 4px; }
+.av-layer .av-last { margin: 0; font-size: 13px; line-height: 1.35; overflow-wrap: anywhere; }
+.av-layer .av-sub { margin: 2px 0 0; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--map-ink-2); }
+.av-layer .av-card .av-go {
+  min-height: 36px; padding: 6px 12px; border: 0; border-radius: var(--map-r-ctl);
+  background: var(--map-accent); color: var(--map-on-accent); font: 600 13px var(--map-font-ui); cursor: pointer; box-shadow: none;
+}
+.av-layer .av-card .av-go.av-go:hover { background: var(--map-accent); filter: brightness(1.08); }
+
+.av-layer .av-fan { pointer-events: auto; width: min(240px, calc(100vw - 24px)); padding: 6px; display: grid; gap: 2px; max-height: 240px; overflow-y: auto; }
+.av-layer .av-row {
+  display: flex; align-items: center; gap: 8px; width: 100%; min-height: 36px; padding: 4px 6px; margin: 0;
+  border: 0; border-radius: 8px; background: transparent; color: var(--map-ink); font: 13px var(--map-font-ui); text-align: left; cursor: pointer;
+}
+.av-layer .av-row.av-row:hover { background: var(--map-track); }
+.av-layer .av-row .av-face-img, .av-layer .av-row .av-face-init { flex: none; border: 2px solid var(--map-cream-2); box-sizing: border-box; }
+.av-layer .av-row.av-you-ring .av-face-img, .av-layer .av-row.av-you-ring .av-face-init { border-color: var(--map-accent); }
+.av-layer .av-row-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.av-layer .av-row-n { flex: none; color: var(--map-ink-2); font-size: 12px; font-variant-numeric: tabular-nums; }
