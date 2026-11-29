@@ -8,6 +8,7 @@ Owner: Codex
 - Files: `docs/judge-pitch/index.html`, `docs/judge-pitch/README.md`, `docs/judge-pitch/assets/`, `docs/worklog.md`.
 - Checks: parsed the HTML (six slides, 180 seconds, four image placements with valid local sources and alt text); checked the 335-word speaker script, inline JavaScript syntax, and Git whitespace. Browser visual review was unavailable because the local-file preview was blocked by browser URL policy. Open: verify the end-to-end roadmap features before presenting this future-state script as completed functionality.
 - Follow-up: reduced the cover image to at most 820 px wide on desktop and 86% of the viewport on mobile, with a lower placement to separate it from the opening text and avoid enlarging the screenshot. Rechecked CSS values and Git whitespace; visual review remains open.
+- Follow-up: reframed the island as a course that grows as new lecture material arrives throughout the term. The AI proposes source-backed changes, and group review precedes publication. Rewrote the question-answering slide to show keyword and embedding search, graph and source traversal, and cited answers with uncertainty. Rechecked six slides, 180 seconds, 355 speaker words, JavaScript syntax, removal of the old upload label, and Git whitespace.
 
 ## 2026-11-29 — Run CI without feature PR deployments
 
