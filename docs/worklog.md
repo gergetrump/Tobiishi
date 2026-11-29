@@ -1,5 +1,14 @@
 # Work log
 
+## 2026-11-29 — Local MCP server prototype (read, upload, download, update, adapt to me)
+
+Owner: Klaus (branch `feature/mcp-prototype`, from `origin/testing`, worktree `Tobiishi-wt-mcp`)
+
+- New `mcp/` package: stdio MCP server (official Python SDK 2.3) with 22 tools over the existing REST API: graph read/search/export, PDF upload and download, proposal-batch edit/publish/reject, personal documents (profile, learning personality, personal graph), the course research AI and lesson tutor, and `adapt_to_me` (tool and prompt) which bundles the learner's documents with the cited item for the client's own model. No backend change.
+- Safety: PDF-only uploads (magic bytes, 50 MiB), writes confined to `TOBIISHI_MCP_DIR`, publish/reject marked destructive, revision conflicts surfaced.
+- Checks: 7 pytest tests with a mocked backend pass; server started over real stdio and listed 22 tools; missing-token error reaches the model. Not run against the live testing site (needs a signed-in token).
+- Open decisions: how members sign in (pasted token vs SRP login command vs the remote OAuth endpoint in `backend/MCP.md`), and whether write tools should ever be exposed remotely.
+
 ## 2026-11-29 — Frontend fixes from live QA
 
 Owner: Klaus (`feature/hexint-qafix`)
