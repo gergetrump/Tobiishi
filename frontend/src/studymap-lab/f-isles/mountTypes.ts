@@ -99,4 +99,9 @@ export interface MountOptions {
    * the map at once either way.
    */
   entrance?: "reveal" | "rise";
+  /**
+   * Cancel a mount that is still building: everything built so far is freed at once (renderer, canvas, frame loop)
+   * and the promise rejects with an AbortError. No effect once the promise has resolved; use `destroy()` then.
+   */
+  signal?: AbortSignal;
 }

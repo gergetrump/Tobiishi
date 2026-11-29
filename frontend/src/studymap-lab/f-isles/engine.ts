@@ -43,6 +43,8 @@ const DIP_DUR = 0.5;
 const MIST_CLEAR = 1.1;
 const MIST_STEP = 0.1;
 
+const abortError = () => new DOMException("Map mount aborted", "AbortError");
+
 const frame = () => new Promise<void>((r) => requestAnimationFrame(() => r()));
 
 /** Where new island meshes are drawn while their shaders are prepared (far outside the camera's range). */
@@ -107,13 +109,36 @@ export class Engine {
   private canvas!: HTMLCanvasElement;
   private restorePosition: string | null = null;
   private cleanups: (() => void)[] = [];
+  /** The shader compile of the build while it runs (see `destroy`). */
+  private compiling: Promise<unknown> | null = null;
 
   private constructor(readonly host: HTMLElement, readonly map: MapData, public pieces: IslandPiece[], readonly options: EngineOptions) {}
 
-  static async create(host: HTMLElement, map: MapData, pieces: IslandPiece[], options: EngineOptions): Promise<Engine> {
+  /**
+   * Build the engine inside `host`. Aborting `signal` while it builds destroys everything built so far and rejects
+   * with an AbortError; a build that fails otherwise is destroyed too before the error is rethrown.
+   */
+  static async create(host: HTMLElement, map: MapData, pieces: IslandPiece[], options: EngineOptions, signal?: AbortSignal): Promise<Engine> {
+    if (signal?.aborted) throw abortError();
     const engine = new Engine(host, map, pieces, options);
-    await engine.build();
-    return engine;
+    const onAbort = () => engine.destroy();
+    signal?.addEventListener("abort", onAbort, { once: true });
+    try {
+      await engine.build();
+      if (engine.destroyed) throw abortError();
+      return engine;
+    } catch (e) {
+      const aborted = engine.destroyed;
+      engine.destroy();
+      throw aborted ? abortError() : e;
+    } finally {
+      signal?.removeEventListener("abort", onAbort);
+    }
+  }
+
+  /** Throws when the engine was destroyed during an await of the build. */
+  private alive() {
+    if (this.destroyed) throw abortError();
   }
 
   private async build() {
@@ -126,7 +151,10 @@ export class Engine {
     const canvas = this.canvas = document.createElement("canvas");
     canvas.style.cssText = "display:block;width:100%;height:100%;touch-action:none";
     host.append(canvas);
-    const ctx = this.ctx = await Ctx.create(canvas, host);
+    const ctx = await Ctx.create(canvas, host);
+    // destroyed while the renderer started: nothing else holds this context yet
+    if (this.destroyed) { ctx.destroy(); throw abortError(); }
+    this.ctx = ctx;
 
     // Show the loading ring first: it needs only the camera, which the view places.
     this.setMist();
@@ -136,6 +164,7 @@ export class Engine {
     ctx.lighting.update();
     const intro = new Intro(ctx);
     await frame();
+    this.alive();
 
     sharePieceState(map, pieces); // buildings read progress and unlocks while they are built
     const hidden: THREE.Object3D[] = [];
@@ -148,6 +177,7 @@ export class Engine {
       hide();
       intro.set(r.value * 0.5);
       await frame();
+      this.alive();
     }
     this.world = world;
     world.liftStore.instant = options.reducedMotion;
@@ -163,9 +193,11 @@ export class Engine {
       hide();
       intro.set(0.5 + (0.15 * ++n) / world.islands.size);
       await frame();
+      this.alive();
     }
     this.grass = new Grass(ctx, { map, lift: world.liftStore, land: world.land, view });
     await loadMarkerFont();
+    this.alive();
     const ui = this.ui = new Ui(ctx, world, { host, keyboard: options.keyboard, controls: options.controls, mute: options.audio, card: options.levelCard });
     this.pins = new Pins(ctx, world);
     this.pins.instant = options.reducedMotion;
@@ -173,6 +205,7 @@ export class Engine {
     hide();
     intro.set(0.7);
     await frame();
+    this.alive();
     if (map.ships.length) {
       const ships = this.ships = new Ships(ctx, world);
       world.picking.ships = ships;
@@ -189,6 +222,7 @@ export class Engine {
     hide();
     intro.set(0.85);
     await frame();
+    this.alive();
 
     // Rising entrance: every tile starts under the sea with nothing grown, and the sea shows no coast yet
     const rise = options.entrance === "rise" && !options.reducedMotion;
@@ -202,6 +236,7 @@ export class Engine {
 
     // Compile every shader in parallel (with a camera that sees the hidden layer), then show the scene
     await this.compile();
+    this.alive();
     for (const o of hidden) o.layers.set(0);
     // Shadows only pay off up close; far out the fog and the small size hide them
     ctx.ticker.events.on("tick", () => { ctx.lighting.light.castShadow = view.zoom < 0.95; }, 14);
@@ -408,8 +443,9 @@ export class Engine {
     };
     for (const c of this.ctx.scene.children) walk(c, false);
     try {
-      await this.ctx.renderer.compileAsync(this.ctx.scene, camera);
+      await (this.compiling = this.ctx.renderer.compileAsync(this.ctx.scene, camera));
     } finally {
+      this.compiling = null;
       for (const [o, mask] of shown) {
         o.layers.mask = mask;
         if (o.userData.__compileHidden) { o.visible = false; delete o.userData.__compileHidden; }
@@ -582,6 +618,18 @@ export class Engine {
   destroy() {
     if (this.destroyed) return;
     this.destroyed = true;
+    if (this.compiling) {
+      // Freeing the renderer under a running compileAsync makes three log failed pipelines: stop drawing and take the
+      // canvas away now, free the rest once the compile has settled
+      this.ctx.renderer.setAnimationLoop(null);
+      this.canvas.remove();
+      void this.compiling.then(() => this.release(), () => this.release());
+      return;
+    }
+    this.release();
+  }
+
+  private release() {
     for (const fn of this.cleanups) fn();
     this.cleanups = [];
     for (const fn of [...this.live]) fn();

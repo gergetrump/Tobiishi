@@ -96,7 +96,7 @@ export async function mountWithEngine(el: HTMLElement, input: MapInput, opts: En
     levelCard: opts.levelCard ?? true,
     reducedMotion,
     entrance: opts.entrance ?? "reveal",
-  });
+  }, opts.signal);
   const { view, ui, pins } = engine;
   const { picking, liftStore } = engine.world;
   let signature = markerSignature(input);
