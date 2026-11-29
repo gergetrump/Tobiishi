@@ -1,5 +1,15 @@
 # Work log
 
+## 2026-11-29 — Study-book reader layout (rail, progress, formula hover)
+
+Owner: Klaus (`feature/hexint-studybook-layout`)
+
+- `LessonReader` is wired to the glow, reading-progress line and island tile (`docs/studybook-wiring.md`); the Back bar and the floating minimap button are gone, `.lesson-bar` / `.lesson-back` CSS is retired.
+- New layout: outline rail and panel (`StudyBookShell.tsx`, `OutlineRail.tsx`: docked from 1100 px, number rail with `[`, overlay panel from 801 px, drawer with focus trap up to 800 px), reading column with the margin column on the right, `useReadingProgress.ts` (read, current, percent; `localStorage`), shared formula hover card (`FormulaHover.tsx`, symbol marker in `LessonMath.tsx`). Details and the contract for the callout/quiz restyle: `docs/studybook-layout.md`.
+- Mock lesson with symbol-keyed glossary entries (topic "Series") appended to `mockApi.ts`.
+- Checks: strict `tsc` (only the known `isEvalSupported` error), `npm run build`, no mock markers in `dist`; headless Chrome with `?mock=1` at 1280, 900 and 390 px in light and dark: rail collapsed and expanded, drawer, scroll-spy, progress after reload, hover card above and below, Escape layering, keyboard walk, reduced motion, 0 / 60 sections, old-format lesson, axe audit.
+- Open: formula symbols sit inside KaTeX's `aria-hidden` copy (axe: needs manual review), so a live region repeats the card text; the quiz does not yet emit `lesson-quiz-progress` (a DOM heuristic stands in); the real Cognito user id for the per-user key was not exercised (`anon` in the mock).
+
 ## 2026-11-29 — Frontend fixes from live QA
 
 Owner: Klaus (`feature/hexint-qafix`)

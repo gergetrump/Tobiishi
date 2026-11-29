@@ -16,7 +16,7 @@
 .studybook .level-view { padding-inline: clamp(1rem, 3vw, 3rem); }
 .studybook .level-spread { max-width: 80rem; }
 .studybook .level-reading,
-.studybook .level-reading:has(.lesson-tutor-row) { max-width: calc(var(--sb-prose) + var(--sb-margin) + 2.5rem); margin-inline: 0 auto; }
+.studybook .level-reading:has(.lesson-tutor-row) { max-width: calc(var(--sb-prose) + var(--sb-margin) + 2.5rem); margin-inline: auto; }
 .studybook .level-reading > :where(h1, .section-label),
 .studybook .source-lesson > :where(.lesson-intro, .lesson-goal, .lesson-formulas-anchor, .lesson-questions-anchor, .insight-error, [role="alert"]),
 .studybook .lesson-block > :where(:not(.lesson-tutor-row)) { max-width: var(--sb-prose); }
@@ -128,16 +128,16 @@
 .sb-panel .sb-rc-f .lesson-equation { overflow-x: auto; }
 
 /* Edge handle: straddles the right edge of the rail or panel. */
+.sb-edge { position: fixed; z-index: 10; top: calc(50% - 20px); left: calc(var(--sb-rail-w) - 9px); transition: left .25s cubic-bezier(.22, .8, .24, 1), color .15s; }
 .studybook.studybook .sb-edge,
 .studybook.studybook .sb-edge:hover:not(:disabled) {
-  position: fixed; z-index: 10; top: calc(50% - 20px); left: calc(var(--sb-rail-w) - 9px); width: 18px; min-height: 40px; height: 40px; padding: 0;
+  width: 18px; min-height: 40px; height: 40px; padding: 0;
   display: grid; place-items: center; border: 1px solid var(--sb-rule); border-radius: 9px;
   background: var(--glass-fill-strong); color: var(--sb-ink-2); cursor: pointer;
-  transition: left .25s cubic-bezier(.22, .8, .24, 1), color .15s;
 }
 .studybook.studybook .sb-edge:hover:not(:disabled), .studybook.studybook .sb-edge:focus-visible { color: var(--sb-ink); background: var(--glass-hover); }
 .sb-edge svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; transform: rotate(180deg); transition: transform .25s; }
-.sb-shell[data-docked] .sb-edge, .sb-shell[data-overlay] .sb-edge { left: calc(var(--sb-panel-w) - 9px); }
+.studybook .sb-shell[data-docked] .sb-edge, .studybook .sb-shell[data-overlay] .sb-edge { left: calc(var(--sb-panel-w) - 9px); }
 .sb-shell[data-docked] .sb-edge svg, .sb-shell[data-overlay] .sb-edge svg { transform: none; }
 
 .sb-scrim { position: fixed; z-index: 8; inset: 0; background: color-mix(in srgb, #0b0f1e 38%, transparent); }

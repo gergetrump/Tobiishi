@@ -1,4 +1,4 @@
-import { useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import { LessonMath, MathText, plainMathLabel } from "./LessonMath";
 
 export type OutlineState = "done" | "current" | "later";
@@ -34,6 +34,15 @@ function Mark({ read }: { read: boolean }) {
  * The lesson outline of the study-book reader: a rail of section numbers (always in the DOM, hidden when the panel is
  * docked) and the outline panel (title, progress, sections, key formulas, footer). Layout state lives in StudyBookShell.
  */
+/** Scrolls `container` just enough to show `element`, without touching any other scroller. */
+function keepVisible(container: HTMLElement | null, element: Element | null) {
+  if (!container || !element) return;
+  const box = container.getBoundingClientRect();
+  const item = element.getBoundingClientRect();
+  if (item.top < box.top + 8) container.scrollTop += item.top - box.top - 8;
+  else if (item.bottom > box.bottom - 8) container.scrollTop += item.bottom - box.bottom + 8;
+}
+
 export default function OutlineRail({ title, goalMinutes, entries, percent, formulas, formulasId, onGo, footer, panelOpen, overlay, onClose, panelRef }: {
   title: string;
   goalMinutes?: number;
@@ -60,6 +69,15 @@ export default function OutlineRail({ title, goalMinutes, entries, percent, form
   const railCount = entries.length + (hasFormulas ? 1 : 0);
   const [roving, setRoving] = useState<number>();
   const tabStop = Math.min(roving ?? currentIndex + (hasFormulas ? 1 : 0), Math.max(0, railCount - 1));
+
+  const rail = useRef<HTMLElement>(null);
+  const currentKey = entries[currentIndex]?.key;
+  // The current section stays in view in the rail and in the panel while the page scrolls.
+  useEffect(() => {
+    if (!currentKey) return;
+    keepVisible(rail.current, rail.current?.querySelector('[aria-current="location"]') ?? null);
+    keepVisible(panelRef.current, panelRef.current?.querySelector('[aria-current="location"]') ?? null);
+  }, [currentKey, panelOpen, panelRef]);
 
   function showCard(item: Hover, button: HTMLElement) {
     window.clearTimeout(hideTimer.current);
@@ -90,7 +108,7 @@ export default function OutlineRail({ title, goalMinutes, entries, percent, form
 
   return (
     <>
-      <nav className="sb-rail" aria-label="Lesson sections" onKeyDown={railKeys} data-hidden={panelOpen && !overlay ? "" : undefined}>
+      <nav className="sb-rail" ref={rail} aria-label="Lesson sections" onKeyDown={railKeys} data-hidden={panelOpen && !overlay ? "" : undefined}>
         {hasFormulas && (
           <button type="button" className="sb-rnum sb-rnum-f" ref={node => { if (node) railButtons.current[0] = node; }}
             tabIndex={tabStop === 0 ? 0 : -1} aria-label="Key formulas"
@@ -140,7 +158,7 @@ export default function OutlineRail({ title, goalMinutes, entries, percent, form
         inert={!panelOpen}>
         <div className="sb-panel-head">
           <p className="sb-title">{title}</p>
-          <span className="sb-pct" aria-label={`${percent} percent read`}>{percent}%</span>
+          <span className="sb-pct">{percent}%<span className="sb-sr"> read</span></span>
           {overlay && <button type="button" className="sb-close" aria-label="Close outline" onClick={onClose}>
             <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg>
           </button>}
