@@ -340,9 +340,9 @@ export class LevelMarkers {
     ring.visible = false;
     this.root.add(ring);
 
-    // Glow (additive, no depth test): measured from the filled part only, so it wraps around the leading end,
-    // fades out smoothly and bleeds past the house edge instead of being clipped by it
-    const glowMaterial = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending });
+    // Glow (additive, depth-tested so houses block it): measured from the filled part only, so it wraps around
+    // the leading end and fades out smoothly
+    const glowMaterial = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, depthTest: true, blending: THREE.AdditiveBlending });
     glowMaterial.outputNode = Fn(() => {
       const { p, s } = arcCoords();
       const fill = u.fill.toVar();
