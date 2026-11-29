@@ -345,3 +345,10 @@ Owner: Codex
 
 - The signed-in map uses the existing study group list to draw temporary island buttons. An empty map shows a centered prompt that opens the create or join form. The join form accepts the code from an invite link or the full link.
 - Node 22 frontend build and Git whitespace checks passed. The interactive map widget and signed-in browser verification remain open.
+
+## 2026-11-29 — Keep the map behind workspace panels
+
+Owner: Codex
+
+- Kept the signed-in map mounted at the root URL. Profile, study groups, and group tools open over the map with a return control. The covered map remains visible and is excluded from keyboard interaction while a panel is open.
+- Node 22 frontend build and Git whitespace checks passed. Signed-in visual review remains open.

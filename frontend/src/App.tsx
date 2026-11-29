@@ -78,6 +78,7 @@ function Workspace({ subject, claims, inviteToken, clearInvite, busy, onSignOut 
   const hasInvite = Boolean(inviteToken) || new URLSearchParams(location.search).has("invite");
   const [view, setView] = useState<"map" | "profile" | "groups">(hasInvite ? "groups" : "map");
   const menu = useRef<HTMLDetailsElement>(null);
+  const mapNav = useRef<HTMLButtonElement>(null);
   const visibleView = profileComplete ? view : "profile";
 
   useEffect(() => {
@@ -89,13 +90,18 @@ function Workspace({ subject, claims, inviteToken, clearInvite, busy, onSignOut 
     setView(next);
   }
 
+  function closePanel() {
+    navigate("map");
+    mapNav.current?.focus();
+  }
+
   return (
     <>
       <header className="brand workspace-header">
         <span className="wordmark"><span className="brand-mark" aria-hidden="true" />Tobiishi</span>
         {profileComplete && (
           <nav className="workspace-nav" aria-label="Workspace">
-            <button type="button" aria-pressed={visibleView === "map"} onClick={() => navigate("map")}>Study map</button>
+            <button ref={mapNav} type="button" aria-pressed={visibleView === "map"} onClick={() => navigate("map")}>Study map</button>
             <button type="button" aria-pressed={visibleView === "groups"} onClick={() => navigate("groups")}>Study groups</button>
           </nav>
         )}
@@ -118,19 +124,23 @@ function Workspace({ subject, claims, inviteToken, clearInvite, busy, onSignOut 
           </div>
         </details>
       </header>
-      <div className={visibleView === "map" ? "map-layout" : "landing-layout"}>
-        <div className="workspace-panel" hidden={visibleView !== "profile"}>
-          <AccountDetails claims={claims} />
-          <Profile onLoad={(complete, photo) => {
-            setProfileComplete(complete);
-            setPicture(photo);
-          }} hasInvite={hasInvite} />
+      <div className="map-layout">
+        <div className="workspace-overlay" hidden={visibleView !== "profile"}>
+          <div className="workspace-panel" role="region" aria-label="Your profile">
+            {profileComplete && <div className="panel-controls">
+              <button type="button" onClick={closePanel}>Back to map</button>
+            </div>}
+            <AccountDetails claims={claims} />
+            <Profile onLoad={(complete, photo) => {
+              setProfileComplete(complete);
+              setPicture(photo);
+            }} hasInvite={hasInvite} />
+          </div>
         </div>
         {profileComplete && (
-          <div className={visibleView === "map" ? undefined : "workspace-panel"} hidden={visibleView === "profile"}>
-            <Groups subject={subject} inviteToken={inviteToken} clearInvite={clearInvite}
-              showMap={visibleView === "map"} openGroups={() => navigate("groups")} />
-          </div>
+          <Groups subject={subject} inviteToken={inviteToken} clearInvite={clearInvite}
+            mapActive={visibleView === "map"} groupsOpen={visibleView === "groups"}
+            openGroups={() => navigate("groups")} closeGroups={closePanel} />
         )}
       </div>
     </>
