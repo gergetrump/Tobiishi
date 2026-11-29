@@ -46,6 +46,7 @@ const placeCard = () => {
   Object.assign(card.style, { left: `${box.left + r.x}px`, top: `${box.top + r.y}px`, width: `${r.width}px`, maxHeight: `${r.height}px` });
 };
 addEventListener("resize", placeCard);
+new ResizeObserver(placeCard).observe(host);
 
 async function mount() {
   const labels = q.get("long") ? { login: "Log in with your university account", signup: "Sign up for a brand new study group" } : undefined;

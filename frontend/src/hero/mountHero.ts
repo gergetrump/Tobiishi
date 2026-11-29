@@ -406,7 +406,7 @@ export async function mountHero(el: HTMLElement, opts: HeroOptions = {}): Promis
       const { w: W, h: H } = size();
       const f = formArea();
       // a margin of sea around the island leaves room for the background islands
-      if (W < NARROW) return { x: 28, y: 20, width: W - 56, height: Math.max(60, f.y - 40) };
+      if (W < NARROW) return { x: W * 0.14, y: 24, width: W * 0.72, height: Math.max(60, f.y - 48) };
       const width = Math.max(60, f.x - 56);
       return { x: 24 + width * 0.1, y: H * 0.14, width: width * 0.8, height: H * 0.72 };
     };
@@ -635,7 +635,7 @@ export async function mountHero(el: HTMLElement, opts: HeroOptions = {}): Promis
         void wait(1.6).then(() => { if (token === run) useField(target); });
       }
       if (reduced) await fade(1);
-      await wait(Math.max(end, 2.1));
+      await wait(reduced ? 0 : Math.max(end, 2.1));
       if (destroyed) return;
       state = "grown";
       emit({ type: "grown", target });
