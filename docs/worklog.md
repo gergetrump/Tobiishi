@@ -395,3 +395,4 @@ Owner: Codex
 - Added PostgreSQL migration 009 and group-scoped progress routes. Completion writes affect only the signed-in member and are idempotent. Removed topics are excluded from badges and map positions.
 - The map shows each member at their latest completed topic or in the arrival area. Selecting an avatar fetches current progress and shows a slot for every configured topic. The interim level screen supports manual completion until assessments are integrated.
 - Node 22 build and all 62 backend tests passed, including membership, idempotency, and topic removal checks. Testing infrastructure plans are reviewed separately before apply.
+- Testing and production Terraform validation passed. Testing rollout is pending because the migration plan also creates worker IAM resources from the separate graph rollout. No plan was applied.
