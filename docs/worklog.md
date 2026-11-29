@@ -19,6 +19,7 @@ Owner: Codex
 - The 58-page preview job advanced to page 29 but failed on a later item validation error at page 30. The user narrowed this live acceptance check to the first 14 slides. Created and uploaded a 14-page copy outside the repository. That job committed 11 pages but exhausted its three automatic attempts on page 12 with a safe `ValueError` category. Its batch remains `generating`, and nothing was published.
 - Open: diagnose the page-12 failure if continuing PDF validation, then review the 14-page batch's classifications and citations, publish appropriate items, and verify the graph. PR #11 remains open; the live upload-to-graph acceptance check has not passed.
 - The preview's collapsed item display omitted proposal fields needed for human review. Added a full batch JSON viewer and download using the existing authenticated batch response, including item IDs, kinds, actions, citations, links, and notices. File: `frontend/src/features/knowledge/GraphPreview.tsx`. Frontend Vite build and Git whitespace check passed. The batch remains unpublished.
+- PR #11's preview build and isolated deployment passed for `00e6dd5`. Downloaded and parsed both complete saved batch responses outside the repository: the 14-page excerpt has 8 item proposals and no links; the original upload has 32 item proposals and 9 links. Both batches remain unpublished.
 
 ## 2026-11-28 — Validate the live PDF-to-graph path
 
