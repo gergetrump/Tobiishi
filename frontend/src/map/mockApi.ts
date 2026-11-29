@@ -150,9 +150,10 @@ function publicCatalog(): Array<{ island: MockIsland; description: string | null
 /** A lesson using every optional field of the richer shape (lesson/2), about a made-up topic. */
 function richMockLesson(): TopicLesson {
   return {
-    summary: "Sorting networks compare fixed pairs of wires, so the comparisons never depend on the data. This is sample content from the offline mock.",
+    summary: "Sorting networks compare fixed pairs of wires, so the comparisons never depend on the data, and \\(n\\) wires need \\(O(n \\log^2 n)\\) comparators. This is sample content from the offline mock.",
     goalMinutes: 12,
     keyFormulas: [
+      "\\text{very long formula label}: \\; a_1 + a_2 + a_3 + a_4 + a_5 + a_6 + a_7 + a_8 + a_9 + a_{10} + a_{11} + a_{12} = S",
       "C(n) \\le n\\lceil \\log_2 n \\rceil^{2}",
       "D(2^k) = \\frac{k(k+1)}{2}",
       "\\text{sorted} \\iff \\forall\\, i<j:\\; y_i \\le y_j \\text{ for every input from } \\{0,1\\}^n",
@@ -187,11 +188,24 @@ function richMockLesson(): TopicLesson {
         callouts: [
           { kind: "example", body: "For n = 8 the formula gives 8 \\cdot 3 \\cdot 4 / 4 = 24 comparators, and the depth is \\(3 \\cdot 4 / 2 = 6\\) layers." },
         ] },
+      { title: "Where \\((\\hat y-y)x\\) comes from, and text patterns", pages: "6",
+        body: "Match a word with `\\bthe\\b`, a capital at the start with `^[A-Z]`, and a whole line with `^the$`. The price $5 and the cost $7 are plain text, not math. Math such as \\(x^2\\) still renders, and a broken fragment like \\(\\frac{1}{\\) stays readable.\n\nSteps in order:\n1. Read the input\n2. Compare the pairs\n3. Write the output\n\nThings to remember:\n- fixed wiring\n- no data-dependent branches\n• a comparator is a gate",
+        gist: "Use `code` for patterns and \\(x\\) for math.\n- first point\n- second point",
+        why: "Plain lists work here too:\n- they stay short\n- they stay readable",
+        takeaway: "Backticks mean code, backslash-parenthesis means math.",
+        callouts: [
+          { kind: "example", title: "Worked example", body: "Match `^the$` against the line the.\n- it matches\n- the dollar sign is literal" },
+          { kind: "trap", title: "Trap", body: "A `$` alone never starts math." },
+          { kind: "steps", title: "Steps", body: "Write down the pattern\nTest it on one line\nTest it on an empty line" },
+          { kind: "deeper", title: "Go deeper (optional): anchors", body: "Anchors match positions, not characters.\n\nSo `^` and `$` have zero width." },
+        ] },
     ],
     questions: [
       { id: "r1", kind: "num", prompt: "How many layers does a sorting network built this way have for n = 16 wires? Use \\(D(2^k) = k(k+1)/2\\).", answer: 10, tol: 0.01, unit: "layers",
         hints: ["Write n as a power of two first.", "Here k = 4.", "Substitute k = 4 into k(k+1)/2."],
         explanation: "With k = 4 we get 4 \\cdot 5 / 2 = 10 layers." },
+      { id: "r5", kind: "num", prompt: "What is half of one, as a number or a fraction a/b?\nLines of the prompt\nkeep going on and on so that this question needs several lines to read.", answer: 0.5, tol: 0.001,
+        hints: ["Think of splitting one into two equal parts.", "Write it as 1/2 or 0.5."], explanation: "Half of one is 1/2 = 0.5.\n- also 0,5 with a comma" },
       { id: "r2", kind: "num", prompt: "A network has 24 comparators and 6 layers. What is the average number of comparators per layer?", answer: 4, tol: 0.5, unit: "comparators",
         explanation: "24 / 6 = 4." },
       { id: "r3", prompt: "Which statement is the zero-one principle?", options: ["Networks with zero depth are sorted", "A network that sorts all 0-1 inputs sorts all inputs", "Comparators may only compare zeros", "Only n! inputs need testing"], correctIndex: 1,
@@ -275,6 +289,7 @@ export function createMockMapApi(options: MockMapApiOptions = {}): MapApi & { re
   let state = load(storage, reset, newUser);
   const listeners = new Set<(input: MapInput) => void>();
 
+  let listFlaked = false;
   const wait = (ms = latencyMs) => new Promise<void>(resolve => setTimeout(resolve, ms));
   const newId = (prefix: string) => `mock-${prefix}-${Date.now().toString(36)}-${state.nextId++}`;
 
@@ -502,6 +517,9 @@ export function createMockMapApi(options: MockMapApiOptions = {}): MapApi & { re
 
     async listGroups() {
       await wait();
+      // `?mockGroups=flaky`: the first read of the group list made by the Settings page fails once, like a throttled
+      // request (Settings must retry instead of showing "no groups").
+      if (!listFlaked && new URLSearchParams(location.search).get("mockGroups") === "flaky" && document.querySelector(".shell-settings")) { listFlaked = true; throw new Error("The request failed."); }
       return state.islands.map(toGroup);
     },
 

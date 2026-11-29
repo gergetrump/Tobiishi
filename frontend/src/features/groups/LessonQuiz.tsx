@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import type { NumQuestion, QuizQuestion } from "./GroupConfiguration";
-import { MathText, plainMathLabel } from "./LessonMath";
+import { MathText, RichText, plainMathLabel } from "./LessonMath";
 
 const attemptSize = 3;
 const defaultTolerance = 0.01;
@@ -11,10 +11,26 @@ function optionLabel(option: string, index: number) {
   return `Option ${String.fromCharCode(65 + index)}${text ? `: ${text}` : ""}`;
 }
 
-function parseNumber(text: string | undefined) {
-  if (text === undefined || !text.trim()) return NaN;
-  return Number(text.trim().replace(",", "."));
+const decimalPattern = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i;
+
+function parseDecimal(text: string) {
+  const cleaned = text.trim().replace(/\u2212/g, "-");
+  // A single comma is a decimal comma ("0,5"); no thousands separators are supported.
+  const normalised = /^[^.,]*,[^.,]*$/.test(cleaned) ? cleaned.replace(",", ".") : cleaned;
+  return decimalPattern.test(normalised) ? Number(normalised) : NaN;
 }
+
+/** Parses "0.5", ".5", "0,5", "1e-3", "-3/4" and "1/2". NaN for anything else (including a zero denominator). */
+export function parseNumber(text: string | undefined) {
+  if (text === undefined || !text.trim()) return NaN;
+  const parts = text.split("/");
+  if (parts.length > 2) return NaN;
+  if (parts.length === 1) return parseDecimal(parts[0]);
+  const value = parseDecimal(parts[0]) / parseDecimal(parts[1]);
+  return Number.isFinite(value) ? value : NaN;
+}
+
+const numberHelp = "Enter a number such as 0.5, 1/2 or -3/4.";
 
 function numCorrect(question: NumQuestion, text: string | undefined) {
   const value = parseNumber(text);
@@ -27,6 +43,8 @@ export default function LessonQuiz({ questions }: { questions: QuizQuestion[] })
   const [typed, setTyped] = useState<Record<string, string>>({});
   /** The number last verified with "Check" for each numeric question. */
   const [verified, setVerified] = useState<Record<string, string>>({});
+  /** Numeric fields the reader has left once (or tried to check): only then does a malformed entry get a message. */
+  const [touched, setTouched] = useState<Record<string, boolean>>({});
   const [hintsShown, setHintsShown] = useState<Record<string, number>>({});
   const [score, setScore] = useState<number>();
   const count = Math.min(attemptSize, questions.length);
@@ -54,14 +72,17 @@ export default function LessonQuiz({ questions }: { questions: QuizQuestion[] })
           const shown = Math.min(hintsShown[question.id] ?? 0, hints.length);
           const done = score !== undefined;
           const correct = isCorrect(question);
+          const invalid = question.kind === "num" && !done && touched[question.id] === true && Boolean(typed[question.id]?.trim()) && !answered(question);
           return (
             <fieldset key={`${attempt}-${question.id}`} disabled={done} aria-label={`Question ${index + 1}: ${plainMathLabel(question.prompt)}`}>
-              <legend>{index + 1}. <MathText text={question.prompt} /></legend>
+              <legend><span className="quiz-number">{index + 1}.</span> <RichText text={question.prompt} phrasing /></legend>
               {question.kind === "num" ? (
                 <>
                   <div className="quiz-num">
-                    <input type="number" step="any" inputMode="decimal" required value={typed[question.id] ?? ""}
+                    <input type="text" inputMode="decimal" autoComplete="off" spellCheck={false} required value={typed[question.id] ?? ""}
                       aria-label={`Answer to question ${index + 1}${question.unit ? ` in ${question.unit}` : ""}`}
+                      aria-invalid={invalid || undefined} aria-describedby={invalid ? `${question.id}-help` : undefined}
+                      onBlur={() => setTouched(previous => ({ ...previous, [question.id]: true }))}
                       onChange={event => setTyped(previous => ({ ...previous, [question.id]: event.target.value }))} />
                     {question.unit && <span className="quiz-unit" aria-hidden="true">{question.unit}</span>}
                     <button type="button" className="secondary quiz-num-check" disabled={done || !answered(question)}
@@ -69,6 +90,7 @@ export default function LessonQuiz({ questions }: { questions: QuizQuestion[] })
                       Check this answer
                     </button>
                   </div>
+                  {invalid && <p id={`${question.id}-help`} role="alert" className="quiz-wrong quiz-feedback">{numberHelp}</p>}
                   {!done && verified[question.id] !== undefined && verified[question.id] === typed[question.id] && (
                     <p role="status" className={numCorrect(question, verified[question.id]) ? "quiz-correct quiz-feedback" : "quiz-wrong quiz-feedback"}>
                       {numCorrect(question, verified[question.id]) ? "That matches." : "Not quite. Try again, or reveal a hint."}
@@ -87,7 +109,7 @@ export default function LessonQuiz({ questions }: { questions: QuizQuestion[] })
                   {shown > 0 && (
                     <ol aria-label={`Hints for question ${index + 1}`}>
                       {hints.slice(0, shown).map((hint, hintIndex) => (
-                        <li key={hintIndex}><strong>Hint {hintIndex + 1}/{hints.length}:</strong> <MathText text={hint} /></li>
+                        <li key={hintIndex}><strong>Hint {hintIndex + 1}/{hints.length}:</strong> <RichText text={hint} phrasing /></li>
                       ))}
                     </ol>
                   )}
@@ -110,8 +132,8 @@ export default function LessonQuiz({ questions }: { questions: QuizQuestion[] })
                         </>)
                       : !correct && question.wrong?.find(item => item.index === answers[question.id])?.msg
                         && <MathText text={`${question.wrong.find(item => item.index === answers[question.id])!.msg} `} />}
-                    {question.explanation && <MathText text={question.explanation} />}
                   </p>
+                  {question.explanation && <div className="quiz-explanation"><RichText text={question.explanation} /></div>}
                 </div>
               )}
             </fieldset>
@@ -127,6 +149,7 @@ export default function LessonQuiz({ questions }: { questions: QuizQuestion[] })
               setAnswers({});
               setTyped({});
               setVerified({});
+              setTouched({});
               setHintsShown({});
               setScore(undefined);
             }}>Try again</button>

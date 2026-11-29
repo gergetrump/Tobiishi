@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { api } from "../../api/client";
-import { LessonMath, MathText, type TextDecorator } from "./LessonMath";
+import { LessonMath, MathText, RichText, parseBlocks, plainMathLabel, type TextDecorator } from "./LessonMath";
 
 export type Insight = {
   id: string;
@@ -59,7 +59,7 @@ function AnnotatedText({ text, annotations, onOpen, decorate }: {
     pieces.push(<MathText key={`text-${offset}`} text={text.slice(offset, span.start)} decorate={decorate} />);
     pieces.push(
       <button type="button" key={span.note.id} className="annotation-highlight" data-tone={span.number % 3}
-        onClick={() => onOpen(span.note.id)} aria-label={`Open note ${span.number}: ${span.note.quote}`}>
+        onClick={() => onOpen(span.note.id)} aria-label={`Open note ${span.number}: ${plainMathLabel(span.note.quote)}`}>
         {span.note.quote}<sup>{span.number}</sup>
       </button>,
     );
@@ -100,9 +100,11 @@ export function LessonTutor({ section, body, takeaway = "", equation, notes, ask
         !container.contains(current.anchorNode) || !container.contains(current.focusNode)) return;
     const quote = current.toString().trim().slice(0, 800);
     if (!quote) return;
-    const selected = current.getRangeAt(0).getBoundingClientRect();
+    // The button sits just below the end of the selection (right-aligned to it), so it never covers selected words.
+    const rects = current.getRangeAt(0).getClientRects();
+    const end = rects.length ? rects[rects.length - 1] : current.getRangeAt(0).getBoundingClientRect();
     const bounds = container.getBoundingClientRect();
-    return { quote, top: selected.top - bounds.top, left: Math.max(0, Math.min(selected.left - bounds.left, bounds.width - 100)) };
+    return { quote, top: end.bottom - bounds.top + 6, left: Math.max(0, Math.min(end.right - bounds.left - 90, bounds.width - 100)) };
   }
 
   function openComposer(quote: string) {
@@ -152,8 +154,10 @@ export function LessonTutor({ section, body, takeaway = "", equation, notes, ask
 
   const equationQuote = equation ? `\\(${equation}\\)` : undefined;
   const equationNotes = annotations.filter(({ note }) => note.quote === equationQuote);
+  const bodyBlocks = parseBlocks(body);
+  const inBody = (quote: string) => bodyBlocks.some(block => (block.type === "p" ? [block.text] : block.items).some(text => text.includes(quote)));
   const sectionReferences = annotations.filter(({ note }) => note.quote !== equationQuote &&
-    (!note.quote || note.quote.includes("\\(") || (!body.includes(note.quote) && !takeaway.includes(note.quote))));
+    (!note.quote || note.quote.includes("\\(") || (!inBody(note.quote) && !takeaway.includes(note.quote))));
 
   return (
     <div className="lesson-tutor-row">
@@ -168,7 +172,7 @@ export function LessonTutor({ section, body, takeaway = "", equation, notes, ask
           event.preventDefault();
           openComposer(selected.quote);
         }}>
-        <p><AnnotatedText text={body} annotations={annotations} onOpen={openNote} decorate={decorate} /></p>
+        <RichText text={body} inline={value => <AnnotatedText text={value} annotations={annotations} onOpen={openNote} decorate={decorate} />} />
         {equation && (
           <div className={equationNotes.length ? "annotated-equation" : undefined}>
             <LessonMath latex={equation} display />
@@ -193,14 +197,14 @@ export function LessonTutor({ section, body, takeaway = "", equation, notes, ask
           </div>
         )}
         {selection && !busy && (
-          <button type="button" className="selection-ask" style={{ top: selection.top, left: selection.left }}
+          <button type="button" className="selection-ask" style={{ top: selection.top, left: selection.left, transform: "none" }}
             onPointerDown={event => event.preventDefault()} onClick={() => openComposer(selection.quote)}>
             Ask AI
           </button>
         )}
       </div>
       {(draft || notes.length > 0) && (
-        <aside className="lesson-margin" aria-label={`AI notes for ${section}`}>
+        <aside className="lesson-margin" aria-label={`AI notes for ${plainMathLabel(section)}`}>
           {draft && (
             <form className="auth-form lesson-ask-form" onSubmit={submit}>
               <h3>{draft.mode === "derive" ? "Equation derivation" : "Ask AI"}</h3>
@@ -224,7 +228,7 @@ export function LessonTutor({ section, body, takeaway = "", equation, notes, ask
               <h3><MathText text={note.answer.heading} /></h3>
               {note.quote && <blockquote><MathText text={note.quote} /></blockquote>}
               {note.question && <p><strong><MathText text={note.answer.corrected_question || note.question} /></strong></p>}
-              {note.answer.paragraphs.map((paragraph, index) => <p key={index}><MathText text={paragraph} /></p>)}
+              {note.answer.paragraphs.map((paragraph, index) => <RichText key={index} text={paragraph} />)}
             </article>
           ))}
         </aside>
