@@ -30,11 +30,15 @@ function lazyMockMapApi(): MapApi {
     uploadMaterial: (...args) => mock.then(api => api.uploadMaterial(...args)),
     requestGeneration: (...args) => mock.then(api => api.requestGeneration(...args)),
     getGenerationJob: (...args) => mock.then(api => api.getGenerationJob(...args)),
+    getTopicLesson: (...args) => mock.then(api => api.getTopicLesson(...args)),
     markComplete: (...args) => mock.then(api => api.markComplete(...args)),
     getProfile: () => mock.then(api => api.getProfile()),
     putProfile: (...args) => mock.then(api => api.putProfile(...args)),
     listGroups: () => mock.then(api => api.listGroups()),
     createGroup: (...args) => mock.then(api => api.createGroup(...args)),
+    listPublicGroups: () => mock.then(api => api.listPublicGroups()),
+    joinPublicGroup: (...args) => mock.then(api => api.joinPublicGroup(...args)),
+    leaveGroup: (...args) => mock.then(api => api.leaveGroup(...args)),
     acceptInvite: (...args) => mock.then(api => api.acceptInvite(...args)),
   };
 }

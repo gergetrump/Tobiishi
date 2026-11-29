@@ -1,31 +1,12 @@
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api } from "../../api/client";
 import placeholder from "../../assets/default-avatar.png";
 import type { Member, MemberPage } from "./GroupMembers";
-import LessonQuiz from "./LessonQuiz";
-import { LessonTutor, useLessonInsights } from "./LessonTutor";
+import LessonReader from "./LessonReader";
 import type { Configuration, Topic } from "./GroupConfiguration";
-
-const LessonSource = lazy(() => import("./LessonSource"));
 
 type Level = Topic;
 const sampleLevel: Level = { id: "sample", name: "Sample level" };
-
-function citedPages(citations: string[]) {
-  const pages = new Set<number>();
-  for (const citation of citations) {
-    for (const entry of citation.split(",")) {
-      const range = entry.trim().match(/^(\d+)(?:\s*[–-]\s*(\d+))?$/);
-      if (!range) continue;
-      const first = Number(range[1]);
-      const end = Number(range[2] || range[1]);
-      if (!Number.isSafeInteger(first) || !Number.isSafeInteger(end) || first < 1) continue;
-      const last = Math.min(end, first + 99);
-      for (let page = first; page <= last; page++) pages.add(page);
-    }
-  }
-  return [...pages].sort((left, right) => left - right);
-}
 
 function memberName(member: Member) {
   return member.display_name?.trim() || "Study group member";
@@ -103,15 +84,11 @@ export default function IslandView({ groupId, name, subject, configurationVersio
   const [configuration, setConfiguration] = useState<Configuration>();
   const [error, setError] = useState("");
   const [level, setLevel] = useState<Level>();
-  const insights = useLessonInsights(groupId, level?.lesson ? level.id : undefined);
-  const [sourcePages, setSourcePages] = useState<number[]>([]);
-  const sourceTrigger = useRef<HTMLButtonElement>(null);
   const [members, setMembers] = useState<Member[]>();
   const [selectedMember, setSelectedMember] = useState<Member>();
   const [progressError, setProgressError] = useState("");
   const [completionBusy, setCompletionBusy] = useState(false);
   const islandTitle = useRef<HTMLHeadingElement>(null);
-  const levelTitle = useRef<HTMLHeadingElement>(null);
   const lastLevel = useRef<HTMLButtonElement>(null);
   const topics = configuration?.topics ?? [];
   const levels = topics.length ? topics : [sampleLevel];
@@ -166,28 +143,12 @@ export default function IslandView({ groupId, name, subject, configurationVersio
   }, [groupId, configurationVersion]);
 
   useEffect(() => {
-    if (level) levelTitle.current?.focus();
-    else if (lastLevel.current) lastLevel.current.focus();
+    if (!level) lastLevel.current?.focus();
   }, [level]);
 
-  function showSource(pages: number[], trigger: HTMLButtonElement) {
-    sourceTrigger.current = trigger;
-    setSourcePages(pages);
-  }
-
-  function closeSource() {
-    setSourcePages([]);
-    sourceTrigger.current?.focus();
-  }
-
   function closeLevel() {
-    setSourcePages([]);
     setLevel(undefined);
   }
-
-  const sourceId = level?.lesson?.sourceMaterialId;
-  const chapterPage = level?.lesson?.sourcePage;
-  const sourceOpen = Boolean(sourceId && sourcePages.length);
 
   return (
     <>
@@ -254,86 +215,11 @@ export default function IslandView({ groupId, name, subject, configurationVersio
         </div>
       </div>
       {level && (
-        <section className="level-view" aria-labelledby="level-title" onKeyDown={event => {
-          if (event.key !== "Escape" || event.defaultPrevented || event.nativeEvent.isComposing) return;
-          event.preventDefault();
-          if (sourceOpen) closeSource();
-          else closeLevel();
-        }}>
-          <div className={sourceOpen ? "level-spread has-source" : "level-spread"}>
-            <article className="level-reading">
-              <p className="section-label">{name}</p>
-              <h1 id="level-title" ref={levelTitle} tabIndex={-1}>
-                {sourceId && chapterPage ? (
-                  <button type="button" className="source-heading" title="Preview chapter source"
-                    onClick={event => {
-                    const pages = citedPages(level.lesson?.sections.map(section => section.pages) ?? []);
-                    showSource(pages.length ? pages : [chapterPage], event.currentTarget);
-                  }}>{level.name}</button>
-                ) : level.name}
-              </h1>
-              {level.lesson ? (
-                <div className="source-lesson">
-                  <p className="lesson-intro">{level.lesson.summary}</p>
-                  {insights.error && <p role="alert">Saved AI notes could not load. {insights.error}</p>}
-                  <nav className="lesson-outline" aria-label="Lesson outline">
-                    <ol>
-                      {level.lesson.sections.map((section, index) => (
-                        <li key={section.title}>
-                          <button type="button" className="secondary" onClick={() => {
-                            const block = document.getElementById(`lesson-section-${index}`);
-                            block?.focus({ preventScroll: true });
-                            block?.scrollIntoView({ block: "start" });
-                          }}>{section.title}</button>
-                        </li>
-                      ))}
-                    </ol>
-                  </nav>
-                  {level.lesson.sections.map((section, index) => (
-                    <section className="lesson-block" key={section.title} id={`lesson-section-${index}`} tabIndex={-1}>
-                      <h2>{sourceId && section.sourcePage ? (
-                        <button type="button" className="source-heading" title="Preview this section’s source"
-                          onClick={event => {
-                            const pages = citedPages([section.pages]);
-                            showSource(pages.length ? pages : [section.sourcePage!], event.currentTarget);
-                          }}>{section.title}</button>
-                      ) : section.title}</h2>
-                      <p className="lesson-source">Lecture notes · pp. {section.pages}</p>
-                      <LessonTutor section={section.title} body={section.body} takeaway={section.takeaway}
-                        equation={section.equation} ask={insights.ask}
-                        notes={insights.notes.filter(note => note.section === section.title)} />
-                    </section>
-                  ))}
-                  {level.lesson.questions?.length ? (
-                    <LessonQuiz key={level.id} questions={level.lesson.questions} />
-                  ) : <section className="lesson-block lesson-check" aria-label="Self-check">
-                    <h2>Self-check</h2>
-                    <p>{level.lesson.check.question}</p>
-                    <details>
-                      <summary>Reveal answer</summary>
-                      <p>{level.lesson.check.answer}</p>
-                    </details>
-                  </section>}
-                </div>
-              ) : <p>Level content will appear here when the study engine is connected.</p>}
-              {level !== sampleLevel && members?.some(member => member.id === subject) && (
-                <button type="button" disabled={completionBusy} onClick={() => void markComplete(level)}>
-                  {completionBusy ? "Saving…" : "Mark complete"}
-                </button>
-              )}
-              {progressError && <p role="alert">{progressError}</p>}
-            </article>
-            {sourceId && sourcePages.length > 0 && (
-              <Suspense fallback={<p role="status">Loading source viewer…</p>}>
-                <LessonSource groupId={groupId} materialId={sourceId} pages={sourcePages} onClose={closeSource} />
-              </Suspense>
-            )}
-          </div>
-          <button type="button" className="secondary level-minimap" onClick={closeLevel}>
-            <span className="island-land" aria-hidden="true"><span /></span>
-            <span>Back to island</span>
-          </button>
-        </section>
+        <LessonReader key={level.id} groupId={groupId} groupName={name} topic={level} closeLabel="Back to island"
+          onClose={closeLevel}
+          completion={level !== sampleLevel && members?.some(member => member.id === subject) ? {
+            done: false, busy: completionBusy, error: progressError, onComplete: () => void markComplete(level),
+          } : undefined} />
       )}
       {selectedMember && <BadgeDialog key={selectedMember.id} member={selectedMember} groupId={groupId}
         levels={topics} onClose={() => setSelectedMember(undefined)} />}

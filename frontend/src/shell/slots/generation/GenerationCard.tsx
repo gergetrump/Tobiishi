@@ -1,7 +1,6 @@
 /* Card anchored above a topic: offer generation of a `known` topic, show the job, open the lesson when ready. */
 import { useRef } from "react";
 import type { MapHandle, MapTopic } from "../../../map/contract";
-import { lessonRoute } from "./openLesson";
 import type { TrackedJob } from "./useGenerationJobs";
 import { useTopicAnchor } from "./useTopicAnchor";
 
@@ -11,6 +10,8 @@ export interface GenerationCardProps {
   islandTitle: string;
   topic: MapTopic;
   job: TrackedJob | undefined;
+  /** False when the server cannot generate yet (the real backend): the card then only explains, with no button. */
+  canGenerate: boolean;
   onGenerate(): void;
   onOpenLesson(): void;
   onClose(): void;
@@ -40,21 +41,20 @@ function viewOf(topic: MapTopic, job: TrackedJob | undefined): View {
   }
 }
 
-export default function GenerationCard({ handle, islandId, islandTitle, topic, job, onGenerate, onOpenLesson, onClose }: GenerationCardProps) {
+export default function GenerationCard({ handle, islandId, islandTitle, topic, job, canGenerate, onGenerate, onOpenLesson, onClose }: GenerationCardProps) {
   const card = useRef<HTMLElement>(null);
   useTopicAnchor(handle, { islandId, topicId: topic.id }, card, "above");
   const view = viewOf(topic, job);
   const busy = view.kind === "requesting" || view.kind === "queued" || view.kind === "running";
-  const hasLesson = lessonRoute(islandId, topic.id).kind === "page";
   const percent = view.kind === "running" && typeof view.progress === "number" ? Math.round(view.progress * 100) : null;
 
   let status: string;
   switch (view.kind) {
-    case "offer": status = "Material is ready, this section has not been generated yet."; break;
+    case "offer": status = canGenerate ? "Material is ready, this section has not been generated yet." : "Material is ready. This section can be generated once the server supports it."; break;
     case "requesting": status = "Starting generation…"; break;
     case "queued": status = "Waiting for a free generator…"; break;
     case "running": status = percent === null ? "Generating this section…" : percent >= 100 ? "Finishing up…" : `Generating this section… ${percent} %`; break;
-    case "ready": status = hasLesson ? "This section is ready." : "This section is generated. Its lesson can't be opened here yet."; break;
+    case "ready": status = "This section is ready."; break;
     case "failed": status = `Generation failed. ${view.error}`; break;
     case "unavailable": status = "Generation isn't available on the server yet."; break;
   }
@@ -74,7 +74,7 @@ export default function GenerationCard({ handle, islandId, islandTitle, topic, j
       {view.kind === "unavailable" && (
         <p className="gen-note">Your uploaded material is kept. This section can be generated once the server supports it.</p>
       )}
-      {(view.kind === "offer" || busy) && (
+      {((view.kind === "offer" && canGenerate) || busy) && (
         <>
           <button type="button" className="gen-primary" onClick={onGenerate} disabled={busy}>
             {busy ? "Generating…" : "Generate this section"}
@@ -85,10 +85,10 @@ export default function GenerationCard({ handle, islandId, islandTitle, topic, j
           </p>
         </>
       )}
-      {view.kind === "failed" && (
+      {view.kind === "failed" && canGenerate && (
         <button type="button" className="gen-primary" onClick={onGenerate}>Try again</button>
       )}
-      {view.kind === "ready" && hasLesson && (
+      {view.kind === "ready" && (
         <button type="button" className="gen-primary" onClick={onOpenLesson}>Open lesson</button>
       )}
     </section>

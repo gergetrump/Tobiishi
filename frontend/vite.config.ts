@@ -4,11 +4,8 @@ export default defineConfig({
   esbuild: { jsx: "automatic" },
   build: {
     rollupOptions: {
-      // The study prototype ships as two extra standalone pages next to the app; the login app stays untouched.
       input: {
         main: "index.html",
-        prototype: "prototype.html",
-        prototypeLesson: "prototype-lesson.html",
         // The hex isles map page, until it is mounted inside the app shell.
         studymapIsles: "studymap-f.html",
         // Demo of the mountable map module with mock data.

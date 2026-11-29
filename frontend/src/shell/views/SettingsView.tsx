@@ -5,7 +5,7 @@ import type { MapApi } from "../../map/api";
 import type { MapIsland } from "../../map/contract";
 import MaterialPicker from "../slots/MaterialPicker";
 
-export type SettingsTarget = "profile" | "groups" | "create" | "join";
+export type SettingsTarget = "profile" | "groups" | "create" | "join" | "discover";
 
 export interface SettingsViewProps {
   claims: Claims;
@@ -50,7 +50,8 @@ export default function SettingsView({ claims, api, islands = [], busy, onOpen, 
           <div className="auth-actions">
             <button type="button" onClick={() => onOpen("groups")}>Manage study groups</button>
             <button type="button" onClick={() => onOpen("create")}>Create study group</button>
-            <button type="button" onClick={() => onOpen("join")}>Join study group</button>
+            <button type="button" onClick={() => onOpen("discover")}>Discover study groups</button>
+            <button type="button" onClick={() => onOpen("join")}>Join with an invitation</button>
           </div>
         </section>
 

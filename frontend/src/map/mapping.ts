@@ -4,7 +4,8 @@ import type { MaterialSummary, StudyGroup } from "./api";
 
 /* Backend response shapes (backend/app/routes/groups.py, materials.py). */
 export type BackendGroup = { id: string; name: string; owner_sub: string };
-export type BackendTopic = { id: string; name: string };
+/** `lesson` is the seeded or generated lesson object; it is null or absent while the topic has none. */
+export type BackendTopic = { id: string; name: string; lesson?: unknown };
 export type BackendConfiguration = { name: string; description: string; topics: BackendTopic[]; revision: number };
 export type BackendMember = {
   id: string;
@@ -24,8 +25,6 @@ export interface GroupSnapshot {
   members: BackendMember[];
   /** Completed topic IDs per member ID (from `/members/{sub}/progress`). A missing entry counts as none. */
   completedByMember: Record<string, string[]>;
-  /** Lecture materials in the group, or 0 when the list could not be read. */
-  lectureMaterialCount: number;
 }
 
 export const fallbackMemberName = "Study group member";
@@ -44,30 +43,24 @@ export function avatarUrl(picture: string | null | undefined): string | undefine
 }
 
 /**
- * PLACEHOLDER until the backend stores a per-topic status (see docs/map-contract.md, "Proposed backend extensions").
- * Deterministic from data the backend has today:
+ * Status of a topic as the backend reports it:
  * - `done`: the current user completed the topic.
- * - `generated`: someone in the group completed it, or it is the first topic (the island always has a way in).
- * - `known`: its position is below the number of lecture PDFs in the group (lecture N is assumed to cover topic N).
- * - `fogged`: everything else.
+ * - `generated`: the configuration topic has a lesson (`lesson` is neither absent nor null).
+ * - `fogged`: everything else. The backend has no "known" state, so the real client never produces one.
  */
-export function deriveTopicStatus(index: number, topicId: string, completedByMe: ReadonlySet<string>,
-  completedByAnyone: ReadonlySet<string>, lectureMaterialCount: number): LevelStatus {
-  if (completedByMe.has(topicId)) return "done";
-  if (index === 0 || completedByAnyone.has(topicId)) return "generated";
-  if (index < lectureMaterialCount) return "known";
-  return "fogged";
+export function deriveTopicStatus(topic: BackendTopic, completedByMe: ReadonlySet<string>): LevelStatus {
+  if (completedByMe.has(topic.id)) return "done";
+  return topic.lesson != null ? "generated" : "fogged";
 }
 
 export function toMapIsland(snapshot: GroupSnapshot, currentUserId: string): MapIsland {
   const completedByMe = new Set(snapshot.completedByMember[currentUserId] ?? []);
-  const completedByAnyone = new Set(Object.values(snapshot.completedByMember).flat());
-  const topics: MapTopic[] = snapshot.configuration.topics.map((topic, index) => ({
+  const topics: MapTopic[] = snapshot.configuration.topics.map(topic => ({
     id: topic.id,
     title: topic.name,
     // The backend has no exercise levels yet; every configured topic is a lecture topic.
     kind: "topic",
-    status: deriveTopicStatus(index, topic.id, completedByMe, completedByAnyone, snapshot.lectureMaterialCount),
+    status: deriveTopicStatus(topic, completedByMe),
   }));
   return { id: snapshot.group.id, title: snapshot.configuration.name || snapshot.group.name, topics };
 }

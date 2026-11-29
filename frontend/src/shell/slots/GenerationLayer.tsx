@@ -6,7 +6,6 @@ import type { MapHandle, MapInput } from "../../map/contract";
 import { useMapEvents } from "../useMapEvents";
 import GenerationCard from "./generation/GenerationCard";
 import JobChips from "./generation/JobChips";
-import { openLesson } from "./generation/openLesson";
 import { unfogEventName, useUnfogSignal, type UnfogDetail } from "./generation/unfog";
 import { isActive, jobKey, useGenerationJobs, type TrackedJob } from "./generation/useGenerationJobs";
 import { useTopicAnchor } from "./generation/useTopicAnchor";
@@ -19,6 +18,8 @@ export interface GenerationLayerProps {
   input: MapInput;
   /** Data layer: `requestGeneration`, `getGenerationJob` (the real backend rejects with `NotImplementedInBackend`). */
   api: MapApi;
+  /** Opens the lesson reader for a generated topic. */
+  onOpenLesson(islandId: string, topicId: string): void;
 }
 
 type Target = { islandId: string; topicId: string };
@@ -27,7 +28,7 @@ type Target = { islandId: string; topicId: string };
 const readyChipMs = 8000;
 const highlightMs = 1600;
 
-export default function GenerationLayer({ handle, input, api }: GenerationLayerProps) {
+export default function GenerationLayer({ handle, input, api, onOpenLesson }: GenerationLayerProps) {
   const { jobs, start, settle, dismiss } = useGenerationJobs(api);
   const [open, setOpen] = useState<Target | null>(null);
   const [highlights, setHighlights] = useState<Array<UnfogDetail & { id: number }>>([]);
@@ -38,18 +39,13 @@ export default function GenerationLayer({ handle, input, api }: GenerationLayerP
 
   const close = useCallback(() => setOpen(null), []);
 
-  /** Opens the lesson, or the card's "ready" view when no lesson page exists for the topic yet. */
-  const showLesson = useCallback((target: Target) => {
-    if (!openLesson(target.islandId, target.topicId)) setOpen(target);
-  }, []);
-
   useMapEvents(handle, event => {
     if (event.type === "topicSelect") {
       // The engine's own card covers generated topics (its button emits `topicOpen`); this card is for `known` ones.
       if (event.status === "known") setOpen({ islandId: event.islandId, topicId: event.topicId });
       else setOpen(null);
     } else if (event.type === "topicOpen") {
-      showLesson({ islandId: event.islandId, topicId: event.topicId });
+      onOpenLesson(event.islandId, event.topicId);
     } else if (event.type === "islandSelect") {
       setOpen(current => current && current.islandId !== event.islandId ? null : current);
     }
@@ -143,7 +139,8 @@ export default function GenerationLayer({ handle, input, api }: GenerationLayerP
           topic={topic}
           job={openJob}
           onGenerate={generate}
-          onOpenLesson={() => showLesson(open)}
+          onOpenLesson={() => onOpenLesson(open.islandId, open.topicId)}
+          canGenerate={api.mode === "mock"}
           onClose={close}
         />
       )}

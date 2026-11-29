@@ -138,3 +138,87 @@
 .shell-map .sm-ctl button { padding: 0; min-height: 0; border: 0; }
 .shell-map .sm-ctl button:hover:not(:disabled) { background: var(--map-cream); }
 .shell-map .sm-ctl button:focus-visible { outline: 2px solid var(--map-accent); outline-offset: 2px; }
+
+/* Discover study groups. Fixed small radii (names and descriptions can be long), wrapping text, scrolling page. */
+.disc-body {
+  width: min(100%, 64rem);
+  margin-inline: auto;
+  padding: var(--s-5) clamp(1rem, 4vw, 2.5rem) var(--s-6);
+}
+.disc-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr));
+  gap: var(--s-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.disc-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  min-width: 0;
+  padding: var(--s-4);
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  background: var(--paper-3);
+}
+.disc-name { margin: 0; font-size: 1.1rem; line-height: 1.25; overflow-wrap: anywhere; }
+.disc-meta { margin: 0; color: var(--ink-2); font-size: .85rem; }
+.disc-desc {
+  margin: 0;
+  overflow-wrap: anywhere;
+  max-height: 11rem;
+  overflow-y: auto;
+}
+.disc-actions { display: flex; flex-wrap: wrap; gap: var(--s-2); }
+.disc-actions button { white-space: nowrap; }
+.disc-error { margin: 0; overflow-wrap: anywhere; }
+.disc-note { max-width: 40rem; }
+
+/* Lesson page: while it loads or failed, the bar also carries the state. */
+.shell-lesson-state { flex-basis: 100%; margin: 0; overflow-wrap: anywhere; }
+.disc-island { display: block; width: 100%; height: 7.5rem; margin-bottom: var(--s-2); }
+.disc-card { background: linear-gradient(180deg, color-mix(in srgb, #bfe0ee 35%, var(--paper-3)), var(--paper-3) 45%); }
+.disc-name { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.disc-card .disc-name { font-size: 1.05rem; line-height: 1.25; }
+.disc-card .disc-desc { display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; max-height: none; font-size: .9rem; }
+.disc-controls { margin-top: auto; padding-top: var(--s-2); }
+.disc-controls .disc-actions { padding-top: 0; margin-top: 0; }
+.disc-confirm p { margin: 0 0 var(--s-2); font-size: .9rem; overflow-wrap: anywhere; }
+.disc-danger { background: var(--accent-2); white-space: nowrap; }
+
+/* Map-native Discover: cards follow their island; fixed radii, wrapping text. */
+.dl-bar {
+  position: absolute;
+  top: var(--map-edge, 16px);
+  left: var(--map-edge, 16px);
+  right: 72px;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-3);
+  pointer-events: auto;
+}
+.dl-hint { margin: 0; padding: 4px 8px; border-radius: 6px; background: color-mix(in srgb, var(--map-cream) 85%, transparent); font-size: .85rem; }
+.dl-card {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: min(11rem, 44vw);
+  padding: 8px 10px;
+  border: 1px solid var(--map-rule);
+  border-radius: 8px;
+  background: var(--map-cream);
+  color: var(--map-ink);
+  box-shadow: var(--map-shadow);
+  pointer-events: auto;
+}
+.dl-name { margin: 0; font-size: .9rem; line-height: 1.2; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.dl-meta { margin: 2px 0 6px; font-size: .75rem; color: var(--map-ink-2); }
+.dl-card .disc-controls { padding-top: 0; }
+.dl-card button { min-height: 32px; padding: 4px 10px; font-size: .8rem; white-space: nowrap; }
+.dl-card .disc-confirm p { font-size: .75rem; }
+.dl-card .disc-error { font-size: .75rem; }
+.dl-card .dl-name { font-size: .9rem; line-height: 1.2; }

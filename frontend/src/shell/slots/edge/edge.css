@@ -148,3 +148,18 @@
 @media (prefers-reduced-motion: reduce) {
   .edge-panel { animation: none; }
 }
+
+.edge-foot { padding: 6px 10px 10px; border-top: 1px solid var(--map-rule); }
+.shell-layers .edge-discover {
+  width: 100%;
+  min-height: 36px;
+  padding: 6px 12px;
+  border: 1px solid var(--map-rule);
+  border-radius: var(--map-r-ctl);
+  background: var(--map-cream);
+  color: var(--map-ink);
+  font: 600 13px/1.3 var(--map-font-ui);
+  cursor: pointer;
+}
+.shell-layers .edge-discover:hover { background: var(--map-track); }
+.shell-layers .edge-discover:focus-visible { outline: 2px solid var(--map-accent); outline-offset: 2px; }

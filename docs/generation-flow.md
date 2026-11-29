@@ -20,7 +20,7 @@ Any current member may generate a `known` topic. The content is generic for now 
 3. States in the card: requesting, queued ("Waiting for a free generator…", indeterminate bar), running (percentage when `progress` is given), ready, failed (message + "Try again"), unavailable. The button stays disabled while a job runs.
 4. The job is independent of the card: closing it (×, Escape, tapping another topic) keeps the job, shown as a chip in one row at the top between the cog and the zoom buttons (scrolls sideways when full). A chip flies to the topic and reopens the card. Ready chips go away after 8 s, failed ones stay until dismissed or retried.
 5. When new map data shows the topic as `generated`, the engine flips the building, the slot fires `tobiishi:unfog` and plays a short default highlight. The map data is the truth: a job whose topic already shows as generated is finished, whatever the last poll said.
-6. Tap a `generated`/`done` topic: the engine card's button emits `topicOpen` → `openLesson()`.
+6. Tap a `generated`/`done` topic: the engine card's button emits `topicOpen` → `onOpenLesson` (the shell's lesson page).
 
 ## Unfog event contract
 
@@ -33,7 +33,7 @@ window.addEventListener("tobiishi:unfog", (e: CustomEvent<{ islandId: string; to
 
 ## Opening a lesson
 
-`slots/generation/openLesson.ts` is the only routing decision. Today the only lesson reader is the standalone prototype page, so three mock topics map to its dummy lessons (`algo-t1` → `growth`, `algo-t2` → `sorting`, `algo-t3` → `drill-search-sort`) and navigate to `/prototype-lesson.html?lesson=<id>` in the same tab (browser Back returns to the map). Every other generated topic shows the card's "ready" view: "This section is generated. Its lesson can't be opened here yet." Replace `lessonRoute()` when the real lesson reader exists.
+Tapping a `generated` or `done` topic (`topicOpen`) calls the shell's `onOpenLesson(islandId, topicId)`. The shell shows `views/LessonView.tsx` as a full page over the map: it loads the topic through `MapApi.getTopicLesson` and renders the shared `features/groups/LessonReader` (quiz, margin AI tutor, PDF source pane). "Mark complete" calls `MapApi.markComplete`, so the map refreshes at once; Back or Escape returns to the map. In the real client a topic is `generated` only when it has a lesson, and `known` never occurs; the generation card therefore offers "Generate" only in mock mode (`canGenerate`).
 
 ## Backend expectations
 

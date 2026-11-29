@@ -1,8 +1,9 @@
 /* MapApi over the existing backend routes. Not exercised against a live backend yet (see docs/map-contract.md). */
-import { api } from "../api/client";
+import { api, ApiError } from "../api/client";
 import { uploadGroupMaterial } from "../api/groupMaterials";
 import type { MapInput } from "./contract";
-import { NotImplementedInBackend, type GenerationJob, type MapApi, type MapProfile, type MaterialSummary, type StudyGroup } from "./api";
+import { NotImplementedInBackend, PublicGroupsUnavailable, type GenerationJob, type MapApi, type PublicGroup, type MapProfile, type MaterialSummary, type StudyGroup } from "./api";
+import type { Topic } from "../features/groups/GroupConfiguration";
 import {
   buildMapInput, toMaterialSummary, toStudyGroup,
   type BackendConfiguration, type BackendGroup, type BackendMaterial, type BackendMember, type GroupSnapshot,
@@ -32,6 +33,7 @@ export function limitConcurrency(request: typeof api, limit: number): typeof api
   }) as typeof api;
 }
 
+type BackendPublicGroup = { id: string; name: string; description: string | null; member_count: number; joined: boolean };
 type MemberPage = { members: BackendMember[]; next_cursor: string | null };
 type ProfileResponse = { revision: number; document: Record<string, unknown> };
 
@@ -73,14 +75,10 @@ export function createRealMapApi(deps: RealMapApiDeps = {}): MapApi {
   }
 
   async function snapshot(group: BackendGroup): Promise<GroupSnapshot> {
-    const [configuration, members, lectureMaterialCount] = await Promise.all([
+    const [configuration, members] = await Promise.all([
       read<BackendConfiguration>(`/groups/${group.id}/configuration`),
       // Without the member list the island still shows, just without people.
       allMembers(group.id).catch(error => { warn(`Could not load the members of group ${group.id}.`, error); return []; }),
-      // Only feeds the "known" placeholder status; a failure must not hide the island.
-      read<BackendMaterial[]>(`/groups/${group.id}/materials`)
-        .then(materials => materials.filter(material => material.kind === "lecture").length)
-        .catch(() => 0),
     ]);
     // One request per member: the backend has no batched progress endpoint. A member who left in the meantime (404)
     // or a failed call counts as no completions.
@@ -88,7 +86,7 @@ export function createRealMapApi(deps: RealMapApiDeps = {}): MapApi {
       read<{ completed_topic_ids: string[] }>(`/groups/${group.id}/members/${member.id}/progress`)
         .then(result => [member.id, result.completed_topic_ids] as const)
         .catch(error => { warn(`Could not load the progress of member ${member.id}.`, error); return [member.id, []] as const; })));
-    return { group, configuration, members, completedByMember: Object.fromEntries(progress), lectureMaterialCount };
+    return { group, configuration, members, completedByMember: Object.fromEntries(progress) };
   }
 
   async function fetchMap(): Promise<MapInput> {
@@ -162,6 +160,13 @@ export function createRealMapApi(deps: RealMapApiDeps = {}): MapApi {
       throw new NotImplementedInBackend("Topic generation", "GET /api/groups/{group_id}/generation-jobs/{job_id}");
     },
 
+    async getTopicLesson(islandId, topicId) {
+      const configuration = await request<{ name: string; topics: Topic[] }>(`/groups/${islandId}/configuration`);
+      const topic = configuration.topics.find(item => item.id === topicId);
+      if (!topic?.lesson) throw new Error("This topic has no lesson yet.");
+      return { groupName: configuration.name, topic };
+    },
+
     async markComplete(islandId, topicId) {
       await request(`/groups/${islandId}/topics/${topicId}/completion`, "PUT");
       changed();
@@ -184,6 +189,35 @@ export function createRealMapApi(deps: RealMapApiDeps = {}): MapApi {
       const group = toStudyGroup(await request<BackendGroup>("/groups", "POST", { name: name.trim() }));
       changed();
       return group;
+    },
+
+    async listPublicGroups(): Promise<PublicGroup[]> {
+      try {
+        const rows = await request<BackendPublicGroup[]>("/groups/public");
+        return rows.map(row => ({
+          id: row.id, name: row.name, description: row.description?.trim() || null,
+          memberCount: row.member_count, joined: row.joined,
+        }));
+      } catch (error) {
+        if (error instanceof ApiError && (error.status === 404 || error.status === 501)) throw new PublicGroupsUnavailable();
+        throw error;
+      }
+    },
+
+    async joinPublicGroup(groupId) {
+      await request(`/groups/${encodeURIComponent(groupId)}/join`, "POST");
+      changed();
+    },
+
+    async leaveGroup(groupId) {
+      try {
+        await request(`/groups/${encodeURIComponent(groupId)}/leave`, "POST");
+      } catch (error) {
+        if (error instanceof ApiError && error.status === 409) throw new Error("Owners can't leave their study group.");
+        if (error instanceof ApiError && error.status === 404) throw new Error("You are not a member of this study group.");
+        throw error;
+      }
+      changed();
     },
 
     async acceptInvite(token) {

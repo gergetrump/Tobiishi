@@ -9,6 +9,8 @@ export interface JumpMenuProps {
   input: MapInput;
   /** Cognito subject of the signed-in user, when known. */
   userId?: string;
+  /** Opens the "Discover study groups" page; the menu closes first. Hidden when not given. */
+  onDiscover?(): void;
 }
 
 function initials(name: string): string {
@@ -20,7 +22,7 @@ function Glyph({ status }: { status: NonNullable<JumpRow["status"]> }) {
   return <span className={`edge-glyph edge-glyph-${status}`} aria-hidden="true">{status === "done" ? "✓" : status === "fogged" ? "☁" : status === "generated" ? "●" : "○"}</span>;
 }
 
-export default function JumpMenu({ handle, input, userId }: JumpMenuProps) {
+export default function JumpMenu({ handle, input, userId, onDiscover }: JumpMenuProps) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
@@ -28,6 +30,7 @@ export default function JumpMenu({ handle, input, userId }: JumpMenuProps) {
   const field = useRef<HTMLInputElement>(null);
   const close = useRef<HTMLButtonElement>(null);
   const list = useRef<HTMLDivElement>(null);
+  const discover = useRef<HTMLButtonElement>(null);
   const uid = useId();
 
   const sections = useMemo(() => buildSections(input, userId, query), [input, userId, query]);
@@ -78,7 +81,10 @@ export default function JumpMenu({ handle, input, userId }: JumpMenuProps) {
     if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); hide(); }
     else if (e.key === "Tab") {
       e.preventDefault();
-      (document.activeElement === field.current ? close.current : field.current)?.focus();
+      const order: HTMLElement[] = [];
+      for (const el of [field.current, close.current, discover.current]) if (el) order.push(el);
+      const at = order.indexOf(document.activeElement as HTMLElement);
+      order[(at + (e.shiftKey ? order.length - 1 : 1)) % order.length]?.focus();
     }
   };
 
@@ -137,6 +143,12 @@ export default function JumpMenu({ handle, input, userId }: JumpMenuProps) {
                 </p>
               )}
             </div>
+            {onDiscover && (
+              <div className="edge-foot">
+                <button ref={discover} type="button" className="edge-discover"
+                  onClick={() => { setOpen(false); onDiscover(); }}>Discover study groups</button>
+              </div>
+            )}
           </div>
         </>
       )}
