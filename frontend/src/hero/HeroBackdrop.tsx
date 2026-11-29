@@ -43,6 +43,7 @@ function fallbackHandle(): HeroHandle {
     on: cb => { listeners.add(cb as never); return () => { listeners.delete(cb as never); }; },
     growInto: async () => {},
     shrinkBack: async () => {},
+    sinkAway: async () => {},
     formArea: () => {
       const { width: W, height: H } = viewport();
       const width = Math.min(440, W - 32);
