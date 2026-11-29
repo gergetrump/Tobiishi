@@ -4,6 +4,7 @@ import { MOCK_COMMUNITY } from "./mockCommunity";
 import { fileError } from "../api/groupMaterials";
 import type { LevelStatus, MapInput, MapIsland, MapMember, MapTopic } from "./contract";
 import type { TopicLesson } from "../features/groups/GroupConfiguration";
+import type { Insight } from "../features/groups/LessonTutor";
 import { NotImplementedInBackend, OwnerControlsUnavailable, PublicGroupsUnavailable, type GenerationJob, type MapApi, type MapProfile, type MaterialKind, type MaterialSummary, type PublicGroup, type StudyGroup } from "./api";
 
 type BaseStatus = Exclude<LevelStatus, "done">;
@@ -171,6 +172,9 @@ function richMockLesson(): TopicLesson {
         callouts: [
           { kind: "example", title: "Two wires", body: "Inputs (5, 2) enter one comparator. The upper wire leaves with 2 and the lower with 5.\n\nWith inputs (2, 5) nothing changes, so the comparator is idle but still present." },
           { kind: "steps", title: "Check a network by hand", body: "1. Write the four inputs on four wires.\n2. Apply the first layer of comparators.\n3. Apply the second layer using the new values.\n4. Read the outputs from top to bottom and confirm they ascend." },
+          { kind: "example", title: "A long worked example with a title that keeps going so that it wraps onto a second line on narrow screens", body: "Take eight wires carrying the values 7, 3, 9, 1, 8, 2, 6 and 4. The first layer compares the pairs (1,2), (3,4), (5,6) and (7,8) and leaves 3, 7, 1, 9, 2, 8, 4, 6. The second layer compares wires that are two apart, the third merges the two sorted halves, and every layer needs only one comparator per wire pair.\n\nAfter the last layer the outputs read 1, 2, 3, 4, 6, 7, 8, 9. Notice that the same six layers would have run if the inputs had been already sorted, reversed, or all equal, because the wiring never looks at the data. The only thing that changes between inputs is which comparators swap and which stay idle, and an idle comparator costs the same silicon as a busy one.\n\nThis is why the depth of the network, not the number of swaps, is the quantity to optimise." },
+          { kind: "trap", title: "An empty note", body: "" },
+          { kind: "deeper", body: "" },
         ] },
       { title: "The zero-one principle", pages: "3", body: "To test a network it is enough to try all inputs made of zeros and ones. For n wires that is \\(2^n\\) cases instead of \\(n!\\) orderings, and a comparator treats zeros and ones like any two values.",
         gist: "Test with zeros and ones only, and you have tested everything.",
@@ -178,6 +182,8 @@ function richMockLesson(): TopicLesson {
         takeaway: "Checking \\(2^n\\) bit patterns proves correctness for all inputs.",
         callouts: [
           { kind: "trap", title: "Not a statement about speed", body: "The principle says nothing about how many comparators you need. A correct network can still be far larger than necessary." },
+          { kind: "steps", title: "Code and math together", body: "Write the test as `for mask in range(2**n)` in code\nCheck the count \\(2^n\\) against \\(n!\\) for n = 4: 16 versus 24\nStop at the first mask where `out != sorted(out)`" },
+          { kind: "trap", title: "Code and math in a trap", body: "Writing `2^n` in code is not \\(2^n\\) in math: in Python `2^n` is XOR, so use `2**n`.\n- the exponent \\(n\\) must be an integer\n- \\(n! = 1 \\cdot 2 \\cdots n\\) grows faster than \\(2^n\\)" },
           { kind: "deeper", title: "Why monotone maps matter", body: "Applying a monotone function such as \\(f(x) = [x > t]\\) to every wire commutes with each comparator. A network that fails on some input therefore fails on the zero-one input obtained by choosing a suitable threshold \\(t\\)." },
         ] },
       { title: "Counting comparators and depth", pages: "4-5", body: "Merging two sorted halves recursively gives a comparator count that grows like n log squared n. The depth of this construction is the sum of the layers needed at each merge level, which is much smaller than the comparator count.",
@@ -217,6 +223,21 @@ function richMockLesson(): TopicLesson {
         explanation: "Only the wiring is fixed." },
     ],
   };
+}
+
+/** One saved AI note for the margin of the first section of the rich mock lesson (dummy content). */
+export function mockInsights(): Insight[] {
+  return [{
+    id: "mock-note-1", section: "Comparators and wires", quote: "A comparator takes two wires", mode: "explain",
+    question: "Why two wires and not three?",
+    answer: {
+      heading: "Two wires keep the gate simple",
+      paragraphs: [
+        "A comparator only has to decide one thing: which of two values is smaller. With three wires you would need to pick a minimum, a median and a maximum, which is three comparisons wired together, not one gate.",
+        "Larger gates can always be built from pairs, so the theory stays with \\(2\\)-input comparators, and the cost is counted in comparators.",
+      ],
+    },
+  }];
 }
 
 /** The mock's lesson for a topic, in the shape the real lesson reader renders (`topic.lesson` of the configuration). */

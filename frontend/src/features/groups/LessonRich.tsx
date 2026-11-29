@@ -1,6 +1,7 @@
 import { useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import type { LessonCallout } from "./GroupConfiguration";
 import { LessonMath, MathText, RichText, plainMathLabel, type TextDecorator } from "./LessonMath";
+import "./studybookGlass.css";
 import "./lessonRich.css";
 
 type Glossary = Record<string, { text: string }> | undefined;
@@ -105,6 +106,7 @@ export function Callout({ callout, decorate }: { callout: LessonCallout; decorat
   const label = calloutLabel[callout.kind] ?? "Note";
   const title = calloutTitle(callout);
   const accessible = title ? `${label}: ${plainMathLabel(title)}` : label;
+  const empty = !callout.body.trim();
   const heading = (
     <>
       <span className="callout-badge">{callout.kind === "trap" && <span aria-hidden="true">⚠ </span>}{label}</span>
@@ -113,14 +115,14 @@ export function Callout({ callout, decorate }: { callout: LessonCallout; decorat
   );
   if (callout.kind === "deeper") {
     return (
-      <details className="lesson-callout callout-deeper">
+      <details className={`lesson-callout callout-deeper${empty ? " callout-empty" : ""}`}>
         <summary>{heading}</summary>
         <RichText text={callout.body} decorate={decorate} />
       </details>
     );
   }
   return (
-    <aside className={`lesson-callout callout-${callout.kind}`} aria-label={accessible}>
+    <aside className={`lesson-callout callout-${callout.kind}${empty ? " callout-empty" : ""}`} aria-label={accessible}>
       <h3 className="callout-title">{heading}</h3>
       {callout.kind === "steps" ? (
         <ol>
