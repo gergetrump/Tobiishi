@@ -9,7 +9,7 @@
   background: var(--paper-3);
   min-width: 0;
 }
-.key-formulas h2 { margin: 0 0 var(--s-2, .5rem); font: 600 .8rem/1.3 var(--f-mono, monospace); text-transform: uppercase; letter-spacing: .06em; color: var(--ink-2); }
+.landing .key-formulas h2 { margin: 0 0 var(--s-2, .5rem); font: 600 .8rem/1.3 var(--f-mono, monospace); font-size: .8rem; text-transform: uppercase; letter-spacing: .06em; color: var(--ink-2); }
 .key-formulas ul { display: flex; flex-wrap: wrap; gap: var(--s-2, .5rem) var(--s-4, 1.25rem); margin: 0; padding: 0; list-style: none; }
 .key-formulas li { min-width: 0; max-width: 100%; font-size: 1rem; }
 .key-formulas .lesson-equation { margin: 0; }
@@ -46,14 +46,21 @@
 .callout-deeper[open] summary { margin-bottom: .25rem; }
 
 .glossary-wrap { position: relative; }
-.glossary-term {
-  all: unset;
-  cursor: help;
+.landing .glossary-wrap .glossary-term,
+.landing .glossary-wrap .glossary-term:hover:not(:disabled) {
+  display: inline;
+  min-height: 0;
+  padding: 0;
+  border: 0;
   border-bottom: 1px dotted var(--accent);
+  border-radius: 0;
+  background: transparent;
   color: inherit;
+  font: inherit;
+  cursor: help;
 }
-.glossary-term:hover { background: var(--accent-soft); }
-.glossary-term:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 2px; }
+.landing .glossary-wrap .glossary-term:hover:not(:disabled) { background: var(--accent-soft); }
+.landing .glossary-wrap .glossary-term:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 2px; }
 .glossary-popover {
   position: absolute;
   z-index: 5;
