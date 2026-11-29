@@ -439,3 +439,11 @@ Owner: Codex
 - Node 22 frontend build and 64 backend tests passed, including private note persistence and member access checks. Testing deployment verification is tracked below.
 - Added a dedicated equation derivation panel that saves the result beside the selected equation. Verified citation parsing against the demo's ranges and gaps.
 - Applied testing migration 010, the two JWT-protected insight routes, and the existing Bedrock IAM policy and private runtime endpoint. The role-level inference smoke passed after allowing up to five seconds to connect. No production resources were changed.
+
+## 2026-11-29 — Move AI annotations into the lesson margin
+
+Owner: Codex
+
+- Moved AI answers and derivations to the right margin. Selection opens a contextual Ask AI button or right-click flow. Saved notes retain numbered, color-matched highlights or section references.
+- Expanded KaTeX handling to common inline, display, fenced, and standalone equation forms. Bedrock now returns a cleaned-up question for display, with the original still stored.
+- Verified six delimited LaTeX formats, the Node 22 build, and all 64 backend tests. A signed-in visual check remains open.

@@ -171,12 +171,15 @@ class BackendIntegrationTests(TestCase):
         member = str(uuid4())
         self.assertEqual(self.client.post(root + "/invites", json={"user_sub": member}).status_code, 204)
 
-        payload = {"section": "Stability", "quote": "A mode decays.", "mode": "derive", "question": ""}
+        payload = {"section": "Stability", "quote": "A mode decays.", "mode": "derive", "question": "Why does it dcay?"}
         self.assertEqual(self.client.get(url).json(), [])
         with patch("app.routes.lesson_insights.structured",
-                   return_value=InsightAnswer(heading="Decay", paragraphs=["Start with the mode equation."])) as model:
+                   return_value=InsightAnswer(heading="Decay", paragraphs=["Start with the mode equation."],
+                                              corrected_question="Why does it decay?")) as model:
             result = self.client.post(url, json=payload)
             self.assertEqual(result.status_code, 201)
+            self.assertEqual(result.json()["answer"]["corrected_question"], "Why does it decay?")
+            self.assertEqual(result.json()["question"], payload["question"])
             self.assertEqual(model.call_args.args[2]["section"]["body"], "A mode decays.")
             self.assertEqual(self.client.get(url).json(), [result.json()])
             self.assertEqual(self.client.post(url, json={**payload, "section": "Missing"}).status_code, 404)

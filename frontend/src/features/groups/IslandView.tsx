@@ -4,7 +4,6 @@ import placeholder from "../../assets/default-avatar.png";
 import type { Member, MemberPage } from "./GroupMembers";
 import LessonQuiz from "./LessonQuiz";
 import { LessonTutor, useLessonInsights } from "./LessonTutor";
-import { LessonMath, MathText } from "./LessonMath";
 import type { Configuration, Topic } from "./GroupConfiguration";
 
 const LessonSource = lazy(() => import("./LessonSource"));
@@ -300,12 +299,9 @@ export default function IslandView({ groupId, name, subject, configurationVersio
                           }}>{section.title}</button>
                       ) : section.title}</h2>
                       <p className="lesson-source">Lecture notes · pp. {section.pages}</p>
-                      <LessonTutor section={section.title} equation={section.equation} ask={insights.ask}
-                        notes={insights.notes.filter(note => note.section === section.title)}>
-                        <p><MathText text={section.body} /></p>
-                        {section.equation && <LessonMath latex={section.equation} display />}
-                        <p className="lesson-takeaway"><MathText text={section.takeaway} /></p>
-                      </LessonTutor>
+                      <LessonTutor section={section.title} body={section.body} takeaway={section.takeaway}
+                        equation={section.equation} ask={insights.ask}
+                        notes={insights.notes.filter(note => note.section === section.title)} />
                     </section>
                   ))}
                   {level.lesson.questions?.length ? (
