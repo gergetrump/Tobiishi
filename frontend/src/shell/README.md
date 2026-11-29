@@ -16,7 +16,8 @@ The signed-in app around the hex map. `App.tsx` composes `auth/AuthFlow` (Cognit
 | `views/SettingsView.tsx` | Page behind the cog: profile, study groups, sign-out | shell |
 | `slots/EdgeUi.tsx` | Controls on the screen edges (placeholder: settings cog) | edge-ui lane |
 | `slots/AvatarLayer.tsx` | Member pins, tags, hover cards | avatars lane |
-| `slots/DropZoneLayer.tsx` | Drag a PDF onto an island to upload | drop-zone lane |
+| `slots/DropZoneLayer.tsx` | Drag PDFs onto an island to add them to that course (scrim, island label, upload tray); files in `slots/dropzone/` | drop-zone lane |
+| `slots/MaterialPicker.tsx` | "Add files" control with the course's materials, for settings: `<MaterialPicker api={api} islands={input.islands} islandId?={id} />` | drop-zone lane |
 | `slots/GenerationLayer.tsx` | "Generate" on `known` topics, job progress | generation lane |
 | `slots/OnboardingFlow.tsx` | Steps before the map (placeholder: the existing profile form) | onboarding-forms lane |
 
