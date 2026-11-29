@@ -32,7 +32,7 @@ export class Mist {
   strength = uniform(1);
   private origin = uniform(vec2(0, 0));
   private extent = uniform(1);
-  /** Two channels: R = solid mist (border, ungenerated zones), G = veil zones. */
+  /** Two channels: R = map-border mist, G = fog over ungenerated zones. */
   private data = new Uint8Array(SIZE * SIZE * 2);
   readonly texture: THREE.DataTexture;
 
@@ -70,7 +70,6 @@ export class Mist {
 
     const raw = new Float32Array(SIZE * SIZE);
     const rawZones = new Float32Array(SIZE * SIZE);
-    const rawVeil = new Float32Array(SIZE * SIZE);
     for (let j = 0; j < SIZE; j++) {
       for (let i = 0; i < SIZE; i++) {
         const x = originX + ((i + 0.5) / SIZE) * extent;
@@ -80,51 +79,60 @@ export class Mist {
         const outside = far - apothem; // > 0 beyond the hexagon's border
         raw[j * SIZE + i] = smoothstep(CLEAR_BEYOND, CLEAR_BEYOND + BORDER_WIDTH, outside);
         // local patch, as in the first mist: solid core to 45% of the radius, then a long soft fall-off
-        let zoneMist = 0, veil = 0;
+        let zoneMist = 0;
         for (const zone of zones) {
           const d = Math.hypot(x - zone.x, z - zone.z);
           const m = (1 - smoothstep((zone.core ?? 0.45) * zone.radius, zone.radius, d)) * (zone.peak ?? 1);
-          if (zone.veil) veil = Math.max(veil, m);
-          else zoneMist = Math.max(zoneMist, m);
+          zoneMist = Math.max(zoneMist, m);
         }
         rawZones[j * SIZE + i] = zoneMist;
-        rawVeil[j * SIZE + i] = veil;
       }
     }
     const soft = boxBlur(boxBlur(raw, SIZE, 2), SIZE, 2);
     const softZones = boxBlur(boxBlur(rawZones, SIZE, 3), SIZE, 3);
-    const softVeil = boxBlur(boxBlur(rawVeil, SIZE, 3), SIZE, 3);
     for (let o = 0; o < raw.length; o++) {
-      this.data[o * 2] = Math.round(Math.min(1, Math.max(soft[o], smoothstep(0, 0.85, softZones[o]))) * 255);
-      this.data[o * 2 + 1] = Math.round(Math.min(1, smoothstep(0, 0.85, softVeil[o])) * 255);
+      this.data[o * 2] = Math.round(Math.min(1, soft[o]) * 255);
+      this.data[o * 2 + 1] = Math.round(Math.min(1, smoothstep(0, 0.85, softZones[o])) * 255);
     }
     this.texture.needsUpdate = true;
   }
 
   /** TSL: mist density (0..1) at a world x/z vec2 node, with slowly drifting wisps. */
-  density(worldXZ: any) {
+  /** TSL: map-border mist and zone fog densities (each 0..1) at a world x/z vec2 node, plus the fog's puff value. */
+  private parts(worldXZ: any) {
     const { ctx } = this;
     const sample = texture(this.texture, worldXZ.sub(this.origin).div(this.extent));
-    const t = ctx.wind.localTime;
-    const drift = ctx.wind.direction.mul(t.mul(0.6));
-    // veil: two noise layers drifting at different speeds open and close gaps, so the ground peeks through and shifts
-    // (barely perceptible: a tenth of the wisp speed, and the veil stays dense with only faint thin spots)
-    const n1 = texture(ctx.noises.perlin, worldXZ.mul(0.05).add(drift.mul(0.12))).r;
-    const n2 = texture(ctx.noises.perlin, worldXZ.mul(0.11).sub(drift.mul(0.2)).add(vec2(t.mul(0.003), t.mul(-0.002)))).r;
-    const gaps = tslSmoothstep(0.25, 0.75, n1.mul(0.6).add(n2.mul(0.4)));
-    const veil = sample.g.mul(mix(0.6, 0.92, gaps));
-    const base = max(sample.r, veil);
+    const drift = ctx.wind.direction.mul(ctx.wind.localTime.mul(0.6));
+    // border mist: thick middle stays solid, the thin edges get wispy
     const wisp = texture(ctx.noises.perlin, worldXZ.mul(0.035).add(drift)).r;
-    // the thick middle stays solid, the thin edges get wispy
-    const wispy = base.mul(float(0.7).add(wisp.mul(0.6))).clamp(0, 1);
-    return mix(wispy, base, base.mul(base)).mul(this.strength);
+    const baseB = sample.r;
+    const border = mix(baseB.mul(float(0.7).add(wisp.mul(0.6))).clamp(0, 1), baseB, baseB.mul(baseB));
+    // zone fog: billowy smoke. Two noise octaves drifting in different directions make puffs and thin gaps, so it
+    // stays partly see-through (houses and trees show as soft shapes) and rolls slowly instead of sitting flat.
+    const n1 = texture(ctx.noises.perlin, worldXZ.mul(0.065).add(drift.mul(0.35))).r;
+    const n2 = texture(ctx.noises.perlin, worldXZ.mul(0.15).sub(drift.mul(0.5))).r;
+    const puff = n1.mul(0.6).add(n2.mul(0.4));
+    const z = sample.g;
+    const raw = z.mul(float(0.12).add(puff.mul(1.15)));
+    const zone = tslSmoothstep(0.2, 0.98, raw).mul(0.9);
+    return { border: border.mul(this.strength), zone: zone.mul(this.strength), puff };
   }
 
-  /** TSL: blend a colour node into the mist colour (the sky) by the density at the fragment. */
+  /** TSL: total mist density (0..1) at a world x/z vec2 node. */
+  density(worldXZ: any) {
+    const { border, zone } = this.parts(worldXZ);
+    return float(1).sub(float(1).sub(border).mul(float(1).sub(zone)));
+  }
+
+  /** TSL: blend a colour node into the mist: sky haze at the map border, warm cream smoke over ungenerated zones. */
   apply(colorNode: any) {
-    const sky = this.ctx.fog.color;
-    const haze = mix(sky, vec3(1), 0.3);
-    return mix(colorNode, haze, this.density(positionWorld.xz));
+    const { ctx } = this;
+    const { border, zone, puff } = this.parts(positionWorld.xz);
+    const sky = ctx.fog.color;
+    const hazeSky = mix(sky, vec3(1), 0.3);
+    // smoke colour: warm cream by day, a cool dim blue-grey at night, lighter and darker in the puffs
+    const smoke = mix(vec3(0.82, 0.76, 0.66), vec3(0.3, 0.3, 0.46), ctx.night.mul(0.85)).mul(float(0.66).add(puff.mul(0.6)));
+    return mix(mix(colorNode, hazeSky, border), smoke, zone);
   }
 }
 
