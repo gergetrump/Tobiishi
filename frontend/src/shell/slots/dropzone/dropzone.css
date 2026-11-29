@@ -1,0 +1,122 @@
+/* Drop zone lane: scrim, island label, hint and upload tray. Tokens come from shell/theme.css.
+ * Button rules use two classes so the `.landing button` styles do not leak in. */
+.dz-root { position: absolute; inset: 0; pointer-events: none; }
+
+.dz-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+.dz-scrim {
+  position: absolute; inset: 0;
+  background: var(--map-scrim);
+  backdrop-filter: blur(4px) saturate(.85);
+  -webkit-backdrop-filter: blur(4px) saturate(.85);
+  opacity: 0;
+  transition: opacity .18s ease-out;
+}
+.dz-scrim[data-on="true"] { opacity: 1; }
+
+/* Label: pops in with a back-out ease, the same feel as the in-scene level banners (Bruno Simon's folio, ported in f-isles/ui/LevelMarkers.ts). */
+.dz-label {
+  position: absolute;
+  transform: translate(-50%, calc(-100% - 28px));
+  display: flex; flex-direction: column; gap: 2px;
+  width: max-content; max-width: min(300px, calc(100% - 24px));
+  padding: 10px 14px;
+  border: 1.5px solid var(--map-rule);
+  border-radius: var(--map-r-card);
+  background: var(--map-cream);
+  color: var(--map-ink);
+  box-shadow: var(--map-shadow);
+  font-family: var(--map-font-ui);
+  animation: dz-pop .28s cubic-bezier(.34, 1.56, .64, 1);
+}
+.dz-label::after {
+  content: ""; position: absolute; left: 50%; bottom: -7px; width: 12px; height: 12px;
+  transform: translateX(-50%) rotate(45deg);
+  background: var(--map-cream); border-right: 1.5px solid var(--map-rule); border-bottom: 1.5px solid var(--map-rule);
+}
+.dz-label-title { font-size: 15px; font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; }
+.dz-label-title b { display: inline; font-weight: 700; color: var(--map-accent); }
+.dz-label-sub { font-size: 12px; color: var(--map-ink-2); }
+.dz-label[data-bad="true"] { border-color: var(--map-accent); }
+
+.dz-hint {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  width: max-content; max-width: min(360px, calc(100% - 32px));
+  padding: 12px 16px; border: 1.5px dashed var(--map-rule); border-radius: var(--map-r-card);
+  background: var(--map-cream); color: var(--map-ink);
+  font: 600 15px/1.3 var(--map-font-ui); text-align: center; overflow-wrap: anywhere;
+  box-shadow: var(--map-shadow);
+}
+.dz-hint-after { top: auto; bottom: 96px; transform: translateX(-50%); border-style: solid; font-weight: 500; font-size: 14px; }
+
+@keyframes dz-pop { from { opacity: 0; transform: translate(-50%, calc(-100% - 20px)) scale(.85); } }
+
+.dz-tray {
+  position: absolute; left: 50%; bottom: var(--map-edge); transform: translateX(-50%);
+  width: min(560px, calc(100% - 2 * var(--map-edge)));
+  max-height: min(46vh, 360px); display: flex; flex-direction: column;
+  border: 1.5px solid var(--map-rule); border-radius: var(--map-r-card);
+  background: var(--map-cream); color: var(--map-ink);
+  box-shadow: var(--map-shadow); font-family: var(--map-font-ui);
+  pointer-events: auto;
+}
+.dz-tray-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 8px 10px 8px 14px; border-bottom: 1px solid var(--map-track); }
+.dz-tray-title { font-weight: 700; font-size: 14px; margin-right: auto; }
+.dz-kind-pick { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--map-ink-2); }
+.dz-kind-pick select, .dz-picker select {
+  font: 500 13px var(--map-font-ui); color: var(--map-ink); background: var(--map-cream-2);
+  border: 1px solid var(--map-rule); border-radius: 8px; padding: 4px 6px; min-height: 0; width: auto; max-width: 100%;
+}
+
+.dz-rows { list-style: none; margin: 0; padding: 4px 0; overflow-y: auto; }
+.dz-row { display: flex; align-items: flex-start; gap: 8px; padding: 7px 10px 7px 14px; }
+.dz-row + .dz-row { border-top: 1px solid var(--map-track); }
+.dz-row-main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.dz-row-name { font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dz-row-meta { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--map-ink-2); min-width: 0; }
+.dz-row-course { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.dz-kind { flex: none; padding: 0 6px; border: 1px solid var(--map-rule); border-radius: 6px; font-size: 11px; text-transform: capitalize; }
+.dz-row-status { font-size: 12px; color: var(--map-ink-2); overflow-wrap: anywhere; }
+.dz-row[data-status="done"] .dz-row-status { color: var(--map-ok); }
+.dz-row[data-status="failed"] .dz-row-status, .dz-row[data-status="rejected"] .dz-row-status { color: var(--map-accent); }
+.dz-bar { display: block; height: 5px; margin-top: 3px; border-radius: 3px; background: var(--map-track); overflow: hidden; }
+.dz-bar span { display: block; height: 100%; background: var(--map-ok); transition: width .15s linear; }
+.dz-row-actions { flex: none; display: flex; align-items: center; gap: 4px; }
+
+.dz-tray .dz-btn, .dz-picker .dz-btn {
+  min-height: 0; width: auto; margin: 0; padding: 4px 10px;
+  border: 1px solid var(--map-rule); border-radius: 8px;
+  background: var(--map-cream-2); color: var(--map-ink);
+  font: 600 12px/1.2 var(--map-font-ui); cursor: pointer; box-shadow: none; transform: none;
+}
+.dz-tray .dz-btn:hover:not(:disabled), .dz-picker .dz-btn:hover:not(:disabled) { background: var(--map-track); transform: none; }
+.dz-tray .dz-btn-x, .dz-picker .dz-btn-x { width: 26px; height: 26px; padding: 0; font-size: 16px; line-height: 1; }
+.dz-tray .dz-btn-retry, .dz-picker .dz-btn-retry { background: var(--map-accent); border-color: var(--map-accent); color: var(--map-on-accent); }
+.dz-tray .dz-btn-retry:hover:not(:disabled), .dz-picker .dz-btn-retry:hover:not(:disabled) { background: var(--map-accent); filter: brightness(1.1); }
+.dz-tray .dz-btn-text { border-color: transparent; background: transparent; }
+
+.dz-tray .dz-btn:focus-visible, .dz-picker .dz-btn:focus-visible, .dz-tray select:focus-visible, .dz-picker select:focus-visible {
+  outline: 2px solid var(--map-accent); outline-offset: 2px;
+}
+
+/* MaterialPicker (also usable outside the map, e.g. in settings). */
+.dz-picker { display: flex; flex-direction: column; gap: 10px; color: var(--map-ink); font-family: var(--map-font-ui); }
+.dz-picker-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.dz-picker-bar label { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--map-ink-2); min-width: 0; }
+.dz-picker .dz-pick-btn { padding: 8px 14px; font-size: 14px; background: var(--map-accent); border-color: var(--map-accent); color: var(--map-on-accent); }
+.dz-picker .dz-pick-btn:hover:not(:disabled) { background: var(--map-accent); filter: brightness(1.1); }
+.dz-picker .dz-pick-btn:disabled { background: var(--map-disabled); border-color: var(--map-disabled); cursor: not-allowed; }
+.dz-picker .dz-rows { border: 1px solid var(--map-track); border-radius: var(--map-r-ctl); background: var(--map-cream); }
+.dz-picker-note { margin: 0; font-size: 13px; color: var(--map-ink-2); overflow-wrap: anywhere; }
+.dz-picker .dz-mat-status { font-size: 12px; color: var(--map-ink-2); }
+
+@media (prefers-reduced-motion: reduce) {
+  .dz-scrim { transition: none; }
+  .dz-label { animation: none; }
+  .dz-bar span { transition: none; }
+}
+
+@media (max-width: 480px) {
+  .dz-label { max-width: calc(100% - 24px); }
+  .dz-tray-head { padding-left: 12px; }
+}
