@@ -1,10 +1,12 @@
 """Scheduled durable PG dispatcher. Checkpoint every page and embedding, fence stale leases."""
 import time
 import logging
+import re
 from urllib.parse import unquote_plus
 from uuid import UUID, uuid4, uuid5
 
 from fastapi import HTTPException
+from pydantic import ValidationError
 from psycopg.types.json import Jsonb
 
 from app.bedrock import Budget, LimitReached, embed
@@ -18,6 +20,16 @@ from app.services.queries import hybrid_search, vector_literal
 LEASE_SECONDS = 300
 MAX_ATTEMPTS = 3
 PIPELINES = {'lecture': 'lecture', 'exercise': 'exercises-and-solutions', 'exam': 'exam'}
+
+
+def failure_reason(exc):
+    validation = exc if isinstance(exc, ValidationError) else exc.__cause__
+    if isinstance(validation, ValidationError):
+        first = validation.errors(include_input=False, include_url=False)[0]
+        path = '_'.join(str(part) for part in first['loc'])
+        return re.sub(r'[^A-Za-z0-9_]', '_',
+                      f'{validation.title}_{path}_{first["type"]}')[:63]
+    return type(exc).__name__
 
 
 def material_pipelines(event):
@@ -62,15 +74,22 @@ def fence(conn, table, key, value, lease):
     return row
 
 
-def release(table, job, failed=False):
+def release(table, job, failed=False, reason=None):
     key = 'material_id' if table == 'processing_jobs' else 'id'
     with connect() as conn:
-        # No exception text or model/course content is copied into operational errors.
+        # Only the exception class and saved page number are exposed. Exception
+        # messages can contain document text or model output and stay private.
+        safe_reason = reason if isinstance(reason, str) and re.fullmatch(r'[A-Za-z][A-Za-z0-9_]{0,63}', reason) else 'WorkerError'
+        error = None
+        if failed:
+            if table == 'processing_jobs':
+                current = conn.execute('SELECT next_page FROM processing_jobs WHERE material_id=%s', (job[key],)).fetchone()
+                error = f'Page {current["next_page"]}: {safe_reason}. Retry from the saved checkpoint.' if current else 'Processing failed.'
+            else:
+                error = 'Research processing failed; retry is scheduled or available after the retry limit.'
         conn.execute(f'''UPDATE {table} SET status=CASE WHEN %s AND attempts>=3 THEN 'failed' ELSE 'queued' END,error=%s,lease_id=NULL,lease_until=NULL,
             available_at=now()+interval '30 seconds' WHERE {key}=%s AND lease_id=%s AND status='processing' ''',
-            (failed,
-             'Processing failed; retry is scheduled or available after the retry limit.' if failed else None,
-             job[key], job['lease_id']))
+            (failed, error, job[key], job['lease_id']))
         if table == 'research_jobs':
             conn.execute("UPDATE research_jobs SET request='{}' WHERE id=%s AND status='failed'", (job[key],))
 
@@ -258,8 +277,8 @@ def dispatch(context):
         process_material(job, Budget(seconds=remaining, calls=100, tokens=500000))
     except LimitReached:
         release('processing_jobs', job)
-    except Exception:
-        release('processing_jobs', job, failed=True)
+    except Exception as exc:
+        release('processing_jobs', job, failed=True, reason=failure_reason(exc))
     return {'status': 'dispatched', 'kind': 'material'}
 
 

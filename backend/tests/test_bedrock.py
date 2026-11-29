@@ -29,6 +29,45 @@ class BedrockTests(TestCase):
         self.assertEqual(set(schema),{'type','properties','required'})
         self.assertEqual(request['toolConfig']['toolChoice'],{'tool':{'name':'submit'}})
 
+    def test_generated_item_title_stays_in_tool_schema_and_invalid_output_is_retried(self):
+        aws=Mock()
+        def response(value):
+            return {'stopReason':'tool_use','output':{'message':{'content':[{'toolUse':{
+                'name':'submit','input':value}}]}}}
+        aws.converse.side_effect=[
+            response({'transcription':'','classification':'administrative','items':[], 'links':[]}),
+            response({'transcription':'','classification':'administrative','items':[], 'links':[], 'notices':[]}),
+        ]
+        with patch.dict(os.environ,{'BEDROCK_MODEL_ID':'test'}),patch('app.bedrock.client',return_value=aws):
+            result=structured(GeneratedPage,'Classify page',{},budget=Budget(calls=2,tokens=30000),max_tokens=500)
+        self.assertEqual(result.classification,'administrative')
+        self.assertEqual(aws.converse.call_count,2)
+        schema=aws.converse.call_args.kwargs['toolConfig']['tools'][0]['toolSpec']['inputSchema']['json']
+        self.assertIn('title',schema['properties']['items']['items']['properties'])
+        self.assertIn('invalid',aws.converse.call_args.kwargs['messages'][0]['content'][-1]['text'])
+
+    def test_generated_item_accepts_only_explicit_absent_target_placeholders(self):
+        source=uuid4()
+        item={'temp_id':'a','kind':'definition','title':'A','content':'A is a method.',
+              'citations':[{'source_id':str(source),'quote':'A is a method.'}]}
+        for placeholder in ('', 'none', 'null', 'n/a'):
+            generated=GeneratedPage.model_validate({
+                'transcription':'A is a method.','classification':'substantive',
+                'items':[{**item,'target_id':placeholder,'solution':placeholder}],
+                'links':[],'notices':[]}).items[0]
+            self.assertIsNone(generated.target_id)
+            self.assertIsNone(generated.solution)
+        with self.assertRaises(ValidationError):
+            GeneratedPage.model_validate({'transcription':'A is a method.','classification':'substantive',
+                'items':[{**item,'target_id':'invented'}],'links':[],'notices':[]})
+
+    def test_administrative_page_excludes_conflicting_model_items_with_notice(self):
+        page=GeneratedPage.model_validate({'transcription':'Course requirements',
+            'classification':'administrative','items':[{'unexpected':'untrusted'}],
+            'links':[],'notices':[]})
+        self.assertEqual(page.items,[])
+        self.assertIn('review its classification',page.notices[0])
+
     def test_embed_is_real_titan_contract_and_rejects_invalid_vectors(self):
         aws=Mock()
         aws.invoke_model.return_value={'body':BytesIO(json.dumps({'embedding':[1.0]+[0.0]*1023}).encode())}
@@ -68,6 +107,35 @@ class BedrockTests(TestCase):
         with patch('app.services.generation.structured',return_value=generated):
             with self.assertRaisesRegex(ValueError,'provided uploaded page'):
                 generate_page(material,1,source,'A supports B.',b'image',[],Budget())
+
+    def test_page_generation_uses_larger_output_only_after_truncation(self):
+        material,source=uuid4(),uuid4()
+        generated=GeneratedPage(transcription='',classification='administrative',items=[],links=[],notices=[])
+        with patch('app.services.generation.structured',side_effect=[
+            ValueError('Model output was truncated; page or answer requires retry/review.'),generated]) as call:
+            _,proposal=generate_page(material,1,source,'Course logistics',b'image',[],Budget())
+        self.assertEqual([entry.kwargs['max_tokens'] for entry in call.call_args_list],[2000,4000])
+        self.assertEqual(proposal.items,[])
+
+    def test_draft_reference_id_cannot_be_overwritten_by_model_temp_id(self):
+        material,source,reference=uuid4(),uuid4(),uuid4()
+        evidence=[{'source_id':str(source),'quote':'A supports B.'}]
+        generated=GeneratedPage.model_validate({'transcription':'A supports B.','classification':'substantive',
+            'items':[{'temp_id':str(reference),'target_id':str(reference),'kind':'claim','title':'A','content':'A supports B.',
+                      'citations':evidence},
+                     {'temp_id':'new','kind':'claim','title':'B','content':'B follows A.',
+                      'citations':evidence}],
+            'links':[{'source':str(reference),'target':'new','type':'related_to','inferred':True,
+                      'rationale':'Shared support','citations':evidence}], 'notices':[]})
+        refs=[{'id':reference,'kind':'claim','title':'Existing A','content':'Existing A.'}]
+        with patch('app.services.generation.structured',return_value=generated):
+            _,proposal=generate_page(material,4,source,'A supports B.',b'image',[],Budget(),draft_references=refs)
+        self.assertNotEqual(proposal.items[0].id,reference)
+        self.assertEqual(proposal.links[0].source_id,reference)
+        self.assertEqual(proposal.links[0].target_id,proposal.items[1].id)
+        self.assertIn('reused an existing item ID',' '.join(proposal.notices))
+        self.assertIsNone(proposal.items[0].target_id)
+        self.assertIn('merge into an earlier draft',' '.join(proposal.notices))
 
     def test_no_uncited_or_unsourced_official_solutions(self):
         item={'id':str(uuid4()),'kind':'exercise','title':'Task','content':'Calculate','solution':'42',

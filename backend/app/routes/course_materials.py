@@ -121,7 +121,7 @@ def materials(group_id: UUID, course_id: UUID, claims: Identity, after: UUID | N
               limit: int = Query(default=20, ge=1, le=50)):
     with connect() as conn:
         require_course(conn, group_id, course_id, claims['sub'])
-        rows = conn.execute('''SELECT m.id,m.filename,m.document_type,m.origin,j.status,j.next_page,j.total_pages
+        rows = conn.execute('''SELECT m.id,m.filename,m.document_type,m.origin,j.status,j.next_page,j.total_pages,j.attempts,j.error
             FROM materials m JOIN processing_jobs j ON j.material_id=m.id
             WHERE m.group_id=%s AND m.course_id=%s AND m.deleted_at IS NULL
               AND (%s::uuid IS NULL OR m.id>%s) ORDER BY m.id LIMIT %s''',

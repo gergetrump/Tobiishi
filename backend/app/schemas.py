@@ -2,7 +2,7 @@
 from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator, model_validator
 
 Text = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=12000)]
 Title = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=240)]
@@ -82,6 +82,22 @@ class GeneratedItem(Closed):
     solution_citations: list[Citation] = Field(default_factory=list, max_length=30)
     conflicts: list[str] = Field(default_factory=list, max_length=20)
 
+    @field_validator('target_id', mode='before')
+    @classmethod
+    def absent_target(cls, value):
+        # Nova sometimes spells an absent optional UUID as a word. Only these
+        # explicit placeholders are equivalent to null; unknown IDs still fail.
+        if isinstance(value, str) and value.strip().lower() in ('', 'none', 'null', 'n/a'):
+            return None
+        return value
+
+    @field_validator('solution', mode='before')
+    @classmethod
+    def absent_solution(cls, value):
+        if isinstance(value, str) and value.strip().lower() in ('', 'none', 'null', 'n/a'):
+            return None
+        return value
+
 
 class GeneratedLink(Closed):
     source: str = Field(min_length=1, max_length=50)
@@ -98,6 +114,15 @@ class GeneratedPage(Closed):
     items: list[GeneratedItem] = Field(max_length=60)
     links: list[GeneratedLink] = Field(max_length=120)
     notices: list[str] = Field(max_length=30)
+
+    @model_validator(mode='before')
+    @classmethod
+    def non_substantive_items(cls, value):
+        if isinstance(value, dict) and value.get('classification') in ('administrative', 'unreadable') and value.get('items'):
+            return {**value, 'items': [], 'links': [],
+                    'notices': list(value.get('notices') or [])[:29] +
+                    ['The model also suggested items on this non-substantive page; review its classification.']}
+        return value
 
     @model_validator(mode='after')
     def coverage(self):
