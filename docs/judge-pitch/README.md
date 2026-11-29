@@ -1,6 +1,6 @@
 # Judge presentation
 
-Open `index.html` in a browser. The deck works offline. It uses the new wide island image as a full-screen cover background, plus the supplied login and full-island screenshots; the chat slide uses an illustrative knowledge-item card so its graph structure is legible to judges.
+Open `index.html` in a browser. The deck works offline. It uses the new wide island image as a full-screen cover background, plus the supplied login and full-island screenshots; the chat slide uses an illustrative knowledge-item card so its graph structure is legible to judges. The final slide includes a local QR image linked to the testing deployment at `https://d2trqxtvcco5u3.cloudfront.net/`.
 
 Use the arrow keys or Page Up/Down to change slides. Press **N** for the speaker script and each slide's time range, **F** for fullscreen, and **R** to restart. The six scripts have a combined target of three minutes. The slides have no visible navigation bar or timer.
 
