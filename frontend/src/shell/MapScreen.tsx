@@ -135,7 +135,7 @@ export default function MapScreen({ api, active, reloadKey, onOpenSettings, onCr
       <div ref={host} className="shell-map-host" tabIndex={-1} />
       {handle && input && (
         <div className="shell-layers">
-          <AvatarLayer handle={handle} input={input} />
+          <AvatarLayer handle={handle} input={input} api={api} />
           <DropZoneLayer handle={handle} input={input} api={api} />
           <GenerationLayer handle={handle} input={input} api={api} />
           <EdgeUi handle={handle} input={input} onOpenSettings={onOpenSettings} api={api} />

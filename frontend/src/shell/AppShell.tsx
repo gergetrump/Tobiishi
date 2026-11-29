@@ -1,6 +1,6 @@
 /* The signed-in app: onboarding until the profile is complete, then the map with pages (settings, profile, study
  * groups) opened over it. Escape or "Back to map" closes a page and returns focus to what opened it. */
-import { StrictMode, useCallback, useEffect, useRef, useState } from "react";
+import { StrictMode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import AccountDetails from "../AccountDetails";
 import type { SignedInSession } from "../auth/AuthFlow";
 import Groups from "../features/groups/Groups";
@@ -16,7 +16,8 @@ type View = "map" | "settings" | "profile" | "groups";
 type GroupsPanel = "create" | "join" | "groups";
 
 export default function AppShell({ subject, claims, inviteToken, clearInvite, busy, onSignOut }: SignedInSession) {
-  const api = createMapApi();
+  // One API per signed-in user: the identity it caches is never reused for the next user in this tab.
+  const api = useMemo(() => createMapApi({ subject }), [subject]);
   const [profileComplete, setProfileComplete] = useState(false);
   const hasInvite = Boolean(inviteToken) || new URLSearchParams(location.search).has("invite");
   const [view, setView] = useState<View>(hasInvite ? "groups" : "map");

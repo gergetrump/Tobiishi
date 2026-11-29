@@ -10,7 +10,7 @@ The signed-in app around the hex map. `App.tsx` composes `auth/AuthFlow` (Cognit
 | `../auth/AuthFlow.tsx` | Session and the sign-in logic; the screens are cards over the hero (`AuthCard`, `HeroAuth`); renders the signed-in app | shell |
 | `../auth/authClient.ts` | `AuthClient` seam (Amplify by default; dev-only mock `mockAuthClient.ts` for `?mock=1&auth=1`) | forms lane |
 | `AppShell.tsx` | Onboarding gate, map, pages over the map, Escape and focus return | shell |
-| `MapScreen.tsx` | Mounts `mountMap` full-viewport, feeds it from `createMapApi()`, loading / error / empty states, renders the slots | shell |
+| `MapScreen.tsx` | Mounts `mountMap` full-viewport, feeds it from the session API (`createMapApi({ subject })`, built once per signed-in user in `AppShell`), loading / error / empty states, renders the slots | shell |
 | `transitions.ts` | Animation hooks between screens (instant defaults) | shell |
 | `transitions.impl.ts`, `transitionCover.ts` | The installed transitions: landing scene to map, settings dip, unfog pop, `tobiishi:unfog` listener | transitions lane |
 | `useMapEvents.ts` | `useMapEvents(handle, cb, types?)`: the map's event bus for slots | shell |
@@ -28,7 +28,7 @@ The signed-in app around the hex map. `App.tsx` composes `auth/AuthFlow` (Cognit
 
 ```ts
 EdgeUi({ handle: MapHandle, input: MapInput, onOpenSettings(): void })
-AvatarLayer({ handle: MapHandle, input: MapInput })
+AvatarLayer({ handle: MapHandle, input: MapInput, api: MapApi })
 DropZoneLayer({ handle: MapHandle, input: MapInput, api: MapApi })
 GenerationLayer({ handle: MapHandle, input: MapInput, api: MapApi })
 OnboardingFlow({ claims: Claims, api: MapApi, hasInvite: boolean, onDone(result?: { clearInvite?: boolean }): void, onSignOut?(): void, busy?: boolean })

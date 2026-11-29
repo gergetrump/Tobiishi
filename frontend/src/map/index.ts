@@ -12,10 +12,10 @@ export function wantsMockMapApi(search = typeof location === "undefined" ? "" : 
   return new URLSearchParams(search).get("mock") === "1" || import.meta.env?.VITE_MAP_API === "mock";
 }
 
-let shared: MapApi | undefined;
-
-/** One shared instance per page, so the map and the panels see the same subscriptions. */
-export function createMapApi(): MapApi {
-  shared ??= wantsMockMapApi() ? createMockMapApi() : createRealMapApi();
-  return shared;
+/** A new API for one signed-in session. Create it once per session (the shell does) and hand it to every panel, so
+ * they share subscriptions, and so a second user in the same tab never sees the first user's identity. */
+export function createMapApi(options: { subject?: string } = {}): MapApi {
+  if (wantsMockMapApi()) return createMockMapApi();
+  const { subject } = options;
+  return createRealMapApi(subject ? { getSubject: () => Promise.resolve(subject) } : {});
 }
