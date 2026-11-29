@@ -9,10 +9,19 @@ from functools import lru_cache
 import boto3
 from botocore.config import Config
 from botocore.exceptions import ClientError
+from pydantic import ValidationError
 
 
 class LimitReached(Exception):
     pass
+
+
+class StructuredOutputError(ValueError):
+    """The model answered, but not with a usable result. `reason` is a content-free code for logs."""
+
+    def __init__(self, reason, message):
+        super().__init__(message)
+        self.reason = reason
 
 
 @dataclass
@@ -77,22 +86,34 @@ def structured(schema, instructions, payload, *, image=None, budget=None, max_to
         request['inferenceConfig'] = {'temperature': 0.3 if attempt else 0, 'maxTokens': max_tokens}
         try:
             response = client('bedrock-runtime', timeout).converse(**request)
-            break
         except ClientError as exc:
             # The model occasionally returns output Bedrock rejects (ModelErrorException); try again within the budget.
             if exc.response.get('Error', {}).get('Code') != 'ModelErrorException' or attempt >= model_error_retries:
                 raise
             attempt += 1
+            continue
+        usage = response.get('usage', {})
+        if 'inputTokens' in usage and 'outputTokens' in usage:
+            actual = usage['inputTokens'] + usage['outputTokens']
+            budget.used_tokens += actual - (input_bound + max_tokens)
+        try:
+            return _parse(schema, response)
+        except StructuredOutputError:
+            if attempt >= model_error_retries:
+                raise
+            attempt += 1
+
+
+def _parse(schema, response):
     if response.get('stopReason') == 'max_tokens':
-        raise ValueError('Model output was truncated; page or answer requires retry/review.')
+        raise StructuredOutputError('truncated', 'Model output was truncated; page or answer requires retry/review.')
     outputs = [block['toolUse'] for block in response['output']['message']['content'] if 'toolUse' in block]
     if len(outputs) != 1 or outputs[0]['name'] != 'submit':
-        raise ValueError('Model did not return exactly the required structured result.')
-    usage = response.get('usage', {})
-    if 'inputTokens' in usage and 'outputTokens' in usage:
-        actual = usage['inputTokens'] + usage['outputTokens']
-        budget.used_tokens += actual - (input_bound + max_tokens)
-    return schema.model_validate(outputs[0]['input'])
+        raise StructuredOutputError('no_tool', 'Model did not return exactly the required structured result.')
+    try:
+        return schema.model_validate(outputs[0]['input'])
+    except ValidationError as exc:
+        raise StructuredOutputError('schema', 'Model result did not match the schema.') from exc
 
 
 def embed(text, budget=None):
