@@ -13,6 +13,7 @@ Owner: Codex
 - Follow-up: corrected the illustrative knowledge item to show the actual `requires` and `related_to` graph link types. Checked the labels against the backend schema and Git whitespace.
 - Follow-up: removed the bottom navigation bar, shortcut hint, timer/progress display, and their JavaScript and CSS. Keyboard slide navigation, notes, fullscreen, and restart remain. The deck background no longer has a bottom fade reserved for the controls. Checked six slides and 180 seconds, absence of the overlay and stale DOM references, keyboard interactions in a DOM stub, JavaScript syntax, and Git whitespace; visual browser review remains open.
 - Follow-up: rounded the slide 02 island image corners to match the deck's other photos. Checked the selector targets only the island image and Git whitespace.
+- Follow-up: clarified the Bayes-related example label and updated slide 04 to show keyword and semantic item search, deeper graph traversal, original-upload search, internet fallback, and a sourced answer with working. Aligned the roadmap, README, and graph summary with that chat scope, including separate labeling of internet evidence. Adjusted the slide's time allocation while keeping the deck at three minutes. Checks: HTML parsed as six slides totaling 180 seconds; all local images exist and have alt text; inline JavaScript syntax and Git whitespace checks passed. The script has 375 words. Visual browser review remains open because the local-file preview was blocked by browser URL policy.
 
 ## 2026-11-29 — Create three-minute judge presentation
 

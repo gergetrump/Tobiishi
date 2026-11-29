@@ -12,10 +12,12 @@ Planned flow for answering a question inside a level:
 
 ```text
 Load the current level's published knowledge items in prerequisite order
-  → follow relevant prerequisite and related graph links
-  → fetch cited source pages for remaining gaps
+  → find relevant items with keyword and semantic search
+  → follow relevant prerequisite and related graph links as needed
+  → search original uploaded documents for remaining gaps
+  → search the internet for evidence still missing, labeled separately
   → pass bounded context to the member's connected local AI client
-  → show its sourced answer in the website chat
+  → show its answer with sources and any necessary working in the website chat
 ```
 
 ### Frontend proposal

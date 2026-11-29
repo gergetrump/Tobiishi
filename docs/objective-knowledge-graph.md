@@ -54,15 +54,17 @@ Members ask questions in the website chat while viewing a topic level. The level
 
 ```text
 Load the current level's published items in prerequisite order
-  → select the items relevant to the question and follow connected prerequisites and related links
-  → fetch cited original passages if the graph context leaves gaps
+  → find relevant items with keyword and semantic search
+  → follow connected prerequisites and related links, going deeper as needed
+  → search original uploaded passages for remaining gaps
+  → search the internet for evidence still missing, labeled separately
   → give bounded, membership-authorized context to the member's connected local AI client
-  → show its cited answer in the same website chat
+  → show its answer with sources and any necessary working in the same website chat
 ```
 
-The current level, rather than a whole-course search, supplies the first context. Follow relevant relationships to identify missing definitions, assumptions, methods, or task details. Keyword and semantic search can help select items or recover material outside that initial neighborhood. Retrieval stays bounded by context and time limits.
+The current level supplies the first context. Keyword and semantic search select relevant items, including material outside that initial neighborhood. Follow relevant relationships to identify missing definitions, assumptions, methods, or task details. Retrieval stays bounded by context and time limits.
 
-Original-document search uses indexed extracted passages with document and page references to recover information that has no knowledge item yet. Outside sources, if added later, must be labeled separately from official and supplementary course material.
+Original-document search uses indexed extracted passages with document and page references to recover information that has no knowledge item yet. Search the internet only for evidence still missing after checking the graph and uploads; label outside sources separately from official and supplementary course material. Outside evidence does not become published graph knowledge without review.
 
 Answers cite evidence, distinguish official and supplementary material, and flag discrepancies. Derived answers show their working and cite the methods applied. When support remains incomplete, the answer explains the unresolved part. Reaching a retrieval limit does not establish that the course material lacks an answer.
 
