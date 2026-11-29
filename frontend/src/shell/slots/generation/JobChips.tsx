@@ -30,7 +30,7 @@ export default function JobChips({ jobs, input, onShow, onDismiss }: JobChipsPro
         const title = topic?.title ?? job.title;
         const state = label(job, Boolean(topic));
         return (
-          <li key={job.key} className="gen-chip" data-phase={job.phase}>
+          <li key={job.key} className="gen-chip" data-phase={job.phase} data-job={job.key}>
             <button type="button" className="gen-chip-main" onClick={() => onShow(job)} disabled={!topic}
               title={`${title}: ${state}`} aria-label={`${title}: ${state}. Show on the map`}>
               <span className="gen-dot" aria-hidden="true" />

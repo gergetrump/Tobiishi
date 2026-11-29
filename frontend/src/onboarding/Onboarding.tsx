@@ -45,6 +45,8 @@ export default function Onboarding({ claims, api, hasInvite, onDone, onSignOut, 
   const [attempt, setAttempt] = useState(0);
   const escapeCourse = useRef<() => void>(() => {});
   const leaving = useRef(false);
+  // The card goes as soon as the hand-over starts, so the islands sink and the cover comes in on a clear screen.
+  const [left, setLeft] = useState(false);
   const heroActive = useRef(active);
   heroActive.current = active;
   const latestHandle = useRef(handle);
@@ -54,6 +56,7 @@ export default function Onboarding({ claims, api, hasInvite, onDone, onSignOut, 
   const toMap = useCallback(async (result?: { clearInvite?: boolean }) => {
     if (leaving.current) return;
     leaving.current = true;
+    setLeft(true);
     if (heroActive.current) {
       await transitions.heroToMap(latestHandle.current);
       hero.release();
@@ -119,7 +122,7 @@ export default function Onboarding({ claims, api, hasInvite, onDone, onSignOut, 
     void toMap();
   }
 
-  if (leaving.current) return null;
+  if (left || leaving.current) return null;
   if (load.status === "loading") return <p className="hero-loading" role="status">Loading your account…</p>;
   if (!handle || !grown) return <p className="hero-loading" role="status">Setting up your space…</p>;
 

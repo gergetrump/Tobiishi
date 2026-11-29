@@ -2,6 +2,7 @@ import * as THREE from "three/webgpu";
 import type { Ctx } from "../context";
 import { levelState, type Level, type LevelState, type MapData, type ProgressByLevel, type ShipNote } from "../data/types";
 import type { World } from "../world/World";
+import { HEX_SIZE } from "../constants";
 import { CourseBanners } from "./CourseBanners";
 import { LevelMarkers, MARKER_CSS, levelFraction } from "./LevelMarkers";
 
@@ -105,8 +106,8 @@ export class Ui {
       (opts.mute ? '<button type="button" data-a="mute" aria-label="Toggle sound">&#9835;</button>' : "");
     ctl.addEventListener("click", (e) => {
       const a = (e.target as HTMLElement).closest("button")?.dataset.a;
-      if (a === "in") world.view.zoomBy(-0.15);
-      if (a === "out") world.view.zoomBy(0.15);
+      if (a === "in") this.zoomIn();
+      if (a === "out") this.world.view.zoomBy(0.15);
       if (a === "mute") (e.target as HTMLElement).closest("button")!.style.opacity = this.onMuteToggle() ? "0.45" : "1";
     });
     if (opts.controls) this.root.append(ctl);
@@ -114,6 +115,33 @@ export class Ui {
     this.listen(world);
     if (opts.keyboard) window.addEventListener("keydown", this.onKey);
     ctx.ticker.events.on("tick", this.tick, 30);
+  }
+
+  /**
+   * Zoom button: zoom towards land. When the screen centre is over open water, the focus first moves to the land
+   * tile nearest the middle of the land in view (or the nearest land at all), so zooming in always ends on an island.
+   */
+  private zoomIn() {
+    const { view, map } = this.world;
+    const { focus, optimalArea } = this.ctx;
+    const nearest = (x: number, z: number, within = Infinity) => {
+      let best: (typeof map.tiles)[number] | undefined, bd = within * within;
+      for (const t of map.tiles) {
+        const d = (t.x - x) ** 2 + (t.z - z) ** 2;
+        if (d < bd) { bd = d; best = t; }
+      }
+      return best;
+    };
+    if (map.tiles.length && !nearest(focus.x, focus.z, HEX_SIZE * 1.5)) {
+      let x = 0, z = 0, n = 0;
+      for (const t of map.tiles) {
+        if (Math.hypot(t.x - optimalArea.center.x, t.z - optimalArea.center.z) > optimalArea.radius * 0.7) continue;
+        x += t.x; z += t.z; n++;
+      }
+      const to = n ? nearest(x / n, z / n) : nearest(focus.x, focus.z);
+      if (to) view.flyTo(to.x, to.z);
+    }
+    view.zoomBy(-0.15);
   }
 
   /** The map data changed (levels, fog, islands): bring badges, rings and banners in line with it. */

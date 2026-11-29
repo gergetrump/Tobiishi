@@ -7,7 +7,7 @@ import { useMapEvents } from "../useMapEvents";
 import GenerationCard from "./generation/GenerationCard";
 import JobChips from "./generation/JobChips";
 import { openLesson } from "./generation/openLesson";
-import { useUnfogSignal, type UnfogDetail } from "./generation/unfog";
+import { unfogEventName, useUnfogSignal, type UnfogDetail } from "./generation/unfog";
 import { isActive, jobKey, useGenerationJobs, type TrackedJob } from "./generation/useGenerationJobs";
 import { useTopicAnchor } from "./generation/useTopicAnchor";
 import "./generation/generation.css";
@@ -94,6 +94,24 @@ export default function GenerationLayer({ handle, input, api }: GenerationLayerP
     const timers = ready.map(job => window.setTimeout(() => dismiss(job.key), Math.max(0, job.changedAt + readyChipMs - Date.now())));
     return () => timers.forEach(id => window.clearTimeout(id));
   }, [jobs, dismiss]);
+
+  // The topic just unfogged: its card steps aside so the building pop and the regrowth stay visible. The job's
+  // "Ready" chip remains (it reopens the card); keyboard focus that was inside the card moves to that chip.
+  useEffect(() => {
+    const onUnfog = (event: CustomEvent<UnfogDetail>) => {
+      const { islandId, topicId } = event.detail ?? {};
+      const inCard = Boolean(document.activeElement?.closest(".gen-card"));
+      setOpen(current => current && current.islandId === islandId && current.topicId === topicId ? null : current);
+      if (inCard && typeof islandId === "string" && typeof topicId === "string") {
+        requestAnimationFrame(() => {
+          if (document.activeElement && document.activeElement !== document.body) return;
+          document.querySelector<HTMLButtonElement>(`.gen-chip[data-job="${CSS.escape(jobKey(islandId, topicId))}"] .gen-chip-main`)?.focus();
+        });
+      }
+    };
+    window.addEventListener(unfogEventName, onUnfog);
+    return () => window.removeEventListener(unfogEventName, onUnfog);
+  }, []);
 
   useUnfogSignal(input, detail => {
     const id = nextHighlight.current++;
