@@ -481,3 +481,13 @@ Owner: Claude
 - Follow-up (fog look): zone fog is now billowy cream smoke (two drifting noise octaves, partly see-through with gaps, puff shading, warm beige by day and a dim cool blue-grey at night) in its own texture channel (G), separate from the sky-tinted map-border mist (R); the solid/veil zone split is gone (`veil` on MistZone is kept but ignored).
 - Follow-up (fog height): zone fog has a rolling top (noise-modulated, around y=3) so rooftops and tree tops poke out while ground and walls sink in, and it is denser towards the ground. Research (Google AI Mode and search results; not read in depth): stylized games usually fake volume with height fog, soft billboard particles or displaced cloud meshes rather than ray marching; a world-space height cutoff was the cheap one that fit our shader. Not done: soft depth-faded cloud meshes. Shared values in the mist shader must be `.toVar()` or compilation stalls.
 - Hex map: ribbon banner with the course title above each island (ui/CourseBanners.ts); tile tops now get absolute biome colours (lime/green/grey/sand shades per tile, beaches on the shore) via a top-face-only instance colour.
+
+## 2026-11-29 — Map data contract and offline mock
+
+Owner: Claude
+
+- Added the app-side boundary for the hex map: `frontend/src/map/contract.ts` (`MapInput`, `MapIsland`, `MapTopic`, `MapMember`, `LevelStatus`), the `MapApi` interface (`api.ts`), pure backend-to-map translation (`mapping.ts`), a real client over the existing routes (`realApi.ts`), an offline mock persisted in localStorage (`mockApi.ts`) and `createMapApi()` (`index.ts`, mock with `?mock=1` or `VITE_MAP_API=mock`).
+- Moved the direct-S3 group material upload out of `GroupMaterials.tsx` into `frontend/src/api/groupMaterials.ts` so the panel and the map client share it (no behaviour change).
+- The backend has no per-topic status or generation endpoint: the real client derives a placeholder status and rejects generation with `NotImplementedInBackend`. Contract, endpoint mapping, the two upload paths and proposed backend extensions are in `docs/map-contract.md`.
+- Checks: strict `tsc --noEmit` (scratch config) clean for the new files and `GroupMaterials.tsx`; `npm run build` passes (the map module is not imported by an entry yet, so the build does not cover it); throwaway scripts (not committed) checked the status derivation, member mapping, the mock's upload, generation, completion, profile revision, invite and persistence behaviour (including throwing storage) and the real client's mapping with a fake request function.
+- Open: the real client was not run against the testing backend; `loadMap()` makes one progress request per member; the engine must key members by `(islandId, id)`.
