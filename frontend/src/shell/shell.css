@@ -222,3 +222,16 @@
 .dl-card .disc-confirm p { font-size: .75rem; }
 .dl-card .disc-error { font-size: .75rem; }
 .dl-card .dl-name { font-size: .9rem; line-height: 1.2; }
+
+/* mcp lane: the "Add MCP" page. */
+.mcp-page h3 { margin: 1.1rem 0 .3rem; font-size: 1rem; }
+.mcp-lead { color: var(--map-ink-2); }
+.mcp-note { color: var(--map-ink-2); font-size: .9rem; min-height: 1.2em; margin: .35rem 0; }
+.mcp-list { margin: .4rem 0 0; padding-left: 1.2rem; display: grid; gap: .4rem; }
+.mcp-code { position: relative; margin: .5rem 0; }
+.mcp-code pre { margin: 0; padding: .75rem 5.5rem .75rem .85rem; max-height: 14rem; overflow: auto; border: 1px solid var(--map-rule);
+  border-radius: 8px; background: var(--map-cream-2); font: .82rem/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+.mcp-code button { position: absolute; top: .45rem; right: .45rem; min-width: 4.6rem; }
+.mcp-tabs { display: flex; flex-wrap: wrap; gap: .5rem; margin: .4rem 0; }
+.mcp-tabs button[aria-pressed="true"] { font-weight: 700; border-color: var(--map-ink); }
+@media (max-width: 480px) { .mcp-code pre { padding-right: .85rem; padding-bottom: 2.9rem; } .mcp-code button { top: auto; bottom: .45rem; } }

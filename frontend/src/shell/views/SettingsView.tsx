@@ -8,7 +8,7 @@ import MaterialPicker from "../slots/MaterialPicker";
 import OwnerControls from "../../features/groups/OwnerControls";
 import type { StudyGroup } from "../../map/api";
 
-export type SettingsTarget = "profile" | "groups" | "create" | "join" | "discover";
+export type SettingsTarget = "profile" | "groups" | "create" | "join" | "discover" | "mcp";
 
 export interface SettingsViewProps {
   claims: Claims;
@@ -87,6 +87,14 @@ export default function SettingsView({ claims, api, islands = [], busy, onOpen, 
             <MaterialPicker api={api} islands={islands} />
           </section>
         )}
+
+        <section aria-labelledby="settings-mcp">
+          <h2 id="settings-mcp">Connect your AI</h2>
+          <p>Use your own AI assistant with your study groups: search the graph, upload and download materials, and have topics adapted to you.</p>
+          <div className="auth-actions">
+            <button type="button" onClick={() => onOpen("mcp")}>Add MCP</button>
+          </div>
+        </section>
 
         <section aria-labelledby="settings-session">
           <h2 id="settings-session">Sign out</h2>

@@ -10,11 +10,12 @@ import DiscoverView from "./views/DiscoverView";
 import LessonView from "./views/LessonView";
 import MapScreen from "./MapScreen";
 import OnboardingFlow from "./slots/OnboardingFlow";
+import McpView from "./views/McpView";
 import SettingsView, { type SettingsTarget } from "./views/SettingsView";
 import "./theme.css";
 import "./shell.css";
 
-type View = "map" | "settings" | "profile" | "groups" | "discover" | "lesson";
+type View = "map" | "settings" | "profile" | "groups" | "discover" | "lesson" | "mcp";
 type GroupsPanel = "create" | "join" | "groups";
 
 export default function AppShell({ subject, claims, inviteToken, clearInvite, busy, onSignOut }: SignedInSession) {
@@ -70,6 +71,7 @@ export default function AppShell({ subject, claims, inviteToken, clearInvite, bu
     setView(next);
     // A page closed again before this frame must not take the focus back.
     if (next === "settings") requestAnimationFrame(() => { if (currentView.current === "settings") document.getElementById("settings-title")?.focus(); });
+    if (next === "mcp") requestAnimationFrame(() => { if (currentView.current === "mcp") document.getElementById("mcp-title")?.focus(); });
     if (next === "profile") requestAnimationFrame(() => { if (currentView.current === "profile") document.getElementById("landing-title")?.focus(); });
   }
 
@@ -181,8 +183,15 @@ export default function AppShell({ subject, claims, inviteToken, clearInvite, bu
         <div className="shell-overlay-host">
           <SettingsView claims={claims} api={api} islands={mapInput?.islands} busy={busy} onClose={closePanel} onGroupDeleted={closePanel} onSignOut={onSignOut}
             onOpen={(target: SettingsTarget) => target === "profile" ? navigate("profile")
+              : target === "mcp" ? navigate("mcp")
               : target === "discover" ? startDiscover()
               : navigate("groups", target === "groups" ? undefined : target)} />
+        </div>
+      )}
+
+      {view === "mcp" && (
+        <div className="shell-overlay-host">
+          <McpView onClose={() => navigate("settings")} />
         </div>
       )}
 
