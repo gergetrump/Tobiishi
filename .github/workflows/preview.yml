@@ -2,7 +2,7 @@ name: Pull request preview
 
 on:
   workflow_run:
-    workflows: [Build pull request preview]
+    workflows: [Validate pull request app]
     types: [completed]
   workflow_dispatch:
     inputs:
@@ -15,7 +15,7 @@ permissions: {}
 
 jobs:
   resolve:
-    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.head_repository.id == github.event.repository.id
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.event == 'pull_request_target' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_repository.id == github.event.repository.id)
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -36,7 +36,7 @@ jobs:
               "$RUNNER_TEMP/pr.json" > /dev/null
           else
             jq -e --argjson repo_id 1475613083 \
-              '(.workflow_run.event == "pull_request" or .workflow_run.event == "pull_request_target") and
+              '.workflow_run.event == "pull_request_target" and
                .workflow_run.path == ".github/workflows/preview-build.yml" and
                .repository.id == $repo_id and .workflow_run.head_repository.id == $repo_id' \
               "$GITHUB_EVENT_PATH" > /dev/null
@@ -57,137 +57,13 @@ jobs:
             jq -e --arg repo "$GITHUB_REPOSITORY" --arg sha "$sha" --arg branch "$branch" \
               '.base.ref == "main" and .head.repo.full_name == $repo and
                .head.ref == $branch and .head.sha == $sha' "$RUNNER_TEMP/pr.json" > /dev/null
-            if [ "$(jq -r '.workflow_run.event' "$GITHUB_EVENT_PATH")" = pull_request_target ]; then
-              jq -e '.state == "closed"' "$RUNNER_TEMP/pr.json" > /dev/null
-            fi
+            jq -e '.state == "closed"' "$RUNNER_TEMP/pr.json" > /dev/null
           fi
           echo "number=$number" >> "$GITHUB_OUTPUT"
           echo "head_sha=$(jq -r '.head.sha' "$RUNNER_TEMP/pr.json")" >> "$GITHUB_OUTPUT"
           echo "state=$(jq -r '.state' "$RUNNER_TEMP/pr.json")" >> "$GITHUB_OUTPUT"
         env:
           GH_TOKEN: ${{ github.token }}
-
-  deploy:
-    needs: resolve
-    if: github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && needs.resolve.outputs.state == 'open'
-    runs-on: ubuntu-latest
-    concurrency:
-      group: preview-${{ needs.resolve.outputs.number }}
-      cancel-in-progress: false
-    permissions:
-      contents: read
-      actions: read
-      pull-requests: read
-      deployments: write
-      id-token: write
-    env:
-      PR_NUMBER: ${{ needs.resolve.outputs.number }}
-      PR_HEAD_SHA: ${{ needs.resolve.outputs.head_sha }}
-      TF_VAR_pr_number: ${{ needs.resolve.outputs.number }}
-      TF_VAR_release_sha: ${{ needs.resolve.outputs.head_sha }}
-      TF_VAR_cognito_client_id: ${{ vars.PREVIEW_COGNITO_CLIENT_ID }}
-      AWS_REGION: eu-west-1
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          ref: ${{ github.sha }}
-          persist-credentials: false
-      - uses: actions/download-artifact@v4
-        with:
-          name: preview-build
-          path: staged
-          run-id: ${{ github.event.workflow_run.id }}
-          github-token: ${{ github.token }}
-      - uses: hashicorp/setup-terraform@v4
-        with:
-          terraform_version: '1.11.4'
-          terraform_wrapper: false
-      - name: Validate trusted deploy source and current PR
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          test "$GITHUB_REF" = refs/heads/main
-          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER" \
-            | jq -e --arg head "$PR_HEAD_SHA" --arg repo "$GITHUB_REPOSITORY" \
-              '.state == "open" and .base.ref == "main" and .head.sha == $head and .head.repo.full_name == $repo'
-          test -s staged/backend/.build/api.zip
-          test -s staged/frontend/dist/index.html
-          test -z "$(find staged -type l -print -quit)"
-          unzip -tq staged/backend/.build/api.zip
-          mkdir -p backend/.build frontend/dist
-          cp staged/backend/.build/api.zip backend/.build/api.zip
-          cp -R staged/frontend/dist/. frontend/dist/
-      - name: Verify the main-branch OIDC subject
-        run: |
-          curl -fsS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
-            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=sts.amazonaws.com" \
-            | python3 -c 'import base64,json,sys
-          token=json.load(sys.stdin)["value"]
-          payload=token.split(".")[1]
-          claims=json.loads(base64.urlsafe_b64decode(payload + "=" * (-len(payload) % 4)))
-          actual=claims["sub"]
-          expected="repo:gergetrump@135437968/Tobiishi@1475613083:ref:refs/heads/main"
-          print("OIDC subject:", actual)
-          sys.exit(0 if actual == expected else 1)'
-      - uses: aws-actions/configure-aws-credentials@e3dd6a429d7300a6a4c196c26e071d42e0343502
-        with:
-          role-to-assume: ${{ vars.PREVIEW_AWS_ROLE_ARN }}
-          aws-region: eu-west-1
-      - name: Confirm account and state bucket
-        env:
-          STATE_BUCKET: ${{ vars.PREVIEW_STATE_BUCKET }}
-        run: |
-          test -n "$STATE_BUCKET"
-          test "$(aws sts get-caller-identity --query Account --output text)" = 216740421823
-          aws s3api head-bucket --bucket "$STATE_BUCKET"
-      - name: Initialize isolated state
-        env:
-          STATE_BUCKET: ${{ vars.PREVIEW_STATE_BUCKET }}
-        run: |
-          terraform -chdir=infra/terraform/preview init -input=false -lockfile=readonly \
-            -backend-config="bucket=$STATE_BUCKET" \
-            -backend-config="key=previews/pr-$PR_NUMBER.tfstate" \
-            -backend-config="region=$AWS_REGION" \
-            -backend-config="use_lockfile=true"
-      - name: Plan and apply preview from main Terraform
-        run: |
-          terraform -chdir=infra/terraform/preview plan -input=false -out=preview.tfplan
-          terraform -chdir=infra/terraform/preview show -no-color preview.tfplan
-          terraform -chdir=infra/terraform/preview apply -input=false preview.tfplan
-      - name: Migrate isolated database
-        run: |
-          aws lambda invoke --function-name "team15-tobiishi-pr-$PR_NUMBER-migrate" \
-            "$RUNNER_TEMP/migration.json" > "$RUNNER_TEMP/invoke.json"
-          jq -e '.FunctionError == null' "$RUNNER_TEMP/invoke.json"
-          jq -e '.schema_revision >= 8' "$RUNNER_TEMP/migration.json"
-      - name: Publish and verify site
-        id: publish
-        run: |
-          bucket="$(terraform -chdir=infra/terraform/preview output -raw site_bucket)"
-          url="$(terraform -chdir=infra/terraform/preview output -raw preview_url)"
-          aws s3 cp frontend/dist/ "s3://$bucket/" --recursive --exclude index.html --only-show-errors
-          aws s3 cp frontend/dist/index.html "s3://$bucket/index.html" --cache-control no-store --only-show-errors
-          curl -fsS --retry 8 --retry-all-errors "$url" -o "$RUNNER_TEMP/index.html"
-          cmp frontend/dist/index.html "$RUNNER_TEMP/index.html"
-          curl -fsS --retry 8 --retry-all-errors "${url}api/healthz" | jq -e --arg sha "$PR_HEAD_SHA" '.status == "ok" and .revision == $sha'
-          curl -fsS --retry 8 --retry-all-errors "${url}api/readyz" | jq -e '.status == "ready"'
-          echo "url=$url" >> "$GITHUB_OUTPUT"
-          echo "Preview: $url" >> "$GITHUB_STEP_SUMMARY"
-      - name: Attach preview URL to the pull request
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PREVIEW_URL: ${{ steps.publish.outputs.url }}
-        run: |
-          jq -n --arg ref "$PR_HEAD_SHA" --arg environment "preview-pr-$PR_NUMBER" \
-            '{ref:$ref,environment:$environment,auto_merge:false,required_contexts:[],transient_environment:true,production_environment:false}' \
-            > "$RUNNER_TEMP/deployment.json"
-          deployment_id="$(gh api -X POST "repos/$GITHUB_REPOSITORY/deployments" \
-            --input "$RUNNER_TEMP/deployment.json" --jq '.id')"
-          jq -n --arg url "$PREVIEW_URL" '{state:"success",environment_url:$url,auto_inactive:false}' \
-            > "$RUNNER_TEMP/deployment-status.json"
-          gh api -X POST "repos/$GITHUB_REPOSITORY/deployments/$deployment_id/statuses" \
-            --input "$RUNNER_TEMP/deployment-status.json" >/dev/null
 
   cleanup:
     needs: resolve
