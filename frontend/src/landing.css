@@ -772,10 +772,9 @@ body {
   padding-bottom: 7rem;
 }
 
-.lesson-back {
-  margin-bottom: var(--s-3);
-  white-space: nowrap;
-}
+.lesson-bar { margin-bottom: var(--s-3); }
+
+.lesson-back { white-space: nowrap; }
 
 .landing .level-minimap {
   position: fixed;
@@ -1067,15 +1066,21 @@ body {
   .level-spread.has-source .level-reading { padding-bottom: 50dvh; }
 }
 
-/* On narrow screens the floating "Back to map" would sit over the text: the button at the top stays in view instead. */
+/* On narrow screens the floating "Back to map" would sit over the text, so the control lives in a solid bar that
+   stays at the top and reserves its own space: text scrolls underneath the bar, never behind a loose button. */
 @media (max-width: 800px) {
   .landing .level-minimap { display: none; }
-  .lesson-back {
+  .level-view { --level-pad: clamp(1rem, 6vw, 5rem); padding-top: 0; }
+  .lesson-bar {
     position: sticky;
-    z-index: 1;
-    top: .5rem;
-    box-shadow: var(--shadow);
+    z-index: 3;
+    top: 0;
+    margin: 0 calc(-1 * var(--level-pad)) var(--s-3);
+    padding: .5rem var(--level-pad);
+    background: var(--paper);
+    border-bottom: 1px solid var(--rule);
   }
+  .lesson-block, .lesson-outline, .level-reading h1 { scroll-margin-top: 4rem; }
 }
 
 .level-reading:has(.lesson-tutor-row) { max-width: 102ch; }

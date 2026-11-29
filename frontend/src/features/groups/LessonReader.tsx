@@ -77,7 +77,9 @@ export default function LessonReader({ groupId, groupName, topic, closeLabel, co
     }}>
       <div className={sourceOpen ? "level-spread has-source" : "level-spread"}>
         <article className="level-reading">
-          <button type="button" className="secondary lesson-back" onClick={onClose}>← {closeLabel}</button>
+          <div className="lesson-bar">
+            <button type="button" className="secondary lesson-back" onClick={onClose}>← {closeLabel}</button>
+          </div>
           <p className="section-label">{groupName}</p>
           <h1 id="level-title" ref={title} tabIndex={-1}>
             {sourceId && chapterPage ? (
