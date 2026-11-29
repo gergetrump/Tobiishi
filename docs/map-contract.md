@@ -17,9 +17,9 @@ interface MapInput { islands; members; selectedIslandId?; interactive?; seed? }
 
 | Status | Meaning | Map look |
 | --- | --- | --- |
-| `fogged` | The topic probably exists, nothing is uploaded or generated for it. | Under fog. |
-| `known` | Material or an outline exists, content is not generated yet. Any member may start generation. | Visible outline, not enterable. |
-| `generated` | Level content exists. | Normal building, enterable. |
+| `fogged` | The topic has no lesson (real client: every topic without a `lesson`). | Under fog, not clickable. |
+| `known` | Material or an outline exists, content is not generated yet. Any member may start generation. Only the mock produces it; the real client never does. | Visible outline, not enterable. |
+| `generated` | The configuration topic has a non-null `lesson`. | Normal building, enterable. |
 | `done` | The **current user** completed it. Status is per viewer: the same topic can be `done` for one member and `generated` for another. | Completed building. |
 
 - Islands keep the backend order of `GET /api/groups` (by name, then ID). Topics keep the owner's saved order; the path runs `topics[i] → topics[i+1]`.
@@ -36,9 +36,12 @@ interface MapInput { islands; members; selectedIslandId?; interactive?; seed? }
 | Method | Real backend today |
 | --- | --- |
 | `currentUserId()` | `GET /api/me` → `sub` (or an injected `getSubject`, e.g. the claim the app already holds). |
-| `loadMap()` | `GET /api/groups`; per group `GET /configuration`, all pages of `GET /members?after=`, `GET /materials` (only to count lectures); per member `GET /members/{sub}/progress`. That is 3 + pages + members requests per group, with no batching. |
+| `loadMap()` | `GET /api/groups`; per group `GET /configuration`, all pages of `GET /members?after=`; per member `GET /members/{sub}/progress`. That is 2 + pages + members requests per group, with no batching. |
 | `listMaterials(islandId)` | `GET /api/groups/{id}/materials`. |
 | `uploadMaterial(islandId, file, onProgress, {kind, requestId})` | Direct-S3 flow (below), then one `GET /materials` to return the new row. |
+| `getTopicLesson(islandId, topicId)` | `GET /configuration`, the topic with its `lesson` (rejects when it has none). Feeds the lesson reader. |
+| `listPublicGroups()` | `GET /api/groups/public` → `[{id, name, description\|null, member_count, joined}]`. 404 or 501 (backend not deployed) rejects with `PublicGroupsUnavailable`; the UI shows "no public groups available yet". Non-members see only the member count. |
+| `joinPublicGroup(groupId)` | `POST /api/groups/{id}/join` (204; 404 if not joinable), then the map reloads and the shell focuses the new island. |
 | `requestGeneration`, `getGenerationJob` | No backend. Reject with `NotImplementedInBackend` (`feature`, `proposedEndpoint`); the UI shows "not available yet". |
 | `markComplete(islandId, topicId)` | `PUT /api/groups/{id}/topics/{topic}/completion` (204). |
 | `getProfile`, `putProfile` | `GET`/`PUT /api/me/documents/profile` with `revision`; `displayName` and `picture` (JPEG data URL, at most 120 000 characters to be shown to others) are read from and merged into the document, other fields (bio) are kept. Stale revision → 409. |
@@ -47,16 +50,9 @@ interface MapInput { islands; members; selectedIslandId?; interactive?; seed? }
 
 Authentication stays client-side (Amplify). The real client takes an optional `request` function, defaulting to `api()` in `src/api/client.ts`, which attaches the session token.
 
-### Placeholder topic status (real client)
+### Topic status (real client)
 
-The backend stores no per-topic status. Until it does, `deriveTopicStatus` in `mapping.ts` derives one deterministically:
-
-1. `done` if the current user completed the topic;
-2. `generated` if any member completed it, or it is the first topic (an island always has a way in);
-3. `known` if its index is below the number of lecture PDFs in the group (lecture *N* is assumed to cover topic *N*);
-4. otherwise `fogged`.
-
-This is a stand-in, not a model of generated content: rule 2 marks a topic generated only because someone pressed "Mark complete", and rule 3 ignores which topic a lecture actually covers. Every configured topic is `kind: 'topic'`; the backend has no exercise levels yet. The mock follows its own simpler rule: uploading a lecture lifts the first fogged topic to `known`, and a generation job lifts its topic to `generated` after about 3 s.
+`deriveTopicStatus` in `mapping.ts`: `done` if the current user completed the topic, `generated` if the configuration topic has a lesson (`topic.lesson` is neither absent nor null), otherwise `fogged`. Uploads, completions by other members and topic position no longer matter. The seeded lesson object (`lesson` inside each topic of `GET /groups/{id}/configuration`) is what the lesson reader renders. Every configured topic is `kind: 'topic'`; the backend has no exercise levels yet. The mock keeps a mix of generated, known and fogged topics: uploading a lecture lifts the first fogged topic to `known`, and a generation job lifts its topic to `generated` after about 3 s (only generated mock topics have a lesson).
 
 ## Upload paths
 
@@ -74,7 +70,7 @@ The map client uses the direct-S3 group path because it is what the current app 
 
 Proposals only; none of these exist.
 
-1. **Per-topic status.** Add `status: 'fogged' | 'known' | 'generated'` to each configuration topic (or a separate `GET /api/groups/{g}/topics` view). `done` stays derived per viewer from progress. Replaces the placeholder rule.
+1. **Per-topic status.** Optional: an explicit `status: 'fogged' | 'known' | 'generated'` on each configuration topic, to bring back `known`. Today `generated` means "has a lesson".
 2. **Source materials per topic.** A topic ↔ material link (`topic.material_ids[]`, set at upload or by the lecture processor), so `known` means "a lecture for this topic is uploaded" and uploads can target a topic.
 3. **Generation trigger and job polling.** `POST /api/groups/{g}/topics/{t}/generate` with `Idempotency-Key` → `202 {job_id}`; `GET /api/groups/{g}/generation-jobs/{job_id}` → `{status: queued|running|succeeded|failed, progress?, error?, topic_id}`. Same lease/retry pattern as the existing processing and research jobs. Repeating the trigger while a job runs returns the running job.
 4. **Permission rule.** Any current group member may trigger generation of a topic that is `known` (unfogged but not generated). `fogged` topics need material first; `generated` topics need an explicit regenerate (owner or reviewer, to be decided). Non-members get 404 as elsewhere.
