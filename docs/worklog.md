@@ -6,8 +6,9 @@ Owner: Codex
 
 - Continued PR #11 on `feature/live-knowledge-graph` after the signed-in preview run stopped at page 4. Kept the PDF outside the repository. Clarified that recurring slide decoration and an unexplained research showcase are not substantive knowledge, and made model validation failures report only a schema field/error category and saved page, without exposing model output or course text.
 - Files: `backend/app/services/generation.py`, `backend/app/worker.py`, `backend/tests/test_processing_jobs.py`, `docs/worklog.md`.
-- Checks: 20 focused tests passed (7 database tests skipped); full local backend suite passed 67 tests (40 database tests skipped); `git diff --check` passed. Database-backed CI and the live preview retry remain to be checked after deployment.
-- Open: resume the authorized 58-page preview job from its checkpoint, review every page classification and citation, edit or reject incorrect proposals, publish, and verify the graph in the app before merging.
+- Checks: 20 focused tests passed (7 database tests skipped); full local backend suite passed 67 tests (40 database tests skipped); `git diff --check` passed. PR #11 backend CI, preview build, and isolated preview deployment passed for commit `3db43cc`.
+- The 58-page preview job advanced to page 29 but failed on a later item validation error at page 30. The user narrowed this live acceptance check to the first 14 slides. Created and uploaded a 14-page copy outside the repository. That job committed 11 pages but exhausted its three automatic attempts on page 12 with a safe `ValueError` category. Its batch remains `generating`, and nothing was published.
+- Open: diagnose the page-12 failure if continuing PDF validation, then review the 14-page batch's classifications and citations, publish appropriate items, and verify the graph. PR #11 remains open; the live upload-to-graph acceptance check has not passed.
 
 ## 2026-11-28 — Validate the live PDF-to-graph path
 
