@@ -16,6 +16,7 @@ export interface PinSpec {
   color: THREE.Color;
 }
 
+/** Pins the instanced mesh holds at first; it doubles whenever more are needed. */
 const CAPACITY = 256;
 /** Height of the middle of the pin head above its foot (pin scale 1). */
 const HEAD_Y = 1.3;
@@ -42,7 +43,8 @@ interface Pin extends PinSpec { hover: Spring; bounce: Spring }
  * host can anchor a tag or a picture to the head).
  */
 export class Pins {
-  readonly mesh: THREE.InstancedMesh;
+  /** Replaced by a larger one when the pins outgrow it. */
+  mesh: THREE.InstancedMesh;
   /** No springs (reduced motion). */
   instant = false;
   private pins: Pin[] = [];
@@ -56,20 +58,40 @@ export class Pins {
 
   constructor(private ctx: Ctx, private world: { view: View; lift: Lift }) {
     const material = new DefaultMaterial(ctx, { vertexColors: true, instanceColors: true });
-    this.mesh = new THREE.InstancedMesh(pinGeometry(), material, CAPACITY);
-    this.mesh.count = 0;
-    this.mesh.frustumCulled = false;
-    this.mesh.castShadow = true;
-    this.mesh.setColorAt(0, new THREE.Color(1, 1, 1));
+    this.mesh = this.makeMesh(pinGeometry(), material, CAPACITY);
     ctx.scene.add(this.mesh);
     ctx.ticker.events.on("tick", this.tick, 9);
+  }
+
+  private makeMesh(geometry: THREE.BufferGeometry, material: THREE.Material, capacity: number) {
+    const mesh = new THREE.InstancedMesh(geometry, material, capacity);
+    mesh.count = 0;
+    mesh.frustumCulled = false;
+    mesh.castShadow = true;
+    mesh.setColorAt(0, new THREE.Color(1, 1, 1));
+    return mesh;
+  }
+
+  /** Swap in a mesh with room for at least `n` pins (same geometry and material; `set` and `update` refill it). */
+  private grow(n: number) {
+    const old = this.mesh;
+    let capacity = old.instanceMatrix.count;
+    while (capacity < n) capacity *= 2;
+    const mesh = this.makeMesh(old.geometry, old.material as THREE.Material, capacity);
+    mesh.layers.mask = old.layers.mask;
+    mesh.visible = old.visible;
+    this.ctx.scene.remove(old);
+    old.dispose();
+    this.ctx.scene.add(mesh);
+    this.mesh = mesh;
   }
 
   /** Replace all pins. Hover and bounce state carry over for pins that keep their key. */
   set(specs: PinSpec[]) {
     const old = new Map(this.pins.map((p) => [p.key, p]));
     const hoveredKey = this.pins[this.hovered]?.key;
-    this.pins = specs.slice(0, CAPACITY).map((s) => {
+    if (specs.length > this.mesh.instanceMatrix.count) this.grow(specs.length);
+    this.pins = specs.map((s) => {
       const prev = old.get(s.key);
       return { ...s, hover: prev?.hover ?? new Spring(0, 0, 90, 10), bounce: prev?.bounce ?? new Spring(0, 0, 160, 9) };
     });

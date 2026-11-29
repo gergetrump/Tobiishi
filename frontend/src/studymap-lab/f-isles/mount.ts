@@ -96,7 +96,7 @@ export async function mountWithEngine(el: HTMLElement, input: MapInput, opts: En
     levelCard: opts.levelCard ?? true,
     reducedMotion,
     entrance: opts.entrance ?? "reveal",
-  });
+  }, opts.signal);
   const { view, ui, pins } = engine;
   const { picking, liftStore } = engine.world;
   let signature = markerSignature(input);
@@ -216,13 +216,26 @@ export async function mountWithEngine(el: HTMLElement, input: MapInput, opts: En
     busy = true;
     try {
       while (pending && !destroyed) {
-        current = pending;
+        const before = current, next = pending;
         pending = null;
-        const layout = layoutArchipelago(toCourses(current), seed, engine.pieces);
-        const structural = layout.changed.length > 0 || layout.removed.length > 0 || layout.pieces.some((p, i) => p !== engine.pieces[i]);
-        if (structural) await engine.restructure(layout);
-        if (destroyed) return;
-        applyState(structural);
+        let layout: ReturnType<typeof layoutArchipelago> | null = null;
+        try {
+          layout = layoutArchipelago(toCourses(next), seed, engine.pieces);
+          const structural = layout.changed.length > 0 || layout.removed.length > 0 || layout.pieces.some((p, i) => p !== engine.pieces[i]);
+          if (structural) await engine.restructure(layout);
+          if (destroyed) return;
+          current = next;
+          applyState(structural);
+        } catch (e) {
+          if (destroyed) return;
+          // Keep `current` to what the engine shows (the new input only if its islands went in), bring the level
+          // index, badges and pins in line with it, and go on: the next update diffs against the islands shown.
+          const swapped = engine.pieces === layout?.pieces;
+          current = swapped ? next : before;
+          try { applyState(swapped); } catch { /* reported below */ }
+          console.error("studymap: update failed", e);
+          emit({ type: "error", message: e instanceof Error && e.message ? e.message : String(e) });
+        }
       }
     } finally {
       busy = false;
