@@ -47,7 +47,9 @@ export function HeroAuth(props: Props) {
     setGrown(null);
     go("login");
     await handle.shrinkBack();
-    // Keyboard users land on the hex they came from.
+    // Keyboard users land on the hex they came from, unless they already moved focus during the shrink.
+    const active = document.activeElement;
+    if (active && active !== document.body) return;
     document.querySelectorAll<HTMLButtonElement>("button.tbh-hex")[was === "signup" ? 1 : 0]?.focus();
   }
 
