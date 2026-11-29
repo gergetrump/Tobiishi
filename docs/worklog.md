@@ -583,3 +583,15 @@ Owner: Claude
 - Shell-owned edits: `AppShell.tsx` drops the placeholder header, passes `onSignOut`/`busy` and handles `onDone({ clearInvite })`; `map/mockApi.ts` gets a `newUser` option (default `?auth=1`: empty profile, no groups) so a mock sign-up starts a real onboarding.
 - Checks: strict `tsc` (scratch config) clean; `npm run build` passes and the mock is absent from `dist` (no `mockAuthClient` chunk, no mock strings). agent-browser (dev server, port 5183, mock auth): hero -> sign up -> wrong then right code -> profile (broken image rejected, picture crop) -> 30 PDFs plus an empty and a text file -> create group with a 90-character name -> uploads -> map; 390 px sign-up, verify (long email), profile (long name), PDFs, course, uploads; sign in with a short password, forgot/reset with an expired and a correct code; invite link pre-filled at step 3 and the address bar cleaned; sign out back to the hexes with the message; returning user signs in and goes straight to the map; reload at steps 1 and 2 resumes; Escape/Back and keyboard hex focus return; forced scene failure (fallback card at 390 px and 640x360).
 - Open: real Cognito and the real backend are unverified (the real `acceptInvite`, `createGroup`, `putProfile`, uploads not run); the older `?invite=<group id>` route is coded as in `Groups.tsx` but untested; offline failures were tested only on sign-up; screen readers, Safari and Firefox untested. Hero module notes for its owner: `growInto` right after mount lets the late first reveal bring the two hex labels back (worked around with a 1.6 s delay before an initial grow), and the page is slow under software WebGL so timer-based flows take several seconds in headless runs.
+
+## 2026-11-29 - Integration polish lane (feature/hexint-polish)
+
+Owner: polish agent. Fixes from the QA run:
+- Settings material picker: `.workspace-panel button[type="button"]` / `:is(select)` in landing.css tied or beat the picker's two-class rules, so dark-scheme paper tokens showed. Picker selectors now `.dz-picker.dz-picker ...`; `color-scheme: light` on `.shell-layers` and the picker (`dropzone.css`, `shell.css`). Other shell controls use selectors that already win.
+- Course banners: darker ink, stroke, larger glyphs (`CourseBanners.ts`).
+- Drop zone: one screen-reader message for non-PDF drags; hint text matches (`DropZoneLayer.tsx`). Scrim confirmed on.
+- Settings focus return: stale animation-frame callbacks and a stale view in the Escape handler could swallow Escape or lose the opener; the view is now tracked in a ref and focus falls back to the cog (`AppShell.tsx`).
+- Verified without change: avatar pins stay under the Jump panel at 1280 and 390 px; hero buttons are focusable native buttons and Enter emits `choose`.
+- Not reproduced: transient "0%" rectangle after a Jump flight (10 flights in mock mode, no such DOM element).
+Checks: tsc clean (scratchpad config), `npm run build` ok.
+Unverified: Space on hero buttons, flights during a running generation job, real screen readers, Firefox/Safari.
