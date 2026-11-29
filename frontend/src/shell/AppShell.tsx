@@ -4,7 +4,7 @@ import { StrictMode, useCallback, useEffect, useMemo, useRef, useState } from "r
 import AccountDetails from "../AccountDetails";
 import type { SignedInSession } from "../auth/AuthFlow";
 import Groups from "../features/groups/Groups";
-import { createMapApi } from "../map";
+import { createMapApi, type MapInput } from "../map";
 import Profile from "../Profile";
 import MapScreen from "./MapScreen";
 import OnboardingFlow from "./slots/OnboardingFlow";
@@ -26,6 +26,8 @@ export default function AppShell({ subject, claims, inviteToken, clearInvite, bu
   /** The group screens were opened straight on a panel (create/join), so closing the panel returns to the map. */
   const directPanel = useRef(hasInvite);
   const [reloadKey, setReloadKey] = useState(0);
+  /** The data the map shows, shared with Settings so it does not load the map a second time. */
+  const [mapInput, setMapInput] = useState<MapInput>();
   const panelTrigger = useRef<HTMLElement>(null);
   const groupsTrigger = useRef<HTMLElement>(null);
 
@@ -122,7 +124,7 @@ export default function AppShell({ subject, claims, inviteToken, clearInvite, bu
   return (
     <>
       <StrictMode>
-        <MapScreen api={api} active={view === "map"} reloadKey={reloadKey}
+        <MapScreen api={api} active={view === "map"} reloadKey={reloadKey} onInput={setMapInput}
           onOpenSettings={() => navigate("settings")}
           onCreateGroup={() => navigate("groups", "create")}
           onJoinGroup={() => navigate("groups", "join")} />
@@ -130,7 +132,7 @@ export default function AppShell({ subject, claims, inviteToken, clearInvite, bu
 
       {view === "settings" && (
         <div className="shell-overlay-host">
-          <SettingsView claims={claims} api={api} busy={busy} onClose={closePanel} onSignOut={onSignOut}
+          <SettingsView claims={claims} api={api} islands={mapInput?.islands} busy={busy} onClose={closePanel} onSignOut={onSignOut}
             onOpen={(target: SettingsTarget) => target === "profile" ? navigate("profile")
               : navigate("groups", target === "groups" ? undefined : target)} />
         </div>

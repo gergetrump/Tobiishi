@@ -1,6 +1,5 @@
 /* The page behind the settings cog: links to the existing account and study-group screens, and sign-out.
  * Escape or "Back to map" closes it (handled by the shell, which restores focus). */
-import { useEffect, useState } from "react";
 import type { Claims } from "../../auth/amplify";
 import type { MapApi } from "../../map/api";
 import type { MapIsland } from "../../map/contract";
@@ -12,6 +11,8 @@ export interface SettingsViewProps {
   claims: Claims;
   /** When given, the page offers a "Course materials" section (file picker without drag and drop). */
   api?: MapApi;
+  /** The islands the map already shows (the shell passes them; Settings does not load the map itself). */
+  islands?: MapIsland[];
   /** True while an auth request runs; disables sign-out. */
   busy: boolean;
   onOpen(target: SettingsTarget): void;
@@ -19,14 +20,7 @@ export interface SettingsViewProps {
   onSignOut(): void;
 }
 
-export default function SettingsView({ claims, api, busy, onOpen, onClose, onSignOut }: SettingsViewProps) {
-  const [islands, setIslands] = useState<MapIsland[]>([]);
-  useEffect(() => {
-    if (!api) return;
-    let live = true;
-    api.loadMap().then(input => { if (live) setIslands(input.islands); }).catch(() => { /* the section simply stays empty */ });
-    return () => { live = false; };
-  }, [api]);
+export default function SettingsView({ claims, api, islands = [], busy, onOpen, onClose, onSignOut }: SettingsViewProps) {
   const identity = typeof claims.email === "string" ? claims.email : String(claims.sub ?? "");
   return (
     <div className="workspace-overlay">

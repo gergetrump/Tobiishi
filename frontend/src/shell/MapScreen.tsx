@@ -15,6 +15,8 @@ export interface MapScreenProps {
   active: boolean;
   /** Change it to load the map again (e.g. after groups changed outside the map API). */
   reloadKey: number;
+  /** Called with the data the map currently shows (undefined until the first load), e.g. for Settings' course list. */
+  onInput?(input: MapInput | undefined): void;
   onOpenSettings(): void;
   onCreateGroup(): void;
   onJoinGroup(): void;
@@ -22,7 +24,7 @@ export interface MapScreenProps {
 
 type Data = { state: "loading" } | { state: "error"; message: string } | { state: "ready"; input: MapInput };
 
-export default function MapScreen({ api, active, reloadKey, onOpenSettings, onCreateGroup, onJoinGroup }: MapScreenProps) {
+export default function MapScreen({ api, active, reloadKey, onInput, onOpenSettings, onCreateGroup, onJoinGroup }: MapScreenProps) {
   const host = useRef<HTMLDivElement>(null);
   const [data, setData] = useState<Data>({ state: "loading" });
   const [retry, setRetry] = useState(0);
@@ -31,6 +33,7 @@ export default function MapScreen({ api, active, reloadKey, onOpenSettings, onCr
   const input = data.state === "ready" ? data.input : undefined;
   const latestInput = useRef(input);
   latestInput.current = input;
+  useEffect(() => { onInput?.(input); }, [input, onInput]);
   /** The input the engine currently shows, so an unchanged input is not sent again. */
   const applied = useRef<MapInput>(undefined);
 
