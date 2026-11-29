@@ -1,4 +1,4 @@
-name: Build pull request preview
+name: Validate pull request app
 
 on:
   pull_request:
@@ -17,9 +17,8 @@ jobs:
     permissions:
       contents: read
     env:
-      VITE_COGNITO_USER_POOL_ID: ${{ vars.PREVIEW_COGNITO_USER_POOL_ID }}
-      VITE_COGNITO_CLIENT_ID: ${{ vars.PREVIEW_COGNITO_CLIENT_ID }}
-      VITE_PREVIEW: 'true'
+      VITE_COGNITO_USER_POOL_ID: eu-west-1_ImaKPs6Jl
+      VITE_COGNITO_CLIENT_ID: 8qa61bmpn50pbf45e7jk43b5m
     steps:
       - uses: actions/checkout@v6
         with:
@@ -31,27 +30,17 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: 22
-      - name: Build feature branch without AWS credentials
+      - name: Check feature branch without AWS credentials
         env:
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
-          test -n "$VITE_COGNITO_USER_POOL_ID"
-          test -n "$VITE_COGNITO_CLIENT_ID"
           test "$(git rev-parse HEAD)" = "$PR_HEAD_SHA"
           npm ci --prefix frontend
           npm run build --prefix frontend
           backend/package.sh
-      - uses: actions/upload-artifact@v4
-        with:
-          name: preview-build
-          path: |
-            backend/.build/api.zip
-            frontend/dist/
-          if-no-files-found: error
-          retention-days: 2
 
   closed:
     if: github.event_name == 'pull_request_target' && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     steps:
-      - run: echo 'The trusted workflow will destroy this PR preview.'
+      - run: echo 'The trusted workflow will clean up any existing PR preview.'

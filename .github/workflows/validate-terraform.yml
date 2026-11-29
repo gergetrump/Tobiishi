@@ -20,7 +20,7 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        stack: [cognito, hosting]
+        stack: [cognito, hosting, preview]
     defaults:
       run:
         working-directory: infra/terraform/${{ matrix.stack }}
@@ -32,6 +32,11 @@ jobs:
         with:
           terraform_version: '1.11.4'
           terraform_wrapper: false
+      - if: matrix.stack == 'preview'
+        run: |
+          mkdir -p backend/.build
+          : > backend/.build/api.zip
+        working-directory: .
       - run: terraform fmt -check -diff
       - run: terraform init -backend=false -input=false -lockfile=readonly
       - run: terraform validate -no-color

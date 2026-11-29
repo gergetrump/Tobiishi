@@ -1,5 +1,14 @@
 # Work log
 
+## 2026-11-29 — Run CI without feature PR deployments
+
+Owner: Codex
+
+- Replaced automatic preview builds and deployments with a same-repository PR CI build and backend package check. Added the production/preview Terraform module to PR validation. `main` production deployment remains unchanged.
+- Kept the metadata-only close signal and trusted cleanup workflow for previews created before this change; closing those PRs still destroys their isolated AWS stacks and marks deployments inactive. Updated hosting, production, preview, and roadmap documentation to describe the new flow.
+- Files: `.github/workflows/preview-build.yml`, `.github/workflows/preview.yml`, `.github/workflows/validate-terraform.yml`, `infra/terraform/hosting/README.md`, `infra/terraform/preview/README.md`, `infra/terraform/preview/PRODUCTION.md`, `ROADMAP.md`, `docs/worklog.md`.
+- Checks: workflow YAML parsed, CI-only and main release trigger invariants passed, and Git whitespace check passed. Open: PR CI, first production release, and existing PR #13 preview cleanup.
+
 ## 2026-11-29 — Deploy the full app from main
 
 Owner: Codex

@@ -5,7 +5,7 @@
 | Testing | `testing` | [Testing](https://d2trqxtvcco5u3.cloudfront.net/) |
 | Production | `main` | [Production](https://d3w0khtymfj2ih.cloudfront.net/) |
 
-Open feature PRs against `main`. A push to a same-repository PR builds an isolated full-stack preview; closing the PR destroys it. A merge to `main` runs **Deploy production app**, which updates the production backend, applies database migrations, connects `/api/*` to the production API, and then publishes the frontend. The retained `testing` branch still runs **Deploy frontend** for its site.
+Open feature PRs against `main`. A push to a same-repository PR runs CI without deployment. A merge to `main` runs **Deploy production app**, which updates the production backend, applies database migrations, connects `/api/*` to the production API, and then publishes the frontend. The retained `testing` branch still runs **Deploy frontend** for its site.
 
 CloudFront serves each site over HTTPS from its own private S3 bucket. The workflow uses short-lived AWS credentials via GitHub OIDC. The role for each branch can write objects in its corresponding bucket. Authentication uses separate app clients on the shared hackathon Cognito pool, so test and production accounts share a directory.
 
