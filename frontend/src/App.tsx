@@ -76,23 +76,26 @@ function Workspace({ subject, claims, inviteToken, clearInvite, busy, onSignOut 
   const [profileComplete, setProfileComplete] = useState<boolean>();
   const [picture, setPicture] = useState("");
   const hasInvite = Boolean(inviteToken) || new URLSearchParams(location.search).has("invite");
-  const [view, setView] = useState<"map" | "profile" | "groups">(hasInvite ? "groups" : "map");
+  const [view, setView] = useState<"map" | "profile" | "groups" | "create" | "join">(hasInvite ? "join" : "map");
   const menu = useRef<HTMLDetailsElement>(null);
-  const mapNav = useRef<HTMLButtonElement>(null);
+  const createNav = useRef<HTMLButtonElement>(null);
   const visibleView = profileComplete ? view : "profile";
 
   useEffect(() => {
-    if (hasInvite) setView("groups");
+    if (hasInvite) setView("join");
   }, [hasInvite]);
 
   function navigate(next: typeof view) {
     if (menu.current) menu.current.open = false;
     setView(next);
+    if (next === "create" || next === "join") {
+      requestAnimationFrame(() => document.getElementById(`group-${next}-input`)?.focus());
+    }
   }
 
   function closePanel() {
     navigate("map");
-    mapNav.current?.focus();
+    createNav.current?.focus();
   }
 
   return (
@@ -101,8 +104,8 @@ function Workspace({ subject, claims, inviteToken, clearInvite, busy, onSignOut 
         <span className="wordmark"><span className="brand-mark" aria-hidden="true" />Tobiishi</span>
         {profileComplete && (
           <nav className="workspace-nav" aria-label="Workspace">
-            <button ref={mapNav} type="button" aria-pressed={visibleView === "map"} onClick={() => navigate("map")}>Study map</button>
-            <button type="button" aria-pressed={visibleView === "groups"} onClick={() => navigate("groups")}>Study groups</button>
+            <button ref={createNav} type="button" aria-pressed={visibleView === "create"} onClick={() => navigate("create")}>Create study group</button>
+            <button type="button" aria-pressed={visibleView === "join"} onClick={() => navigate("join")}>Join study group</button>
           </nav>
         )}
         <details ref={menu} className="profile-menu" onKeyDown={event => {
@@ -139,8 +142,9 @@ function Workspace({ subject, claims, inviteToken, clearInvite, busy, onSignOut 
         </div>
         {profileComplete && (
           <Groups subject={subject} inviteToken={inviteToken} clearInvite={clearInvite}
-            mapActive={visibleView === "map"} groupsOpen={visibleView === "groups"}
-            openGroups={() => navigate("groups")} closeGroups={closePanel} />
+            mapActive={visibleView === "map"}
+            panel={visibleView === "map" || visibleView === "profile" ? undefined : visibleView}
+            openGroups={navigate} closeGroups={closePanel} />
         )}
       </div>
     </>

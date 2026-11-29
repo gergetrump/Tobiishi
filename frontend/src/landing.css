@@ -627,6 +627,7 @@ body {
 }
 
 .island-toolbar,
+.island-tools,
 .island-levels {
   display: flex;
   flex-wrap: wrap;
