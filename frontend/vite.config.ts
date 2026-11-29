@@ -9,6 +9,8 @@ export default defineConfig({
         main: "index.html",
         prototype: "prototype.html",
         prototypeLesson: "prototype-lesson.html",
+        // The hex isles map page, until it is mounted inside the app shell.
+        studymapIsles: "studymap-f.html",
       },
     },
   },
