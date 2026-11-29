@@ -22,8 +22,8 @@ class FakeResult:
 
 
 class FakeConn:
-    def __init__(self, group_row=None, rows=()):
-        self.group_row, self.rows, self.calls = group_row, rows, []
+    def __init__(self, group_row=None, rows=(), member=True):
+        self.group_row, self.rows, self.member, self.calls = group_row, rows, member, []
 
     def __enter__(self):
         return self
@@ -33,18 +33,23 @@ class FakeConn:
 
     def execute(self, sql, params=()):
         self.calls.append((" ".join(sql.split()), params))
-        if sql.lstrip().startswith("SELECT open_join"):
+        if sql.lstrip().startswith(("SELECT open_join", "SELECT owner_sub")):
             return FakeResult(row=self.group_row)
+        if "FROM study_group_members WHERE group_id" in sql and sql.lstrip().startswith("SELECT 1"):
+            return FakeResult(row={"?column?": 1} if self.member else None)
         return FakeResult(rows=self.rows)
 
 
-class OpenJoinRouteTests(TestCase):
+class RouteCase(TestCase):
     def setUp(self):
         self.sub = str(uuid4())
         app.dependency_overrides[access_claims] = lambda: {"sub": self.sub}
         self.addCleanup(app.dependency_overrides.clear)
         self.client = TestClient(app)
         self.addCleanup(self.client.close)
+
+
+class OpenJoinRouteTests(RouteCase):
 
     def test_public_list_is_not_shadowed_and_returns_only_the_public_shape(self):
         row = {"id": str(uuid4()), "name": "Open group", "description": None, "member_count": 3, "joined": False}
@@ -76,6 +81,33 @@ class OpenJoinRouteTests(TestCase):
         self.assertIn("FOR UPDATE", conn.calls[0][0])
         self.assertIn("ON CONFLICT DO NOTHING", conn.calls[1][0])
         self.assertEqual(conn.calls[1][1], (group_id, self.sub))
+
+
+class LeaveRouteTests(RouteCase):
+    def leave(self, conn):
+        with patch("app.routes.groups.connect", return_value=conn):
+            return self.client.post(f"/api/groups/{uuid4()}/leave")
+
+    def deletes(self, conn):
+        return [sql for sql, _ in conn.calls if sql.startswith("DELETE")]
+
+    def test_member_leaves(self):
+        conn = FakeConn(group_row={"owner_sub": str(uuid4())})
+        self.assertEqual(self.leave(conn).status_code, 204)
+        self.assertEqual(len(self.deletes(conn)), 1)
+        self.assertIn("FOR UPDATE", conn.calls[0][0])
+
+    def test_owner_cannot_leave(self):
+        conn = FakeConn(group_row={"owner_sub": self.sub})
+        response = self.leave(conn)
+        self.assertEqual(response.status_code, 409)
+        self.assertIn("owner", response.json()["detail"])
+        self.assertEqual(self.deletes(conn), [])
+
+    def test_non_member_or_missing_group_is_404(self):
+        for conn in (FakeConn(group_row={"owner_sub": str(uuid4())}, member=False), FakeConn(group_row=None, member=False)):
+            self.assertEqual(self.leave(conn).status_code, 404)
+            self.assertEqual(self.deletes(conn), [])
 
 
 @skipUnless(os.getenv("TOBIISHI_TEST_DATABASE_URL"), "requires disposable PostgreSQL")
@@ -128,3 +160,25 @@ class OpenJoinDatabaseTests(TestCase):
         mine = [g for g in self.client.get("/api/groups").json() if g["id"] == open_id]
         self.assertEqual(mine[0]["owner_sub"], owner)
         self.assertEqual(self.client.get(f"/api/groups/{closed_id}/configuration").status_code, 404)
+
+    def test_leave_rules_and_progress_removal(self):
+        import psycopg
+        owner = self.sub
+        group_id = self.open_group("Leave synthetic group")
+        topic = uuid4()
+        self.assertEqual(self.client.put(f"/api/groups/{group_id}/configuration", json={
+            "name": "Leave synthetic group", "description": "", "revision": 1,
+            "topics": [{"id": str(topic), "name": "Topic"}]}).status_code, 200)
+        self.assertEqual(self.client.post(f"/api/groups/{group_id}/leave").status_code, 409)
+        self.sub = str(uuid4())
+        self.assertEqual(self.client.post(f"/api/groups/{group_id}/leave").status_code, 404)
+        self.assertEqual(self.client.post(f"/api/groups/{group_id}/join").status_code, 204)
+        self.assertEqual(self.client.put(f"/api/groups/{group_id}/topics/{topic}/completion").status_code, 204)
+        self.assertEqual(self.client.post(f"/api/groups/{group_id}/leave").status_code, 204)
+        self.assertEqual(self.client.get(f"/api/groups/{group_id}/configuration").status_code, 404)
+        with psycopg.connect(os.environ["DATABASE_URL"]) as conn:
+            left = conn.execute("SELECT count(*) FROM study_group_topic_progress WHERE group_id = %s AND user_sub = %s",
+                                (group_id, self.sub)).fetchone()[0]
+        self.assertEqual(left, 0)  # progress rows cascade with the membership row
+        self.sub = owner
+        self.assertEqual(self.client.get(f"/api/groups/{group_id}/configuration").json()["revision"], 2)

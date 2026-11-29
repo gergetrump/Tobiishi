@@ -245,6 +245,21 @@ def join(group_id: UUID, claims: Identity):
     return Response(status_code=204)
 
 
+@router.post("/{group_id}/leave", status_code=204)
+def leave(group_id: UUID, claims: Identity):
+    sub = claims["sub"]
+    with connect() as conn:
+        # Same lock as invitation acceptance and member removal.
+        group = conn.execute(
+            "SELECT owner_sub FROM study_groups WHERE id = %s FOR UPDATE", (group_id,),
+        ).fetchone()
+        require_member(conn, group_id, sub)
+        if group["owner_sub"] == sub:
+            raise HTTPException(status_code=409, detail="The owner cannot leave the study group.")
+        conn.execute("DELETE FROM study_group_members WHERE group_id = %s AND user_sub = %s", (group_id, sub))
+    return Response(status_code=204)
+
+
 @router.delete("/{group_id}/members/{user_sub}", status_code=204)
 def remove_member(group_id: UUID, user_sub: UUID, claims: Identity):
     if str(user_sub) == claims["sub"]:
