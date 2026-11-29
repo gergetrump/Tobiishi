@@ -1,0 +1,44 @@
+/* Study-book glass for the lesson text: callouts, key formulas, takeaway, quiz card and margin threads.
+ * Tokens follow the reader's colour scheme through `color-scheme` (set by studybook.css on `.studybook`), so one
+ * block serves light and dark. Fills stay >= .70 opaque behind text so ink keeps AA contrast over every sky phase;
+ * tints are 8-12% of the kind colour. Docs: docs/studybook-style.md. */
+
+.studybook {
+  --sbg-fill: light-dark(rgba(255, 250, 242, .76), rgba(20, 24, 40, .74));
+  --sbg-fill-solid: light-dark(#fffaf2, #141828);
+  --sbg-shadow: light-dark(0 4px 18px rgba(20, 24, 60, .14), 0 4px 18px rgba(0, 0, 0, .34)), inset 0 1px 0 light-dark(rgba(255, 255, 255, .7), rgba(255, 255, 255, .1));
+  --sbg-on: light-dark(#fff8f0, #1a0f0d);
+  /* Kind colours (edge, badge text, tint source). Badge text is checked >= 4.5:1 on the tinted glass. */
+  --sbg-example: light-dark(#0f6a5f, #62d4c0);
+  --sbg-trap: light-dark(#9a4208, #ffb27a);
+  --sbg-deeper: light-dark(#553aa6, #c6adff);
+  --sbg-steps: light-dark(#17617c, #84cbe8);
+  --sbg-takeaway: var(--sb-accent);
+  /* Status colours of the quiz. */
+  --sbg-ok: light-dark(#1a6340, #7fd4a3);
+  --sbg-bad: light-dark(#a1281c, #ff9d90);
+  /* Note tones of the margin threads and their highlights in the text. */
+  --sbg-tone-0: var(--sbg-ok);
+  --sbg-tone-1: var(--sb-accent);
+  --sbg-tone-2: light-dark(#553aa6, #c6adff);
+}
+
+/* Shared glass box. */
+.studybook :where(.lesson-callout, .key-formulas, p.lesson-takeaway, .lesson-check, .lesson-insight, .lesson-ask-form) { --kc: var(--sbg-steps); }
+.studybook :is(.lesson-callout, .key-formulas, p.lesson-takeaway, .lesson-check, .lesson-insight, .lesson-ask-form) {
+  border: 1px solid var(--glass-edge);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--kc) 10%, var(--sbg-fill));
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  box-shadow: var(--sbg-shadow);
+  color: var(--sb-ink);
+}
+.studybook :is(.lesson-callout, .key-formulas, p.lesson-takeaway, .lesson-insight, .lesson-ask-form) {
+  border-inline-start: 4px solid var(--kc);
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .studybook :is(.lesson-callout, .key-formulas, p.lesson-takeaway, .lesson-check, .lesson-insight, .lesson-ask-form) {
+    background: color-mix(in srgb, var(--kc) 8%, color-mix(in srgb, var(--sbg-fill-solid) 94%, transparent));
+  }
+}

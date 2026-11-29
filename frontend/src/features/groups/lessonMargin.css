@@ -1,0 +1,95 @@
+/* Margin of the lesson text: AI note threads, the ask / derivation panel, the Ask AI selection button and the
+ * numbered note highlights. Unscoped rules are the plain baseline; `.studybook` adds glass cards and tokens
+ * that follow the colour scheme (box and fill come from studybookGlass.css). */
+.insight-head { display: flex; align-items: center; gap: .5rem; margin-bottom: .25rem; }
+.insight-head .section-label { margin: 0; flex: 1 1 auto; min-width: 0; }
+.insight-num {
+  flex: none; display: grid; place-items: center; width: 1.5rem; height: 1.5rem; border-radius: 50%;
+  background: var(--note-color); color: var(--paper-3); font: 700 .75rem/1 var(--f-mono, monospace);
+}
+.insight-chip { flex: none; padding: .05rem .5rem; border: 1px solid currentColor; border-radius: 999px; white-space: nowrap; color: var(--ink-2); font: 600 .68rem/1.5 var(--f-mono, monospace); letter-spacing: .06em; }
+.insight-ref { margin: 0 0 .3rem; color: var(--ink-2); font: .74rem/1.4 var(--f-mono, monospace); overflow-wrap: anywhere; }
+.lesson-insight h3 { margin: 0 0 .35rem; }
+.lesson-insight [hidden] { display: none; }
+.landing .insight-toggle {
+  flex: none; display: inline-grid; place-items: center; width: 2rem; height: 2rem; min-height: 0; padding: 0;
+  border: 1px solid transparent; border-radius: 8px; background: transparent; color: var(--ink-2);
+}
+.landing .insight-toggle:hover:not(:disabled) { background: color-mix(in srgb, var(--ink) 9%, transparent); }
+.insight-chevron { width: .5rem; height: .5rem; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: translateY(-2px) rotate(45deg); transition: transform .15s ease; }
+.insight-toggle[aria-expanded="false"] .insight-chevron { transform: translateY(1px) rotate(-135deg); }
+.insight-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.insight-loading p { margin: 0; }
+.insight-skeleton { display: grid; gap: .4rem; margin-top: .5rem; }
+.insight-skeleton i { display: block; height: .6rem; border-radius: 6px; background: color-mix(in srgb, var(--ink) 14%, transparent); animation: insight-pulse 1.4s ease-in-out infinite; }
+.insight-skeleton i:nth-child(2) { width: 80%; }
+.insight-skeleton i:nth-child(3) { width: 55%; }
+@keyframes insight-pulse { 50% { opacity: .45; } }
+
+/* ---- Study-book threads ---- */
+.studybook .lesson-margin { z-index: 2; }
+.studybook .lesson-tutor-row [data-tone="0"] { --note-color: var(--sbg-tone-0); --note-background: color-mix(in srgb, var(--sbg-tone-0) 18%, transparent); }
+.studybook .lesson-tutor-row [data-tone="1"] { --note-color: var(--sbg-tone-1); --note-background: color-mix(in srgb, var(--sbg-tone-1) 15%, transparent); }
+.studybook .lesson-tutor-row [data-tone="2"] { --note-color: var(--sbg-tone-2); --note-background: color-mix(in srgb, var(--sbg-tone-2) 15%, transparent); }
+.studybook .lesson-ask-form, .studybook .lesson-insight {
+  --kc: var(--note-color);
+  padding: var(--s-3, 1rem);
+  border-radius: 14px;
+  font-size: 1rem;
+  max-width: none;
+  overflow-wrap: anywhere;
+}
+.studybook .lesson-insight[data-active="true"] { outline: 2px solid var(--note-color); outline-offset: 2px; }
+.studybook .lesson-insight:focus-visible { outline: 2px solid var(--note-color); outline-offset: 2px; }
+.studybook .insight-num { color: var(--sbg-on); }
+.studybook .insight-chip { color: var(--ink); background: color-mix(in srgb, var(--kc) 14%, transparent); border-color: color-mix(in srgb, var(--kc) 60%, transparent); }
+.studybook .lesson-insight .section-label { color: var(--ink-2); }
+.studybook .lesson-insight blockquote, .studybook .lesson-ask-form blockquote {
+  margin: 0 0 .5rem; padding: .25rem 0 .25rem .7rem; border-inline-start: 2px solid color-mix(in srgb, var(--kc) 70%, transparent);
+  color: var(--ink-2); font-style: italic;
+}
+.studybook .lesson-ask-form h3 { margin: 0; color: var(--ink); }
+.studybook .lesson-ask-form { gap: var(--s-3, 1rem); }
+.studybook .lesson-ask-form label { color: var(--ink-2); }
+.studybook .lesson-ask-form input {
+  border-color: var(--sb-rule); background: color-mix(in srgb, var(--sbg-fill-solid) 72%, transparent); color: var(--ink);
+}
+.studybook .lesson-ask-form input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent); }
+.studybook .lesson-ask-form .auth-actions { margin-top: 0; }
+.studybook .lesson-ask-form .auth-actions button, .studybook .equation-actions button.secondary {
+  border-color: var(--sb-rule); background: color-mix(in srgb, var(--sbg-fill-solid) 62%, transparent); color: var(--ink);
+}
+.studybook .lesson-ask-form .auth-actions button:hover:not(:disabled), .studybook .equation-actions button.secondary:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent) 14%, var(--sbg-fill-solid));
+}
+.studybook .lesson-ask-form .auth-actions button:first-child:not(:disabled) { background: var(--accent); border-color: var(--accent); color: var(--sbg-on); }
+.studybook .lesson-ask-form [role="status"] { background: transparent; padding: 0; color: var(--ink-2); }
+.studybook .lesson-ask-form p.insight-error[role="alert"] {
+  padding: .5rem .75rem; border: 1px solid color-mix(in srgb, var(--sbg-bad) 55%, transparent); border-radius: 10px;
+  background: color-mix(in srgb, var(--sbg-bad) 12%, transparent); color: var(--ink);
+}
+.studybook .insight-error span { color: var(--sbg-bad); font-weight: 700; }
+.studybook .insight-toggle { color: var(--ink); }
+
+/* Highlights in the text and the "Note n" reference chips: colour-matched to their thread. */
+.studybook .annotation-highlight, .studybook .annotation-reference { color: var(--ink); background: var(--note-background); text-decoration-color: var(--note-color); }
+.studybook :is(.annotation-highlight, .annotation-reference):hover:not(:disabled) { background: color-mix(in srgb, var(--note-color) 30%, transparent); color: var(--ink); }
+.studybook .annotation-highlight sup { color: var(--ink); font-weight: 700; }
+.studybook .annotation-reference { padding: .1rem .5rem; border: 1px solid color-mix(in srgb, var(--note-color) 60%, transparent); border-radius: 999px; white-space: nowrap; font: 600 .78rem/1.5 var(--f-mono, monospace); }
+.studybook .annotated-equation { border-inline-start-color: var(--sb-rule); }
+
+/* "Ask AI" button over a text selection: a small glass chip. */
+.studybook button.selection-ask {
+  min-height: 0; padding: .3rem .8rem; border: 1px solid var(--glass-edge); border-radius: 12px;
+  background: var(--sbg-fill); color: var(--ink); font-size: .85rem; font-weight: 600; white-space: nowrap;
+  -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); box-shadow: var(--sbg-shadow);
+}
+.studybook button.selection-ask:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 16%, var(--sbg-fill)); }
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .studybook button.selection-ask { background: color-mix(in srgb, var(--sbg-fill-solid) 94%, transparent); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .insight-chevron { transition: none; }
+  .insight-skeleton i { animation: none; }
+}

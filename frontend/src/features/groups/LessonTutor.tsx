@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { api } from "../../api/client";
+import { wantsMockMapApi } from "../../map";
 import { LessonMath, MathText, RichText, parseBlocks, plainMathLabel, type TextDecorator } from "./LessonMath";
+import "./studybookGlass.css";
+import "./lessonMargin.css";
 
 export type Insight = {
   id: string;
@@ -21,7 +24,11 @@ export function useLessonInsights(groupId: string, topicId?: string) {
   useEffect(() => {
     setNotes([]);
     setError("");
-    if (!path) return;
+    if (!path) {
+      // Offline demo (dev builds with ?mock=1 only): show one saved note so the margin can be styled and tested.
+      if (import.meta.env.DEV && wantsMockMapApi()) void import("../../map/mockApi").then(module => setNotes(module.mockInsights()));
+      return;
+    }
     let active = true;
     api<Insight[]>(path)
       .then(result => { if (active) setNotes(previous => [...previous, ...result.filter(note => !previous.some(saved => saved.id === note.id))]); })
@@ -91,6 +98,7 @@ export function LessonTutor({ section, body, takeaway = "", equation, notes, ask
   const [activeNote, setActiveNote] = useState<string>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
   const annotations = notes.map((note, index) => ({ note, number: notes.length - index }));
 
   function currentSelection() {
@@ -217,20 +225,40 @@ export function LessonTutor({ section, body, takeaway = "", equation, notes, ask
                 <button disabled={busy}>{busy ? "Generating…" : "Generate"}</button>
                 <button type="button" disabled={busy} onClick={() => setDraft(undefined)}>Cancel</button>
               </div>
-              {busy && <p role="status">Asking the tutor…</p>}
-              {error && <p role="alert">{error}</p>}
+              {busy && (
+                <div className="insight-loading">
+                  <p role="status">Asking the tutor…</p>
+                  <span className="insight-skeleton" aria-hidden="true"><i /><i /><i /></span>
+                </div>
+              )}
+              {error && <p role="alert" className="insight-error"><span aria-hidden="true">! </span>{error}</p>}
             </form>
           )}
-          {annotations.map(({ note, number }) => (
-            <article className="lesson-insight" data-tone={number % 3} key={note.id} id={`lesson-note-${note.id}`} tabIndex={-1}
-              aria-label={`Note ${number}`} data-active={activeNote === note.id}>
-              <p className="section-label">Note {number}</p>
-              <h3><MathText text={note.answer.heading} /></h3>
-              {note.quote && <blockquote><MathText text={note.quote} /></blockquote>}
-              {note.question && <p><strong><MathText text={note.answer.corrected_question || note.question} /></strong></p>}
-              {note.answer.paragraphs.map((paragraph, index) => <RichText key={index} text={paragraph} />)}
-            </article>
-          ))}
+          {annotations.map(({ note, number }) => {
+            const folded = collapsed[note.id] === true;
+            return (
+              <article className="lesson-insight" data-tone={number % 3} key={note.id} id={`lesson-note-${note.id}`} tabIndex={-1}
+                aria-label={`Note ${number}`} data-active={activeNote === note.id} data-collapsed={folded}>
+                <header className="insight-head">
+                  <span className="insight-num" aria-hidden="true">{number}</span>
+                  <p className="section-label">Note {number}</p>
+                  <span className="insight-chip" title="Written by the AI tutor">AI</span>
+                  <button type="button" className="insight-toggle" aria-expanded={!folded} aria-controls={`lesson-note-body-${note.id}`}
+                    onClick={() => setCollapsed(previous => ({ ...previous, [note.id]: !folded }))}>
+                    <span className="insight-chevron" aria-hidden="true" />
+                    <span className="insight-sr">{folded ? `Expand note ${number}` : `Collapse note ${number}`}</span>
+                  </button>
+                </header>
+                <p className="insight-ref"><MathText text={section} /></p>
+                <h3><MathText text={note.answer.heading} /></h3>
+                <div id={`lesson-note-body-${note.id}`} hidden={folded}>
+                  {note.quote && <blockquote><MathText text={note.quote} /></blockquote>}
+                  {note.question && <p><strong><MathText text={note.answer.corrected_question || note.question} /></strong></p>}
+                  {note.answer.paragraphs.map((paragraph, index) => <RichText key={index} text={paragraph} />)}
+                </div>
+              </article>
+            );
+          })}
         </aside>
       )}
     </div>

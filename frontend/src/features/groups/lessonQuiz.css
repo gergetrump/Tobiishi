@@ -1,0 +1,141 @@
+/* Self-check quiz. The unscoped rules are the plain baseline (app tokens only); `.studybook` adds the glass
+ * question card, option rows with state icons, hint pills and feedback boxes. Colours come from tokens. */
+.lesson-quiz[hidden] { display: none; }
+.quiz-head { display: flex; align-items: center; gap: var(--s-2, .5rem); }
+.quiz-head h2 { margin: 0; flex: 1 1 auto; min-width: 0; }
+.quiz-chip, .quiz-pill, .quiz-unit, .quiz-score {
+  display: inline-block; white-space: nowrap; border-radius: 999px;
+  font: 600 .74rem/1.5 var(--f-mono, monospace); letter-spacing: .03em;
+}
+.quiz-chip { padding: .05rem .6rem; border: 1px solid var(--rule); color: var(--ink-2); }
+.landing .quiz-toggle {
+  flex: none; display: inline-grid; place-items: center; width: 2.25rem; height: 2.25rem; min-height: 0; padding: 0;
+  border: 1px solid var(--rule); border-radius: 10px; background: transparent; color: var(--ink-2);
+}
+.landing .quiz-toggle:hover:not(:disabled) { background: color-mix(in srgb, var(--ink) 8%, transparent); }
+.quiz-chevron { width: .55rem; height: .55rem; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: translateY(-2px) rotate(45deg); transition: transform .15s ease; }
+.quiz-toggle[aria-expanded="false"] .quiz-chevron { transform: translateY(1px) rotate(-135deg); }
+.quiz-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+.lesson-quiz legend { float: left; width: 100%; box-sizing: border-box; padding: 0; margin: 0 0 var(--s-2, .5rem); overflow-wrap: anywhere; }
+.lesson-quiz legend + * { clear: both; }
+.lesson-quiz .quiz-number { font-weight: 600; }
+.lesson-quiz .quiz-number + .rt-block { display: inline; }
+.quiz-num { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2, .5rem); margin-block: var(--s-2, .5rem); }
+.quiz-num input { width: 10rem; max-width: 100%; box-sizing: border-box; }
+.quiz-num input[aria-invalid="true"] { border-color: var(--sbg-bad, var(--bad)); }
+.quiz-unit { padding: .1rem .6rem; border: 1px solid var(--rule); color: var(--ink-2); }
+.quiz-hints { margin-block: var(--s-2, .5rem); }
+.quiz-hints ol { margin: .3rem 0; padding-left: 0; list-style: none; display: grid; gap: .4rem; }
+.quiz-hints li .rt-block { display: inline; }
+.lesson-quiz .quiz-hint-button, .lesson-quiz .quiz-num-check { font-size: .9rem; }
+.quiz-hint-row { display: flex; align-items: center; gap: var(--s-2, .5rem); flex-wrap: wrap; }
+.quiz-steps { display: inline-flex; gap: 4px; }
+.quiz-steps i { width: .5rem; height: .5rem; border-radius: 50%; border: 1.5px solid var(--ink-2); }
+.quiz-steps i.is-shown { background: var(--ink-2); }
+.quiz-pill { padding: .05rem .55rem; border: 1px solid var(--rule); color: var(--ink-2); }
+.quiz-wrong { color: var(--sbg-bad, var(--bad)); }
+.quiz-correct { color: var(--sbg-ok, var(--ok)); }
+.quiz-feedback { margin: .4rem 0 0; overflow-wrap: anywhere; }
+.quiz-feedback > p { margin: 0; }
+.lesson-quiz .quiz-explanation p { margin-block: 0 .4rem; }
+.quiz-explanation > :last-child { margin-bottom: 0; }
+.quiz-letter, .quiz-mark { display: none; }
+
+/* ---- Study-book question card ---- */
+.studybook .lesson-check {
+  --kc: var(--sbg-takeaway);
+  margin-block: var(--s-5, 2rem);
+  padding: var(--s-3, 1rem) var(--s-4, 1.25rem) var(--s-4, 1.25rem);
+  border-radius: 16px;
+}
+.studybook .quiz-head { padding-bottom: var(--s-2, .5rem); }
+.studybook .lesson-check .quiz-head h2 { color: var(--ink); }
+.studybook .quiz-head:has(+ .lesson-quiz[hidden]) { padding-bottom: 0; }
+.studybook .quiz-chip { background: color-mix(in srgb, var(--kc) 12%, transparent); border-color: color-mix(in srgb, var(--kc) 55%, transparent); color: var(--ink); }
+.studybook.studybook .quiz-toggle { border-color: var(--sb-rule); color: var(--ink); background: transparent; }
+.studybook.studybook .quiz-toggle:hover:not(:disabled) { background: color-mix(in srgb, var(--ink) 9%, transparent); }
+.studybook .lesson-quiz { gap: var(--s-3, 1rem); }
+.studybook .lesson-quiz fieldset {
+  padding: var(--s-3, 1rem);
+  border: 1px solid var(--sb-rule);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--sbg-fill-solid) 38%, transparent);
+  transition: border-color .15s ease;
+}
+.studybook .lesson-quiz fieldset.is-correct { border-color: color-mix(in srgb, var(--sbg-ok) 65%, transparent); }
+.studybook .lesson-quiz fieldset.is-wrong { border-color: color-mix(in srgb, var(--sbg-bad) 65%, transparent); }
+.studybook .lesson-quiz:disabled, .studybook .lesson-quiz fieldset:disabled { color: var(--ink); }
+
+/* Option rows: the radio input stays in the row (invisible, covering it) so keyboard and screen readers keep the real control. */
+.studybook .quiz-choice {
+  position: relative; display: grid; grid-template-columns: 1.7rem minmax(0, 1fr) auto; align-items: start; gap: .65rem;
+  margin-block: .45rem; padding: .55rem .75rem; cursor: pointer;
+  border: 1px solid var(--sb-rule); border-radius: 10px;
+  background: color-mix(in srgb, var(--sbg-fill-solid) 55%, transparent); color: var(--ink);
+  transition: border-color .15s ease, background-color .15s ease;
+}
+.studybook .quiz-choice:hover { border-color: var(--ink-2); }
+.studybook .quiz-choice input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: inherit; }
+.studybook .quiz-choice:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.studybook .quiz-letter, .studybook .quiz-mark { display: grid; place-items: center; }
+.studybook .quiz-letter {
+  width: 1.55rem; height: 1.55rem; border: 1px solid var(--sb-rule); border-radius: 7px;
+  color: var(--ink-2); font: 600 .78rem/1 var(--f-mono, monospace);
+}
+.studybook .quiz-option-text { min-width: 0; overflow-wrap: anywhere; padding-top: .1rem; }
+.studybook .quiz-mark { width: 1.4rem; height: 1.4rem; border-radius: 50%; font: 700 .85rem/1 system-ui, sans-serif; color: var(--sbg-on); }
+.studybook .quiz-choice.is-selected { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--sbg-fill-solid)); }
+.studybook .quiz-choice.is-selected .quiz-letter { background: var(--accent); border-color: var(--accent); color: var(--sbg-on); }
+.studybook .quiz-choice.is-right { border-color: var(--sbg-ok); background: color-mix(in srgb, var(--sbg-ok) 14%, var(--sbg-fill-solid)); }
+.studybook .quiz-choice.is-right .quiz-letter, .studybook .quiz-choice.is-right .quiz-mark { background: var(--sbg-ok); border-color: var(--sbg-ok); color: var(--sbg-on); }
+.studybook .quiz-choice.is-wrong { border-color: var(--sbg-bad); background: color-mix(in srgb, var(--sbg-bad) 14%, var(--sbg-fill-solid)); }
+.studybook .quiz-choice.is-wrong .quiz-letter, .studybook .quiz-choice.is-wrong .quiz-mark { background: var(--sbg-bad); border-color: var(--sbg-bad); color: var(--sbg-on); }
+
+/* Numeric row. */
+.studybook .quiz-num input {
+  width: 9rem; height: 2.5rem; padding: 0 .75rem; border: 1px solid var(--sb-rule); border-radius: 10px;
+  background: color-mix(in srgb, var(--sbg-fill-solid) 70%, transparent); color: var(--ink); font: 1rem var(--f-mono, ui-monospace, monospace);
+}
+.studybook .quiz-num input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent); }
+.studybook .quiz-num input[aria-invalid="true"] { border-color: var(--sbg-bad); }
+.studybook .quiz-unit { background: color-mix(in srgb, var(--ink) 8%, transparent); border-color: var(--sb-rule); color: var(--ink); }
+
+/* Hint ladder. */
+.studybook .quiz-pill { background: color-mix(in srgb, var(--sbg-deeper) 14%, transparent); border-color: color-mix(in srgb, var(--sbg-deeper) 60%, transparent); color: color-mix(in srgb, var(--sbg-deeper) 62%, var(--ink)); }
+.studybook .quiz-hints ol li { padding: .45rem .7rem; border-radius: 10px; background: color-mix(in srgb, var(--sbg-deeper) 8%, transparent); }
+.studybook .quiz-steps i { border-color: var(--sbg-deeper); }
+.studybook .quiz-steps i.is-shown { background: var(--sbg-deeper); }
+.studybook .lesson-quiz button.secondary { background: color-mix(in srgb, var(--sbg-fill-solid) 60%, transparent); border-color: var(--sb-rule); color: var(--ink); }
+.studybook .lesson-quiz button.secondary:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 14%, var(--sbg-fill-solid)); }
+
+/* Feedback boxes (per question and under the numeric row) and the explanation. */
+.studybook .quiz-feedback > .quiz-fb, .studybook .quiz-feedback.quiz-wrong, .studybook .quiz-feedback.quiz-correct {
+  display: flex; gap: .55rem; align-items: flex-start; padding: .55rem .8rem; border-radius: 10px; color: var(--ink);
+}
+.studybook p.quiz-feedback { margin: .5rem 0 0; }
+.studybook .quiz-feedback.quiz-correct, .studybook .quiz-fb.quiz-correct { background: color-mix(in srgb, var(--sbg-ok) 14%, transparent); border: 1px solid color-mix(in srgb, var(--sbg-ok) 55%, transparent); }
+.studybook .quiz-feedback.quiz-wrong, .studybook .quiz-fb.quiz-wrong { background: color-mix(in srgb, var(--sbg-bad) 12%, transparent); border: 1px solid color-mix(in srgb, var(--sbg-bad) 55%, transparent); }
+.studybook p[role="alert"].quiz-feedback { color: var(--ink); background: color-mix(in srgb, var(--sbg-bad) 12%, transparent); }
+.studybook .quiz-icon {
+  flex: none; display: inline-grid; place-items: center; width: 1.25rem; height: 1.25rem; margin-inline-end: .1rem; border-radius: 50%;
+  font: 700 .75rem/1 system-ui, sans-serif; color: var(--sbg-on); background: currentColor;
+}
+.studybook .quiz-icon { background: var(--sbg-bad); }
+.studybook .quiz-correct .quiz-icon { background: var(--sbg-ok); }
+.studybook .quiz-explanation {
+  margin-top: .5rem; padding: .55rem .8rem; border-radius: 10px; border-inline-start: 3px solid var(--sbg-steps);
+  background: color-mix(in srgb, var(--sbg-steps) 10%, transparent); color: var(--ink);
+}
+.studybook .quiz-explanation::before { content: "Explanation" / ""; display: block; margin-bottom: .15rem; color: var(--ink-2); font: 600 .72rem/1.4 var(--f-mono, monospace); text-transform: uppercase; letter-spacing: .06em; }
+.studybook .quiz-score { justify-self: start; margin: 0; padding: .3rem .9rem; border: 1px solid color-mix(in srgb, var(--kc) 55%, transparent); background: color-mix(in srgb, var(--kc) 14%, transparent); color: var(--ink); font-size: .9rem; }
+.studybook .quiz-score strong { font-weight: 700; }
+
+@media (max-width: 480px) {
+  .studybook .lesson-check { padding-inline: var(--s-3, 1rem); }
+  .studybook .lesson-quiz fieldset { padding: var(--s-2, .5rem) .65rem var(--s-3, 1rem); }
+  .studybook .quiz-choice { padding-inline: .6rem; gap: .5rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .quiz-chevron, .studybook .quiz-choice, .studybook .lesson-quiz fieldset { transition: none; }
+}

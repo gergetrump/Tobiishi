@@ -9,6 +9,16 @@ Owner: Klaus (`feature/hexint-studybook-layout`)
 - Mock lesson with symbol-keyed glossary entries (topic "Series") appended to `mockApi.ts`.
 - Checks: strict `tsc` (only the known `isEvalSupported` error), `npm run build`, no mock markers in `dist`; headless Chrome with `?mock=1` at 1280, 900 and 390 px in light and dark: rail collapsed and expanded, drawer, scroll-spy, progress after reload, hover card above and below, Escape layering, keyboard walk, reduced motion, 0 / 60 sections, old-format lesson, axe audit.
 - Open: formula symbols sit inside KaTeX's `aria-hidden` copy (axe: needs manual review), so a live region repeats the card text; the quiz does not yet emit `lesson-quiz-progress` (a DOM heuristic stands in); the real Cognito user id for the per-user key was not exercised (`anon` in the mock).
+## 2026-11-29 — Study-book style for callouts, quiz and margin notes
+
+Owner: Klaus (`feature/hexint-studybook-style`)
+
+- Callouts (example, trap, deeper, steps), takeaway and key formulas are glass boxes tinted by kind (`studybookGlass.css`, `lessonRich.css`); quiz (`LessonQuiz.tsx`, `lessonQuiz.css`) and margin notes (`LessonTutor.tsx`, `lessonMargin.css`) follow. All colours are `.studybook` tokens, so light and dark both work.
+- Quiz: collapsible card, option rows with state icons, hint pills, feedback and explanation boxes, score pill; emits `lesson-quiz-progress` (contract in `docs/studybook-style.md`).
+- Margin: notes are threads with number badge, AI chip, section reference and a local collapse control; ask form has loading and error states.
+- Offline mock: edge-case callouts (long, empty, code and math) and one saved note (dev build with `?mock=1` only, through `mockInsights()`).
+- Checks: strict tsc (only the known `isEvalSupported` error), `npm run build`, no mock markers in `dist`; visual checks at 1280 and 390 px, light and dark, glow phases 0.05/0.25/0.45/0.8, reduced motion and the no-`backdrop-filter` fallback; contrast computed (see the doc).
+- Open: the glow and `.studybook` wrapper are wired by the reader work (not in this branch), so screenshots used a local uncommitted wrapper.
 
 ## 2026-11-29 — Frontend fixes from live QA
 
