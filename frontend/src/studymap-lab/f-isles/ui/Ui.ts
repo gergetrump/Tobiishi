@@ -1,3 +1,4 @@
+import { ShipTags, SHIP_TAG_CSS } from "./ShipTags";
 import * as THREE from "three/webgpu";
 import type { Ctx } from "../context";
 import { levelState, type Level, type LevelState, type MapData, type ProgressByLevel, type ShipNote } from "../data/types";
@@ -81,7 +82,7 @@ export class Ui {
     if (!document.getElementById(STYLE_ID)) {
       const style = document.createElement("style");
       style.id = STYLE_ID;
-      style.textContent = CSS + MARKER_CSS;
+      style.textContent = CSS + MARKER_CSS + SHIP_TAG_CSS;
       document.head.append(style);
     }
     this.root.className = "sm-ui";
@@ -170,6 +171,7 @@ export class Ui {
     this.ctx.ticker.events.off("tick", this.tick);
     this.markers.dispose();
     this.banners.dispose();
+    this.shipTags?.dispose();
     this.root.remove();
   }
 
@@ -287,6 +289,13 @@ export class Ui {
     this.card.append(x, h, meta, sum, bar, btn);
     if (state === "locked" && !this.lockedText && missing.length) this.card.append(el("p", "sm-meta", `Finish first: ${missing.join(", ")}`));
     this.card.hidden = false;
+  }
+
+  private shipTags: ShipTags | null = null;
+  /** Focusable labels over the community ships (hover tooltip, keyboard activation). */
+  addShipTags(ships: ConstructorParameters<typeof ShipTags>[1], onSelect: (i: number) => void) {
+    this.shipTags?.dispose();
+    return this.shipTags = new ShipTags(this.ctx, ships, this.root, onSelect);
   }
 
   /** Show a ship's note anchored above the ship. */

@@ -4,8 +4,9 @@ import { StrictMode, useCallback, useEffect, useMemo, useRef, useState } from "r
 import AccountDetails from "../AccountDetails";
 import type { SignedInSession } from "../auth/AuthFlow";
 import Groups from "../features/groups/Groups";
-import { createMapApi, type MapInput } from "../map";
+import { createMapApi, type CommunityDashboard, type MapInput } from "../map";
 import Profile from "../Profile";
+import CommunityView from "./views/CommunityView";
 import DiscoverView from "./views/DiscoverView";
 import LessonView from "./views/LessonView";
 import MapScreen from "./MapScreen";
@@ -14,7 +15,7 @@ import SettingsView, { type SettingsTarget } from "./views/SettingsView";
 import "./theme.css";
 import "./shell.css";
 
-type View = "map" | "settings" | "profile" | "groups" | "discover" | "lesson";
+type View = "map" | "settings" | "profile" | "groups" | "discover" | "lesson" | "community";
 type GroupsPanel = "create" | "join" | "groups";
 
 export default function AppShell({ subject, claims, inviteToken, clearInvite, busy, onSignOut }: SignedInSession) {
@@ -32,6 +33,8 @@ export default function AppShell({ subject, claims, inviteToken, clearInvite, bu
   const [mapInput, setMapInput] = useState<MapInput>();
   /** The topic whose lesson is open (view "lesson"). */
   const [lessonTarget, setLessonTarget] = useState<{ islandId: string; topicId: string }>();
+  /** The community dashboard that is open (view "community"). */
+  const [communityTarget, setCommunityTarget] = useState<CommunityDashboard>();
   /** Asks the map to fly to an island once it is shown (set after joining a public group). */
   const [focusIsland, setFocusIsland] = useState<{ islandId: string }>();
   /** Map-native Discover mode is on (your islands sink, public islands rise). */
@@ -91,6 +94,11 @@ export default function AppShell({ subject, claims, inviteToken, clearInvite, bu
   function openLesson(islandId: string, topicId: string) {
     setLessonTarget({ islandId, topicId });
     navigate("lesson");
+  }
+
+  function openCommunity(dashboard: CommunityDashboard) {
+    setCommunityTarget(dashboard);
+    navigate("community");
   }
 
   function showGroup(groupId: string) {
@@ -174,6 +182,7 @@ export default function AppShell({ subject, claims, inviteToken, clearInvite, bu
           onExitDiscover={exitDiscover}
           onDiscoverFail={() => { setDiscoverMode(false); navigate("discover"); }}
           onOpenLesson={openLesson}
+          onOpenCommunity={openCommunity}
           focusIsland={focusIsland} />
       </StrictMode>
 
@@ -191,6 +200,8 @@ export default function AppShell({ subject, claims, inviteToken, clearInvite, bu
       {view === "lesson" && lessonTarget && (
         <LessonView api={api} islandId={lessonTarget.islandId} topicId={lessonTarget.topicId} input={mapInput} onClose={closePanel} />
       )}
+
+      {view === "community" && communityTarget && <CommunityView dashboard={communityTarget} onClose={closePanel} />}
 
       {view === "profile" && (
         <div className="shell-overlay-host">

@@ -41,7 +41,21 @@ export type MapEvent =
    * Engine addition: an `update` could not be applied. The map keeps showing the last state it applied and later
    * updates still run, so sending the input again (or a newer one) retries it.
    */
-  | { type: "error"; message: string };
+  | { type: "error"; message: string }
+  /** Engine addition: a community dashboard's ship was clicked, tapped or activated with the keyboard. */
+  | { type: "shipSelect"; shipId: string; dashboardId: string };
+
+/**
+ * Engine addition: a community-published dashboard, shown as a ship sailing around the island whose title equals
+ * `course` (case-insensitive, trimmed). No matching island means no ship. Ships are set when the map mounts.
+ */
+export interface CommunityShip {
+  dashboardId: string;
+  title: string;
+  /** Review status shown in the tooltip, e.g. "vetted". */
+  status: string;
+  course: string;
+}
 
 export interface MapHandle {
   /**
@@ -109,4 +123,6 @@ export interface MountOptions {
    * and the promise rejects with an AbortError. No effect once the promise has resolved; use `destroy()` then.
    */
   signal?: AbortSignal;
+  /** Community dashboards to show as ships (see `CommunityShip`). Read once, at mount. */
+  community?: CommunityShip[];
 }

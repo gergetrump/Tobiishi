@@ -1,6 +1,6 @@
 /* The main screen: the hex isles map filling the viewport, fed by the map API, with the lanes' slot layers on top. */
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import type { MapApi, MapInput } from "../map";
+import type { CommunityDashboard, MapApi, MapInput } from "../map";
 import { PublicGroupsUnavailable } from "../map";
 import { discoverGroups, discoverInput, discoverIslandId, type DiscoverGroup } from "./discover";
 import type { MapHandle } from "../map/contract";
@@ -27,6 +27,8 @@ export interface MapScreenProps {
   onDiscover(): void;
   /** Opens the lesson reader for a ready topic. */
   onOpenLesson(islandId: string, topicId: string): void;
+  /** Opens a community dashboard (a community ship was clicked or activated). */
+  onOpenCommunity?(dashboard: CommunityDashboard): void;
   /** Fly to this island as soon as it is on the map (e.g. just joined). A new object requests a new fly-to. */
   focusIsland?: { islandId: string };
   /** Map-native Discover mode: your islands sink and small public islands rise, each with Join or Leave. */
@@ -39,7 +41,7 @@ export interface MapScreenProps {
 
 type Data = { state: "loading" } | { state: "error"; message: string } | { state: "ready"; input: MapInput };
 
-export default function MapScreen({ api, active, reloadKey, onInput, onOpenSettings, onCreateGroup, onJoinGroup, onDiscover, onOpenLesson, focusIsland, discover = false, onExitDiscover, onDiscoverFail }: MapScreenProps) {
+export default function MapScreen({ api, active, reloadKey, onInput, onOpenSettings, onCreateGroup, onJoinGroup, onDiscover, onOpenLesson, onOpenCommunity, focusIsland, discover = false, onExitDiscover, onDiscoverFail }: MapScreenProps) {
   const host = useRef<HTMLDivElement>(null);
   const [data, setData] = useState<Data>({ state: "loading" });
   const [retry, setRetry] = useState(0);
@@ -49,6 +51,9 @@ export default function MapScreen({ api, active, reloadKey, onInput, onOpenSetti
   const latestInput = useRef(input);
   latestInput.current = input;
   useEffect(() => { onInput?.(input); }, [input, onInput]);
+  const community = useRef<CommunityDashboard[]>([]);
+  const openCommunity = useRef(onOpenCommunity);
+  openCommunity.current = onOpenCommunity;
   /** The input the engine currently shows, so an unchanged input is not sent again. */
   const applied = useRef<MapInput>(undefined);
 
@@ -76,23 +81,40 @@ export default function MapScreen({ api, active, reloadKey, onInput, onOpenSetti
     let mounted: MapHandle | null = null;
     let detach = () => {};
     const start = window.setTimeout(() => {
-      const first = latestInput.current!;
-      // The generation layer owns the topic card (generate / open lesson), so the engine's own card stays off.
       const abort = new AbortController(); detach = () => abort.abort(); // the cleanup stops a mount still building
-      mountMap(el, first, { levelCard: false, ...transitions.mapMountOptions(), signal: abort.signal })
-        .then(next => {
-          if (disposed) { next.destroy(); return; }
-          mounted = next;
-          applied.current = first;
-          setMountError("");
-          setHandle(next);
-          detach = transitions.mapMounted(next);
+      // Community dashboards become ships; the manifest never blocks the map for long and a failure means no ships.
+      const manifest = Promise.race([
+        api.listCommunityDashboards().catch(() => [] as CommunityDashboard[]),
+        new Promise<CommunityDashboard[]>(resolve => window.setTimeout(() => resolve([]), 1500)),
+      ]);
+      void manifest.then(dashboards => {
+        if (disposed) return;
+        community.current = dashboards;
+        const first = latestInput.current!;
+        // The generation layer owns the topic card (generate / open lesson), so the engine's own card stays off.
+        mountMap(el, first, {
+          levelCard: false, ...transitions.mapMountOptions(), signal: abort.signal,
+          community: dashboards.map(item => ({ dashboardId: item.id, title: item.title, status: item.status, course: item.course })),
         })
-        .catch((failure: unknown) => {
-          if (disposed) return;
-          console.error(failure);
-          setMountError("This browser could not draw the map.");
-        });
+          .then(next => {
+            if (disposed) { next.destroy(); return; }
+            mounted = next;
+            applied.current = first;
+            setMountError("");
+            setHandle(next);
+            detach = transitions.mapMounted(next);
+            next.on(event => {
+              if (event.type !== "shipSelect") return;
+              const item = community.current.find(entry => entry.id === event.dashboardId);
+              if (item) openCommunity.current?.(item);
+            });
+          })
+          .catch((failure: unknown) => {
+            if (disposed) return;
+            console.error(failure);
+            setMountError("This browser could not draw the map.");
+          });
+      });
     }, 0);
     return () => {
       disposed = true;
@@ -131,6 +153,8 @@ export default function MapScreen({ api, active, reloadKey, onInput, onOpenSetti
   const discoverMapInput = useMemo(() => groups ? discoverInput(groups) : undefined, [groups?.map(group => group.id).join("\u0001"), groups?.map(group => group.name).join("\u0001")]); // eslint-disable-line react-hooks/exhaustive-deps
   /** What the engine shows: your islands, or in Discover mode the small public ones. */
   const shownInput = inDiscover && discoverMapInput ? discoverMapInput : input;
+  // Community ships sail around your own islands: their labels stay hidden while Discover shows other islands.
+  useEffect(() => { host.current?.toggleAttribute("data-discover", inDiscover); }, [inDiscover, handle]);
   const wasDiscover = useRef(false);
   useEffect(() => {
     if (!handle) return;

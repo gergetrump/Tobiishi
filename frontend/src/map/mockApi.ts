@@ -1,5 +1,6 @@
 /* Offline MapApi for demos and UI work: three courses, five members, simulated uploads and a ~3 s generation job.
  * State persists in localStorage (`tobiishi.map-mock.v1`) when available; `?mockReset=1` starts from the seed again. */
+import { MOCK_COMMUNITY } from "./mockCommunity";
 import { fileError } from "../api/groupMaterials";
 import type { LevelStatus, MapInput, MapIsland, MapMember, MapTopic } from "./contract";
 import type { TopicLesson } from "../features/groups/GroupConfiguration";
@@ -572,6 +573,11 @@ export function createMockMapApi(options: MockMapApiOptions = {}): MapApi & { re
       ownedIsland(groupId);
       state.openIds = [...openIds().filter(id => id !== groupId), ...(open ? [groupId] : [])];
       emit();
+    },
+
+    async listCommunityDashboards() {
+      await wait();
+      return MOCK_COMMUNITY.map(item => ({ ...item }));
     },
 
     async acceptInvite(token) {

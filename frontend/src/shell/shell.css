@@ -222,3 +222,20 @@
 .dl-card .disc-confirm p { font-size: .75rem; }
 .dl-card .disc-error { font-size: .75rem; }
 .dl-card .dl-name { font-size: .9rem; line-height: 1.2; }
+
+/* Community dashboard page: solid bar that wraps on narrow screens, a frame that fills the rest of the page. */
+.community-bar { justify-content: flex-start; }
+.community-heading { flex: 1 1 12rem; min-width: 0; }
+.shell-page .community-title { margin: 0; font-size: 1.1rem; line-height: 1.25; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.shell-page .community-title:focus { outline: none; }
+.community-meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); margin: 2px 0 0; color: var(--ink-2); font-size: .85rem; }
+.community-chip { padding: 1px 8px; border: 1px solid var(--rule); border-radius: 8px; background: var(--paper); font-size: .78rem; overflow-wrap: anywhere; }
+.community-open { white-space: nowrap; font-size: .9rem; }
+.community-note { margin: 0; padding: var(--s-2) clamp(1rem, 4vw, 2.5rem); font-size: .85rem; color: var(--ink-2); border-bottom: 1px solid var(--rule); background: var(--paper); }
+.community-stage { position: relative; flex: 1 1 auto; min-height: 60vh; display: flex; background: var(--paper); }
+.community-frame { flex: 1 1 auto; width: 100%; min-height: 60vh; border: 0; background: #fff; }
+.community-state { position: absolute; inset: 0; z-index: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--s-3); margin: 0; padding: var(--s-4); text-align: center; overflow-wrap: anywhere; pointer-events: none; }
+.community-state button { pointer-events: auto; }
+.community-state p { margin: 0; max-width: 32rem; }
+.community-state[role="alert"] { background: var(--paper); pointer-events: auto; }
+.shell-map-host[data-discover] .sm-ship { display: none; }

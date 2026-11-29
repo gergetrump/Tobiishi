@@ -59,6 +59,17 @@ Authentication stays client-side (Amplify). The real client takes an optional `r
 
 `deriveTopicStatus` in `mapping.ts`: `done` if the current user completed the topic, `generated` if the configuration topic has a lesson (`topic.lesson` is neither absent nor null), otherwise `fogged`. Uploads, completions by other members and topic position no longer matter. The seeded lesson object (`lesson` inside each topic of `GET /groups/{id}/configuration`) is what the lesson reader renders. Every configured topic is `kind: 'topic'`; the backend has no exercise levels yet. The mock keeps a mix of generated, known and fogged topics: uploading a lecture lifts the first fogged topic to `known`, and a generation job lifts its topic to `generated` after about 3 s (only generated mock topics have a lesson).
 
+## Community ships
+
+Community-published standalone dashboards appear as ships sailing around the island of their course; opening one shows the dashboard in a sandboxed frame.
+
+- Manifest: `GET /community/manifest.json` (same origin, no auth, fetched at runtime by `MapApi.listCommunityDashboards()`). Shape: `{"dashboards":[{"id","title","description","course","author","status","entry","version"}]}`. Any failure (network, status, content type, bad JSON, 4 s timeout) means no ships and no error message. Entries that are not well formed, repeat an id, or have an unsafe `entry` are dropped.
+- Matching: a dashboard's ship sails around the island whose title equals `course` (case-insensitive, trimmed). No matching island means no ship. One ship per dashboard. The ships are set when the map mounts (`MountOptions.community`); a later manifest change needs a remount.
+- Engine: `MapEvent` gains `{ type: 'shipSelect', shipId, dashboardId }`, emitted on click, tap or keyboard activation of a community ship. Ordinary note ships keep their note card. Each community ship has a focusable pennant chip that follows it (`ui/ShipTags.ts`) with a tooltip (title, "Community upload · status"). The ship follows a loop around the island's land outline (`Ships.makeOrbit`), kept clear of other land, with ships of one island spread around it.
+- Entry rule (`isSafeCommunityEntry`): the path must start with `/community/`, must not start with `//`, and must contain no `..` (also percent-encoded), backslash, control character or scheme.
+- Shell: `CommunityView` is a full-page overlay (Back button, Escape, solid top bar) holding `<iframe sandbox="allow-scripts" referrerpolicy="no-referrer">` with no `allow-same-origin`, `allow-top-navigation`, `allow-forms` or `allow-popups`. It shows the title, author and status, a loading state, "Shared by another student; opens in a sandbox." and "Open in a new tab" (only for a safe `/community/` entry). A refused entry, a 404/410 on a HEAD request, a network failure or no load within 12 s shows a friendly message with "Try again". The labels are hidden while Discover is on.
+- Mock (`?mock=1`, dev builds only): `mockCommunity.ts` has two dashboards for the mock course "Introduction to Algorithms" whose pages are inline `srcDoc` documents; the real client never sets `srcDoc`.
+
 ## Upload paths
 
 | | Group materials (direct S3) | Course-scoped knowledge pipeline |

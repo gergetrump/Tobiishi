@@ -86,6 +86,8 @@ export class Engine {
   pins!: Pins;
   grass!: Grass;
   ships: Ships | null = null;
+  /** Called when a community dashboard's ship is tapped or activated (set by the mount layer). */
+  onShipSelect: (shipId: string, dashboardId: string) => void = () => {};
   audio: AudioSystem | null = null;
   /** Weather and season effects, kept for debugging. */
   effects: Record<string, unknown> = {};
@@ -209,7 +211,16 @@ export class Engine {
     if (map.ships.length) {
       const ships = this.ships = new Ships(ctx, world);
       world.picking.ships = ships;
-      world.picking.events.on("shipTap", (i: number) => { const note = ships.shipNote(i); if (note) ui.showNote(note, () => ships.positionOf(i)); });
+      const select = (i: number) => { const c = ships.shipNote(i)?.community; if (c) this.onShipSelect(ships.shipNote(i)!.id, c.dashboardId); };
+      world.picking.events.on("shipTap", (i: number) => {
+        const note = ships.shipNote(i);
+        if (note?.community) { ui.hideNote(); select(i); }
+        else if (note) ui.showNote(note, () => ships.positionOf(i));
+      });
+      if (map.ships.some((n) => n.community)) {
+        const tags = ui.addShipTags(ships, select);
+        world.picking.events.on("shipHover", (i: number) => tags.setHot(i));
+      }
     }
     this.effects = {
       rainLines: new RainLines(ctx), windLines: new WindLines(ctx), leaves: new Leaves(ctx, world.land), lightnings: new Lightnings(ctx),
