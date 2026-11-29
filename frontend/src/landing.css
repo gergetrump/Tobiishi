@@ -953,3 +953,97 @@ body {
 .lesson-check { margin-block: var(--s-5); }
 
 .lesson-check summary { color: var(--accent); cursor: pointer; }
+
+.lesson-equation {
+  display: block;
+  overflow-x: auto;
+  margin-block: var(--s-3);
+}
+
+.lesson-quiz {
+  display: grid;
+  gap: var(--s-4);
+}
+
+.lesson-quiz fieldset {
+  min-width: 0;
+  padding: var(--s-3);
+  border: 1px solid var(--rule);
+  border-radius: var(--r-ctl);
+  background: var(--paper-3);
+}
+
+.quiz-choice {
+  display: flex;
+  align-items: baseline;
+  gap: var(--s-2);
+  margin-block: var(--s-2);
+}
+
+.quiz-choice input { accent-color: var(--accent); }
+.quiz-correct { color: var(--ok); }
+.lesson-quiz button { justify-self: start; }
+
+.level-spread {
+  max-width: 82rem;
+  margin-inline: auto;
+}
+
+.level-spread.has-source {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(18rem, 1fr);
+  align-items: start;
+  gap: var(--s-5);
+}
+
+.landing .source-heading {
+  display: inline;
+  min-height: 0;
+  padding: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  text-decoration: underline dotted var(--accent);
+  text-underline-offset: .15em;
+}
+
+.landing .source-heading:hover:not(:disabled) {
+  background: transparent;
+  color: var(--accent);
+}
+
+.lesson-source-pane {
+  position: sticky;
+  top: 0;
+  max-height: min(74dvh, 52rem);
+  overflow: auto;
+  padding: var(--s-3);
+  border: 1px solid var(--rule);
+  border-radius: var(--r-card);
+  background: var(--paper-3);
+}
+
+.source-pane-header,
+.source-pane-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-2);
+  margin-bottom: var(--s-2);
+}
+
+.source-pane-header h2 { margin: 0; font-size: 1.45rem; }
+.lesson-source-pane canvas { width: 100%; height: auto; background: white; }
+
+@media (max-width: 800px) {
+  .level-spread.has-source { display: block; }
+  .lesson-source-pane {
+    position: fixed;
+    z-index: 2;
+    inset: auto .75rem 5.5rem;
+    max-height: 54dvh;
+    box-shadow: var(--shadow);
+  }
+}
