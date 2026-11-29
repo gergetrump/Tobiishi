@@ -8,6 +8,7 @@ from functools import lru_cache
 
 import boto3
 from botocore.config import Config
+from botocore.exceptions import ClientError
 
 
 class LimitReached(Exception):
@@ -41,12 +42,11 @@ def client(service, timeout):
                                                retries={'total_max_attempts': 1}))
 
 
-def structured(schema, instructions, payload, *, image=None, budget=None, max_tokens=3000):
+def structured(schema, instructions, payload, *, image=None, budget=None, max_tokens=3000, model_error_retries=0):
     budget = budget or Budget(seconds=100, calls=1, tokens=150000)
     encoded = json.dumps(payload, ensure_ascii=False, default=str)
     input_bound = len(encoded.encode()) + len(instructions.encode()) + len(json.dumps(schema.model_json_schema()).encode())
     input_bound += 6000 if image else 0
-    timeout = budget.reserve(input_bound + max_tokens)
     blocks = [{'text': encoded}]
     if image:
         blocks.append({'image': {'format': 'png', 'source': {'bytes': image}}})
@@ -62,15 +62,27 @@ def structured(schema, instructions, payload, *, image=None, budget=None, max_to
         return value
     resolved = inline(original)
     tool_schema = {key: resolved[key] for key in ('type', 'properties', 'required') if key in resolved}
-    response = client('bedrock-runtime', timeout).converse(
+    request = dict(
         modelId=os.environ['BEDROCK_MODEL_ID'],
         system=[{'text': instructions}],
         messages=[{'role': 'user', 'content': blocks}],
-        inferenceConfig={'temperature': 0, 'maxTokens': max_tokens},
         toolConfig={'tools': [{'toolSpec': {'name': 'submit', 'description': 'Submit the structured result.',
                                            'inputSchema': {'json': tool_schema}}}],
                     'toolChoice': {'tool': {'name': 'submit'}}},
     )
+    attempt = 0
+    while True:
+        timeout = budget.reserve(input_bound + max_tokens)
+        # A retry after an invalid model output uses a little randomness so it does not repeat the same output.
+        request['inferenceConfig'] = {'temperature': 0.3 if attempt else 0, 'maxTokens': max_tokens}
+        try:
+            response = client('bedrock-runtime', timeout).converse(**request)
+            break
+        except ClientError as exc:
+            # The model occasionally returns output Bedrock rejects (ModelErrorException); try again within the budget.
+            if exc.response.get('Error', {}).get('Code') != 'ModelErrorException' or attempt >= model_error_retries:
+                raise
+            attempt += 1
     if response.get('stopReason') == 'max_tokens':
         raise ValueError('Model output was truncated; page or answer requires retry/review.')
     outputs = [block['toolUse'] for block in response['output']['message']['content'] if 'toolUse' in block]

@@ -85,8 +85,9 @@ def create_insight(group_id: UUID, topic_id: UUID, body: InsightRequest, claims:
             "Do not invent citations or reproduce unprovided source pages.",
             {"topic": topic["name"], "summary": lesson["summary"], "section": context,
              "selection": body.quote, "mode": body.mode, "question": body.question},
-            budget=Budget(seconds=23, calls=1),
+            budget=Budget(seconds=23, calls=2),
             max_tokens=1000,
+            model_error_retries=1,
         )
     except (BotoCoreError, ClientError, LimitReached, ValueError, KeyError) as exc:
         logger.warning("Lesson inference failed: %s", type(exc).__name__)
