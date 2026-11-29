@@ -849,3 +849,12 @@ Owner: Klaus (branch `feature/hexint-readerfix`, from `feature/hexmap-integratio
 - Community overlay: loading state no longer restarts after the frame loaded (effect keyed on strings, `load` remembered). Favicon `public/favicon.svg`. Settings "Groups you own": reloads when the map's groups change, retries a failed read once, shows a loading or "Try again" state instead of silently listing nothing.
 - Files: `frontend/src/features/groups/` (`LessonMath`, `LessonRich`, `LessonQuiz`, `LessonReader`, `LessonTutor`, `lessonRich.css`), `shell/views/CommunityView.tsx`, `shell/views/SettingsView.tsx`, `map/mockApi.ts` (extended "Sorting" lesson, `?mockGroups=flaky`), `index.html`, `public/favicon.svg`.
 - Checks: strict `tsc` (only the known `isEvalSupported` error), `npm run build`, no mock markers in `dist`; `?mock=1` at 1280 and 390 px. Not verified: the community and Settings causes against the real backend.
+## 2026-11-29 — Reading progress API
+
+Owner: Klaus (branch `feature/hexint-readprog-api`, from `feature/hexmap-integration`)
+
+- Migration `014_topic_reading.sql`: `study_group_topic_reading` (percent 0..100, `updated_at`, cascades with the membership row); app role gets `SELECT, INSERT` and column-level `UPDATE (percent, updated_at)`. Idempotent.
+- `PUT /api/groups/{g}/topics/{t}/reading` (`{"percent": int}`, 204): one upsert keeping the maximum, so reading progress never decreases; same membership and topic checks as completion (now a shared helper). `GET /members/{sub}/progress` gains `reading: {topicId: percent}` additively. Completion is untouched.
+- Files: `backend/app/routes/groups.py`, `backend/app/sql/014_topic_reading.sql`, `backend/tests/test_topic_reading.py`, `backend/README.md`, `infra/terraform/backend/main.tf` (route list), `docs/map-contract.md`.
+- Checks: full backend suite with local PostgreSQL 17: 112 run, 0 failed, 0 skipped (54 skipped without a database); upsert verified under the `tobiishi_app` role with the column grant; `terraform fmt -check` and `validate` pass.
+- Open: not deployed; the route and migration 014 must be rolled out (migration first) before the frontend calls it.

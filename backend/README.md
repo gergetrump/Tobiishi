@@ -109,6 +109,14 @@ curl -X PUT -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json
   --data @lesson.json "$BASE/api/groups/$GROUP/topics/$TOPIC/lesson"
 ```
 
+### Reading progress API
+
+Migration `014_topic_reading.sql` adds `study_group_topic_reading` (group, user, topic, `percent` 0..100, `updated_at`; cascades with the membership row, so leaving or deleting the group removes it) and grants the app role `SELECT, INSERT` and `UPDATE (percent, updated_at)`. Re-running is harmless. Completion (`study_group_topic_progress`) is unchanged and independent: a completed topic needs no reading row.
+
+`PUT /api/groups/{group_id}/topics/{topic_id}/reading` (body `{"percent": 0..100}`, strict integer, no extra keys, 204): members only, with the same 404s as the completion route (non-member, missing group, unknown topic). One upsert keeps `GREATEST(existing, new)`: reading progress never goes down, and `updated_at` moves only when the value increases. Non-integer, out-of-range, boolean or extra-key bodies get 422.
+
+`GET /api/groups/{group_id}/members/{user_sub}/progress` now returns `{"completed_topic_ids": [...], "reading": {"<topic_id>": percent}}`. `reading` lists only topics still in the group's configuration with percent above 0 (`{}` when none).
+
 ### API Gateway routes for these endpoints
 
 `infra/terraform/backend/main.tf` lists the five new routes in `local.group_routes` (JWT authorizer, `api` integration, plus a matching `aws_lambda_permission` through `backend_routes`): `GET /api/groups/public`, `POST /api/groups/{group_id}/join`, `POST /api/groups/{group_id}/leave`, `DELETE /api/groups/{group_id}`, `PUT /api/groups/{group_id}/open`. `/api/groups/public` needs its own route key; a literal segment next to `{group_id}` does not collide because no `GET /api/groups/{group_id}` route exists.
@@ -135,6 +143,10 @@ aws apigatewayv2 create-route --api-id "$API" --route-key "PUT /api/groups/{grou
 aws apigatewayv2 create-route --api-id "$API" --route-key "DELETE /api/groups/{group_id}/topics/{topic_id}/lesson" \
   --target "integrations/<INTEGRATION_ID>" --authorization-type JWT --authorizer-id "<AUTHORIZER_ID>"
 
+# 2c. Reading progress route (needs migration 014; skip if get-routes already lists it).
+aws apigatewayv2 create-route --api-id "$API" --route-key "PUT /api/groups/{group_id}/topics/{topic_id}/reading" \
+  --target "integrations/<INTEGRATION_ID>" --authorization-type JWT --authorizer-id "<AUTHORIZER_ID>"
+
 # 3. Allow API Gateway to invoke the function for each route (copy the principal and function
 #    name from `aws lambda get-policy` of an existing route; the statement id is free-form but
 #    must be unique). Skip this if the existing policy already uses a wildcard source ARN.
@@ -143,7 +155,7 @@ aws apigatewayv2 create-route --api-id "$API" --route-key "DELETE /api/groups/{g
 #                        .../*/DELETE/api/groups/*      .../*/PUT/api/groups/*/open
 ```
 
-Deploy order: package and publish the new Lambda code and run the migration (013 is required before the delete and open routes work) before creating the routes. Verify each route answers 401 without a token and, with a token, `GET /api/groups/public` returns 200.
+Deploy order: package and publish the new Lambda code and run the migration (013 is required before the delete and open routes work, 014 before the reading route) before creating the routes. Verify each route answers 401 without a token and, with a token, `GET /api/groups/public` returns 200.
 
 State handoff: whoever owns the Terraform state of the testing stack must import these routes before the next `terraform apply`, or the apply fails with a route-key conflict. Addresses (route id from `aws apigatewayv2 get-routes`, import id is `<api-id>/<route-id>`; the Lambda permissions import as `<function-name>/<statement-id>` with the statement id `team15-route-<first 12 hex of sha256(route key)>` that Terraform computes, so prefer using that statement id in step 3):
 
@@ -153,6 +165,7 @@ terraform import 'aws_apigatewayv2_route.groups["POST /api/groups/{group_id}/joi
 terraform import 'aws_apigatewayv2_route.groups["POST /api/groups/{group_id}/leave"]'       "$API/<route-id>"
 terraform import 'aws_apigatewayv2_route.groups["DELETE /api/groups/{group_id}"]'           "$API/<route-id>"
 terraform import 'aws_apigatewayv2_route.groups["PUT /api/groups/{group_id}/open"]'         "$API/<route-id>"
+terraform import 'aws_apigatewayv2_route.groups["PUT /api/groups/{group_id}/topics/{topic_id}/reading"]' "$API/<route-id>"
 ```
 
 The migration runner applies `app/sql/*.sql` in filename order and the production workflow only requires `schema_revision >= 8`; no test pins the latest revision.
