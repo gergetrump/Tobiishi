@@ -50,6 +50,20 @@ def list_groups(claims: Identity):
         ).fetchall()
 
 
+@router.get("/public")
+def list_public_groups(claims: Identity):
+    with connect() as conn:
+        return conn.execute(
+            """SELECT g.id::text AS id, g.name, NULLIF(g.description, '') AS description,
+                      (SELECT count(*) FROM study_group_members c WHERE c.group_id = g.id)::int AS member_count,
+                      EXISTS (SELECT 1 FROM study_group_members me
+                              WHERE me.group_id = g.id AND me.user_sub = %s) AS joined
+               FROM study_groups g WHERE g.open_join
+               ORDER BY g.name, g.id LIMIT 50""",
+            (claims["sub"],),
+        ).fetchall()
+
+
 @router.post("", status_code=201)
 def create_group(body: NameInput, claims: Identity):
     group_id = uuid4()
@@ -214,6 +228,35 @@ def accept(group_id: UUID, claims: Identity):
             conn.execute("INSERT INTO study_group_members VALUES (%s, %s) ON CONFLICT DO NOTHING", (group_id, sub))
         else:
             require_member(conn, group_id, sub)
+    return Response(status_code=204)
+
+
+@router.post("/{group_id}/join", status_code=204)
+def join(group_id: UUID, claims: Identity):
+    sub = claims["sub"]
+    with connect() as conn:
+        # Same lock as invitation acceptance: serialize with membership removal.
+        group = conn.execute(
+            "SELECT open_join FROM study_groups WHERE id = %s FOR UPDATE", (group_id,),
+        ).fetchone()
+        if not group or not group["open_join"]:
+            raise HTTPException(status_code=404, detail="Study group not found.")
+        conn.execute("INSERT INTO study_group_members VALUES (%s, %s) ON CONFLICT DO NOTHING", (group_id, sub))
+    return Response(status_code=204)
+
+
+@router.post("/{group_id}/leave", status_code=204)
+def leave(group_id: UUID, claims: Identity):
+    sub = claims["sub"]
+    with connect() as conn:
+        # Same lock as invitation acceptance and member removal.
+        group = conn.execute(
+            "SELECT owner_sub FROM study_groups WHERE id = %s FOR UPDATE", (group_id,),
+        ).fetchone()
+        require_member(conn, group_id, sub)
+        if group["owner_sub"] == sub:
+            raise HTTPException(status_code=409, detail="The owner cannot leave the study group.")
+        conn.execute("DELETE FROM study_group_members WHERE group_id = %s AND user_sub = %s", (group_id, sub))
     return Response(status_code=204)
 
 

@@ -75,6 +75,23 @@ Node weights can represent understanding and edge weights can represent relation
 
 The hosting stack's ignored `backend.auto.tfvars` sets `testing_api_origin` to the DNS hostname from the backend stack's `api_origin` output. Keep that input in place for future hosting plans.
 
+## Open-join groups
+
+Migration `011_open_join.sql` adds `study_groups.open_join` (default `false`, so existing groups stay private). `GET /api/groups/public` lists up to 50 open groups (id, name, description, member count, whether the caller already joined; never owner or member IDs) and `POST /api/groups/{group_id}/join` adds the caller as a member (204, idempotent; 404 for a missing or non-open group). `POST /api/groups/{group_id}/leave` (204) removes the caller's membership: 404 if the group is missing or the caller is not a member, 409 for the owner (owners cannot leave; there is no ownership transfer yet). The progress and lesson-insight tables reference the membership row with `ON DELETE CASCADE`, so leaving also deletes the caller's topic progress and saved lesson insights; rejoining starts fresh. Joining changes neither the owner nor the configuration revision. The app role has no UPDATE on `open_join`, and there is deliberately no API route to flip it: owners cannot publish groups.
+
+Runbook to publish a group, run by an administrator with the migrate-style admin Lambda or an admin database session:
+
+```sql
+-- 1. Read-only: find the group by name and confirm the id.
+SELECT id, name, open_join FROM study_groups WHERE name ILIKE '%Advanced Control%';
+
+-- 2. Publish exactly that group.
+UPDATE study_groups SET open_join = true WHERE id = '<uuid from step 1>';
+
+-- 3. Unpublish (members who already joined stay members).
+UPDATE study_groups SET open_join = false WHERE id = '<uuid from step 1>';
+```
+
 ## Shared course knowledge
 
 Migration `008_knowledge_graph.sql` follows the existing group configuration, material explorer, and direct-upload migrations. It enables RDS's `vector` extension and adds source pages, reviewed proposal batches, stable published items/relationships, publication history and leased jobs. The migration user needs extension privileges. Existing courses/materials are preserved. New course creation permits one course per study group under the existing group lock; if a group already has multiple courses, choose the intended course before rollout (no automatic merge/deletion). Existing group uploads have no course or user-chosen origin labels and **are never processed** until a member assigns them explicitly.
