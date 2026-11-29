@@ -89,14 +89,15 @@
 /* ---- Outline panel: docked, overlay panel or drawer ---- */
 .sb-panel {
   position: fixed; z-index: 9; left: 0; top: 0; bottom: 0; width: var(--sb-panel-w); box-sizing: border-box;
-  padding: var(--sb-top) 1rem 2rem; overflow-y: auto; overscroll-behavior: contain;
+  padding: var(--sb-top) 0 0; display: flex; flex-direction: column; overflow: hidden;
   background: var(--glass-fill-strong); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
   border-right: 1px solid var(--glass-edge); color: var(--sb-ink);
   transform: translateX(-102%); visibility: hidden;
   transition: transform .25s cubic-bezier(.22, .8, .24, 1), visibility 0s linear .25s;
 }
+.sb-panel-scroll { flex: 1; min-height: 0; padding: 0 1rem 2rem; overflow-y: auto; overscroll-behavior: contain; }
 .sb-panel[data-open] { transform: none; visibility: visible; transition: transform .25s cubic-bezier(.22, .8, .24, 1); }
-.sb-shell[data-overlay] .sb-panel { box-shadow: var(--glass-shadow); background: color-mix(in srgb, var(--paper) 95%, transparent); }
+.sb-shell[data-overlay] .sb-panel { padding-top: 1rem; box-shadow: var(--glass-shadow); background: color-mix(in srgb, var(--paper) 95%, transparent); }
 .sb-panel-head { display: flex; align-items: baseline; gap: 8px; }
 .sb-title { flex: 1; min-width: 0; margin: 0; font: 550 1.1rem/1.3 var(--f-text); overflow-wrap: anywhere; }
 .sb-pct { flex: none; color: var(--sb-accent); font: 600 .8rem/1 var(--f-mono); font-variant-numeric: tabular-nums; }

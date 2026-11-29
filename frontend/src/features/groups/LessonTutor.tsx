@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "rea
 import { api } from "../../api/client";
 import { wantsMockMapApi } from "../../map";
 import { LessonMath, MathText, RichText, parseBlocks, plainMathLabel, type TextDecorator } from "./LessonMath";
+import { normalizeAiMath } from "./aiMath";
 import "./studybookGlass.css";
 import "./lessonMargin.css";
 
@@ -43,6 +44,20 @@ export function useLessonInsights(groupId: string, topicId?: string) {
   }
 
   return { notes, error, ask };
+}
+
+/**
+ * The selected text with each rendered formula replaced by its TeX in \( \): a plain `toString()` would capture both the
+ * visible glyphs and the hidden MathML copy ("N N =", "| V | |V|").
+ */
+export function selectionQuote(range: Range) {
+  const fragment = range.cloneContents();
+  for (const formula of fragment.querySelectorAll(".katex")) {
+    const tex = formula.querySelector('annotation[encoding="application/x-tex"]')?.textContent?.trim();
+    formula.replaceWith(tex ? document.createTextNode(`\\(${tex}\\)`) : "");
+  }
+  for (const copy of fragment.querySelectorAll(".katex-mathml, .katex-html")) copy.remove();
+  return (fragment.textContent ?? "").replace(/\u200b/g, "").trim();
 }
 
 type Annotation = { note: Insight; number: number };
@@ -106,7 +121,7 @@ export function LessonTutor({ section, body, takeaway = "", equation, notes, ask
     const container = passage.current;
     if (!container || !current || current.isCollapsed || !current.rangeCount ||
         !container.contains(current.anchorNode) || !container.contains(current.focusNode)) return;
-    const quote = current.toString().trim().slice(0, 800);
+    const quote = selectionQuote(current.getRangeAt(0)).slice(0, 800);
     if (!quote) return;
     // The button sits just below the end of the selection (right-aligned to it), so it never covers selected words.
     const rects = current.getRangeAt(0).getClientRects();
@@ -250,11 +265,11 @@ export function LessonTutor({ section, body, takeaway = "", equation, notes, ask
                   </button>
                 </header>
                 <p className="insight-ref"><MathText text={section} /></p>
-                <h3><MathText text={note.answer.heading} /></h3>
+                <h3><MathText text={normalizeAiMath(note.answer.heading)} /></h3>
                 <div id={`lesson-note-body-${note.id}`} hidden={folded}>
                   {note.quote && <blockquote><MathText text={note.quote} /></blockquote>}
-                  {note.question && <p><strong><MathText text={note.answer.corrected_question || note.question} /></strong></p>}
-                  {note.answer.paragraphs.map((paragraph, index) => <RichText key={index} text={paragraph} />)}
+                  {note.question && <p><strong><MathText text={normalizeAiMath(note.answer.corrected_question || note.question)} /></strong></p>}
+                  {note.answer.paragraphs.map((paragraph, index) => <RichText key={index} text={normalizeAiMath(paragraph)} />)}
                 </div>
               </article>
             );

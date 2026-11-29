@@ -270,6 +270,20 @@ export function mockInsights(): Insight[] {
         "Larger gates can always be built from pairs, so the theory stays with \\(2\\)-input comparators, and the cost is counted in comparators.",
       ],
     },
+  }, {
+    // Dummy note with the delimiter and escape variants a model can emit (raw TeX used to show through).
+    id: "mock-note-2", section: "Comparators and wires", quote: "\\(2\\)-input comparators", mode: "derive",
+    question: "Derive the growth law.",
+    answer: {
+      heading: "Growth law for \\(|V|\\)",
+      paragraphs: [
+        "Escaped bars: \\(\\|V\\| = k\\,N^{\\beta}\\) and the exponent satisfies \\(\\|\\beta\\| < 1\\) with \\(\\|k\\|\\) positive.",
+        "Dollar delimiters: with $|V| = k\\,N^{\\beta}$ the log-log plot is a line, and $$\\log |V| = \\log k + \\beta \\log N$$ gives its slope.",
+        "Double-escaped: \\\\(\\\\|V\\\\| = k\\\\,N^{\\\\beta}\\\\)",
+        "Bare TeX with a stray backslash: |V| = k\\,N^{\\beta} \\",
+        "Braces: the set \\(\\{N_1, N_2\\}\\) and the bare form \\frac{a + b}{c} are both fine; it costs $5 and $10 in plain text.",
+      ],
+    },
   }];
 }
 

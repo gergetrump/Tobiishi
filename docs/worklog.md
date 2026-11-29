@@ -1,5 +1,17 @@
 # Work log
 
+## 2026-11-29 — Frontend fixes from the second live QA
+
+Owner: Klaus (`feature/hexint-qafix2`)
+
+- Back-to-map tile (`IslandTileButton.tsx`, `studybook.css`): up to 1100 px it hides on scroll down and returns on scroll up (then fades after 1.8 s), near the top, on hover and on focus; it stays first in the tab order, keeps its accessible name, reduced motion skips the slide. The outline panel now scrolls inside a region below the tile (`.sb-panel-scroll`), so the heading and percent are never covered.
+- AI notes (`aiMath.ts`, `LessonTutor.tsx`): note text accepts `\( \)`, `\[ \]`, `$ $`, `$$ $$`, repairs double-escaped delimiters, `\|` written for a bar and a lone trailing backslash, and wraps obvious bare TeX in inline math. Lesson text is unchanged. Dummy cases added to `mockInsights`.
+- Ask AI quote: built from the selection with each rendered formula replaced by its TeX annotation (no duplicated glyph and MathML text).
+- Quiz card: the near-white glass edge gave a faint light line at its right side; it now uses the quiet rule colour (`lessonQuiz.css`).
+- Hero (`mountHero.ts`): pick from the pointerdown, pointerup and click coordinates; touch lifts the pressed hex; pointercancel handled.
+- Checks: strict tsc (only the known `isEvalSupported` error), `npm run build`, no mock markers in `dist`; headless checks at 1280 and 390 px, light and dark; table test of the note normaliser (scratch script, not in the repo).
+- Open: the original hero no-hover failure and the exact cause of the seam were not reproduced (taps after the labels appeared already worked before the change); no real touch device was used.
+
 ## 2026-11-29 — Study-book reader layout (rail, progress, formula hover)
 
 Owner: Klaus (`feature/hexint-studybook-layout`)

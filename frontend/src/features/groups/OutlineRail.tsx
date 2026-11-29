@@ -76,7 +76,7 @@ export default function OutlineRail({ title, goalMinutes, entries, percent, form
   useEffect(() => {
     if (!currentKey) return;
     keepVisible(rail.current, rail.current?.querySelector('[aria-current="location"]') ?? null);
-    keepVisible(panelRef.current, panelRef.current?.querySelector('[aria-current="location"]') ?? null);
+    keepVisible(panelRef.current?.querySelector<HTMLElement>(".sb-panel-scroll") ?? null, panelRef.current?.querySelector('[aria-current="location"]') ?? null);
   }, [currentKey, panelOpen, panelRef]);
 
   function showCard(item: Hover, button: HTMLElement) {
@@ -156,6 +156,7 @@ export default function OutlineRail({ title, goalMinutes, entries, percent, form
         role={overlay ? "dialog" : undefined} aria-modal={overlay ? true : undefined}
         // `inert` keeps the collapsed panel out of the tab order and the accessibility tree.
         inert={!panelOpen}>
+        <div className="sb-panel-scroll">
         <div className="sb-panel-head">
           <p className="sb-title">{title}</p>
           <span className="sb-pct">{percent}%<span className="sb-sr"> read</span></span>
@@ -185,6 +186,7 @@ export default function OutlineRail({ title, goalMinutes, entries, percent, form
           ))}
         </ol>
         {footer && <div className="sb-panel-foot">{footer}</div>}
+        </div>
       </aside>
     </>
   );

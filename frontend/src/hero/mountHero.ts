@@ -553,30 +553,56 @@ export async function mountHero(el: HTMLElement, opts: HeroOptions = {}): Promis
       void wait(reduced ? 0 : 0.3).then(() => { if (!destroyed) emit({ type: "choose", target: t }); });
     };
 
-    let down: { x: number; y: number; target: HeroTarget | null } | null = null;
+    // The pick always uses the coordinates of the event itself (pointerdown, pointerup, click), never the last hover state, so a
+    // tap or a click with no earlier pointermove (touch never hovers) works. While the scene is not settled (`pick` returns
+    // null) nothing is hit; there is no extra delay once it has settled.
+    let down: { x: number; y: number; target: HeroTarget | null; at: number } | null = null;
+    let lastUpAt = -Infinity;
     const onMove = (e: PointerEvent) => {
       if (e.pointerType !== "mouse") return;
       const t = pick(e.clientX, e.clientY);
       if (t !== hovered) { hovered = t; refreshRaised(); }
     };
-    const onLeave = () => { if (hovered) { hovered = null; refreshRaised(); } };
-    const onDown = (e: PointerEvent) => { down = { x: e.clientX, y: e.clientY, target: pick(e.clientX, e.clientY) }; };
+    const onLeave = (e: PointerEvent) => { if (e.pointerType === "mouse" && hovered) { hovered = null; refreshRaised(); } };
+    const onDown = (e: PointerEvent) => {
+      if (e.pointerType === "mouse" && e.button !== 0) return;
+      const target = pick(e.clientX, e.clientY);
+      down = { x: e.clientX, y: e.clientY, target, at: performance.now() };
+      // A finger never hovers: lift the hex under it while it is pressed, like a hover would.
+      if (e.pointerType !== "mouse" && target !== hovered) { hovered = target; refreshRaised(); }
+    };
+    const release = (e: PointerEvent) => {
+      if (e.pointerType !== "mouse" && hovered) { hovered = null; refreshRaised(); }
+    };
     const onUp = (e: PointerEvent) => {
       const d = down;
       down = null;
+      release(e);
       if (!d || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 10) return;
       const t = pick(e.clientX, e.clientY);
-      if (t && t === d.target) choose(t);
+      // The press may have landed while the labels were still unfolding (no target then): the release decides.
+      if (t && (t === d.target || !d.target)) { lastUpAt = performance.now(); choose(t); }
+    };
+    const onCancel = (e: PointerEvent) => { down = null; release(e); };
+    // Safety net for environments that deliver a click without usable pointer events (automation, assistive input).
+    const onClick = (e: MouseEvent) => {
+      if (performance.now() - lastUpAt < 800 || (e.detail === 0 && e.clientX === 0 && e.clientY === 0)) return;
+      const t = pick(e.clientX, e.clientY);
+      if (t) choose(t);
     };
     canvas.addEventListener("pointermove", onMove);
     canvas.addEventListener("pointerleave", onLeave);
     canvas.addEventListener("pointerdown", onDown);
     canvas.addEventListener("pointerup", onUp);
+    canvas.addEventListener("pointercancel", onCancel);
+    canvas.addEventListener("click", onClick);
     cleanups.push(() => {
       canvas.removeEventListener("pointermove", onMove);
       canvas.removeEventListener("pointerleave", onLeave);
       canvas.removeEventListener("pointerdown", onDown);
       canvas.removeEventListener("pointerup", onUp);
+      canvas.removeEventListener("pointercancel", onCancel);
+      canvas.removeEventListener("click", onClick);
     });
     for (const t of targets) {
       const b = buttons[t];
