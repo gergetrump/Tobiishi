@@ -20,11 +20,17 @@ export interface MapScreenProps {
   onOpenSettings(): void;
   onCreateGroup(): void;
   onJoinGroup(): void;
+  /** Opens the "Discover study groups" page. */
+  onDiscover(): void;
+  /** Opens the lesson reader for a ready topic. */
+  onOpenLesson(islandId: string, topicId: string): void;
+  /** Fly to this island as soon as it is on the map (e.g. just joined). A new object requests a new fly-to. */
+  focusIsland?: { islandId: string };
 }
 
 type Data = { state: "loading" } | { state: "error"; message: string } | { state: "ready"; input: MapInput };
 
-export default function MapScreen({ api, active, reloadKey, onInput, onOpenSettings, onCreateGroup, onJoinGroup }: MapScreenProps) {
+export default function MapScreen({ api, active, reloadKey, onInput, onOpenSettings, onCreateGroup, onJoinGroup, onDiscover, onOpenLesson, focusIsland }: MapScreenProps) {
   const host = useRef<HTMLDivElement>(null);
   const [data, setData] = useState<Data>({ state: "loading" });
   const [retry, setRetry] = useState(0);
@@ -95,6 +101,18 @@ export default function MapScreen({ api, active, reloadKey, onInput, onOpenSetti
     handle.update(input);
   }, [handle, input]);
 
+  // Focus a requested island once it is on the map: a joined group appears after the reload that follows the join.
+  const pendingFocus = useRef<string>(undefined);
+  useEffect(() => { pendingFocus.current = focusIsland?.islandId; }, [focusIsland]);
+  useEffect(() => {
+    const id = pendingFocus.current;
+    if (!id || !handle || !input || input !== applied.current || !input.islands.some(island => island.id === id)) return;
+    pendingFocus.current = undefined;
+    // The engine rebuilds for the new island and the page that covered the map fades out first: fly once both are done.
+    const timer = window.setTimeout(() => handle.flyToIsland(id), 700);
+    return () => window.clearTimeout(timer);
+  }, [handle, input, focusIsland]);
+
   // Pages over the map: the islands dip while covered and come back afterwards (animation only, never awaited).
   const shownActive = useRef(true);
   useEffect(() => {
@@ -125,7 +143,8 @@ export default function MapScreen({ api, active, reloadKey, onInput, onOpenSetti
         <p>Create a study group or join one with an invitation code.</p>
         <div className="auth-actions">
           <button type="button" onClick={onCreateGroup}>Create a study group</button>
-          <button type="button" onClick={onJoinGroup}>Join a study group</button>
+          <button type="button" onClick={onDiscover}>Discover study groups</button>
+          <button type="button" onClick={onJoinGroup}>Join with an invitation</button>
           <button type="button" onClick={onOpenSettings}>Settings</button>
         </div>
       </div>
@@ -141,8 +160,8 @@ export default function MapScreen({ api, active, reloadKey, onInput, onOpenSetti
         <div className="shell-layers">
           <AvatarLayer handle={handle} input={input} api={api} />
           <DropZoneLayer handle={handle} input={input} api={api} />
-          <GenerationLayer handle={handle} input={input} api={api} />
-          <EdgeUi handle={handle} input={input} onOpenSettings={onOpenSettings} api={api} />
+          <GenerationLayer handle={handle} input={input} api={api} onOpenLesson={onOpenLesson} />
+          <EdgeUi handle={handle} input={input} onOpenSettings={onOpenSettings} onDiscover={onDiscover} api={api} />
         </div>
       )}
       {message && <div className="shell-map-message">{message}</div>}

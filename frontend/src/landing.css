@@ -772,6 +772,11 @@ body {
   padding-bottom: 7rem;
 }
 
+.lesson-back {
+  margin-bottom: var(--s-3);
+  white-space: nowrap;
+}
+
 .landing .level-minimap {
   position: fixed;
   z-index: 1;

@@ -6,13 +6,15 @@ import type { SignedInSession } from "../auth/AuthFlow";
 import Groups from "../features/groups/Groups";
 import { createMapApi, type MapInput } from "../map";
 import Profile from "../Profile";
+import DiscoverView from "./views/DiscoverView";
+import LessonView from "./views/LessonView";
 import MapScreen from "./MapScreen";
 import OnboardingFlow from "./slots/OnboardingFlow";
 import SettingsView, { type SettingsTarget } from "./views/SettingsView";
 import "./theme.css";
 import "./shell.css";
 
-type View = "map" | "settings" | "profile" | "groups";
+type View = "map" | "settings" | "profile" | "groups" | "discover" | "lesson";
 type GroupsPanel = "create" | "join" | "groups";
 
 export default function AppShell({ subject, claims, inviteToken, clearInvite, busy, onSignOut }: SignedInSession) {
@@ -28,6 +30,10 @@ export default function AppShell({ subject, claims, inviteToken, clearInvite, bu
   const [reloadKey, setReloadKey] = useState(0);
   /** The data the map shows, shared with Settings so it does not load the map a second time. */
   const [mapInput, setMapInput] = useState<MapInput>();
+  /** The topic whose lesson is open (view "lesson"). */
+  const [lessonTarget, setLessonTarget] = useState<{ islandId: string; topicId: string }>();
+  /** Asks the map to fly to an island once it is shown (set after joining a public group). */
+  const [focusIsland, setFocusIsland] = useState<{ islandId: string }>();
   const panelTrigger = useRef<HTMLElement>(null);
   const groupsTrigger = useRef<HTMLElement>(null);
 
@@ -61,6 +67,16 @@ export default function AppShell({ subject, claims, inviteToken, clearInvite, bu
     // A page closed again before this frame must not take the focus back.
     if (next === "settings") requestAnimationFrame(() => { if (currentView.current === "settings") document.getElementById("settings-title")?.focus(); });
     if (next === "profile") requestAnimationFrame(() => { if (currentView.current === "profile") document.getElementById("landing-title")?.focus(); });
+  }
+
+  function openLesson(islandId: string, topicId: string) {
+    setLessonTarget({ islandId, topicId });
+    navigate("lesson");
+  }
+
+  function showGroup(groupId: string) {
+    setFocusIsland({ islandId: groupId });
+    closePanel();
   }
 
   const closePanel = useCallback(() => {
@@ -132,15 +148,25 @@ export default function AppShell({ subject, claims, inviteToken, clearInvite, bu
         <MapScreen api={api} active={view === "map"} reloadKey={reloadKey} onInput={setMapInput}
           onOpenSettings={() => navigate("settings")}
           onCreateGroup={() => navigate("groups", "create")}
-          onJoinGroup={() => navigate("groups", "join")} />
+          onJoinGroup={() => navigate("groups", "join")}
+          onDiscover={() => navigate("discover")}
+          onOpenLesson={openLesson}
+          focusIsland={focusIsland} />
       </StrictMode>
 
       {view === "settings" && (
         <div className="shell-overlay-host">
           <SettingsView claims={claims} api={api} islands={mapInput?.islands} busy={busy} onClose={closePanel} onSignOut={onSignOut}
             onOpen={(target: SettingsTarget) => target === "profile" ? navigate("profile")
+              : target === "discover" ? navigate("discover")
               : navigate("groups", target === "groups" ? undefined : target)} />
         </div>
+      )}
+
+      {view === "discover" && <DiscoverView api={api} onShowGroup={showGroup} onClose={closePanel} />}
+
+      {view === "lesson" && lessonTarget && (
+        <LessonView api={api} islandId={lessonTarget.islandId} topicId={lessonTarget.topicId} input={mapInput} onClose={closePanel} />
       )}
 
       {view === "profile" && (

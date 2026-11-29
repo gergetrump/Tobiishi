@@ -454,6 +454,10 @@ export function createMockMapApi(options: MockMapApiOptions = {}): MapApi & { re
       if (!state.islands.some(owned => owned.id === groupId)) {
         state.islands.push(seed().islands.find(item => item.id === groupId) ?? entry.island);
         state.memberships.push({ islandId: groupId, memberId: state.me, topicId: null, completed: [] });
+        // Members are only visible after joining: put two other people on the new island.
+        const first = state.islands.find(item => item.id === groupId)?.topics[0]?.id ?? null;
+        state.memberships.push({ islandId: groupId, memberId: "mock-user-lena", topicId: first, completed: first ? [first] : [] });
+        state.memberships.push({ islandId: groupId, memberId: "mock-user-tom", topicId: null, completed: [] });
       }
       emit();
     },
