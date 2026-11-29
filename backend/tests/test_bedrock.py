@@ -7,7 +7,7 @@ from uuid import uuid4
 
 from botocore.exceptions import ClientError
 from pydantic import ValidationError
-from app.bedrock import Budget,LimitReached,embed,structured,web_search
+from app.bedrock import Budget,LimitReached,StructuredOutputError,embed,structured,web_search
 from app.schemas import GeneratedPage,ItemProposal,Plan
 from app.services.generation import generate_page
 
@@ -49,6 +49,38 @@ class BedrockTests(TestCase):
             with self.assertRaises(ClientError):
                 structured(Plan,'x',{},budget=Budget(calls=2))
         self.assertEqual(aws.converse.call_count,1)
+
+    def test_invalid_output_is_retried_once_and_reported_with_a_reason_code(self):
+        def reply(stop='tool_use',tool=None):
+            content=[] if tool is None else [{'toolUse':{'name':'submit','input':tool}}]
+            return {'stopReason':stop,'output':{'message':{'content':content}}}
+        good=reply(tool={'sufficient':True,'follow_ids':[],'missing':[]})
+        bad={'truncated':reply('max_tokens',{'sufficient':True}),'no_tool':reply(),
+             'schema':reply(tool={'sufficient':'not a bool-ish thing','follow_ids':5,'missing':[]})}
+        for reason,first in bad.items():
+            aws=Mock(); aws.converse.side_effect=[first,good]
+            with patch.dict(os.environ,{'BEDROCK_MODEL_ID':'test'}),patch('app.bedrock.client',return_value=aws):
+                self.assertTrue(structured(Plan,'x',{},budget=Budget(calls=2),model_error_retries=1).sufficient,reason)
+            self.assertEqual([c.kwargs['inferenceConfig']['temperature'] for c in aws.converse.call_args_list],[0,0.3])
+            aws=Mock(); aws.converse.side_effect=[first,first]
+            with patch.dict(os.environ,{'BEDROCK_MODEL_ID':'test'}),patch('app.bedrock.client',return_value=aws):
+                with self.assertRaises(StructuredOutputError) as caught:
+                    structured(Plan,'x',{},budget=Budget(calls=2),model_error_retries=1)
+            self.assertEqual(caught.exception.reason,reason)
+            self.assertIsInstance(caught.exception,ValueError)
+            aws=Mock(); aws.converse.side_effect=[first,good]
+            with patch.dict(os.environ,{'BEDROCK_MODEL_ID':'test'}),patch('app.bedrock.client',return_value=aws):
+                with self.assertRaises(StructuredOutputError):
+                    structured(Plan,'x',{},budget=Budget(calls=2))
+            self.assertEqual(aws.converse.call_count,1)
+
+    def test_insight_answer_is_trimmed_to_the_stored_limits_instead_of_failing(self):
+        from app.routes.lesson_insights import _ModelAnswer,_fit
+        fitted=_fit(_ModelAnswer(heading='h'*300,paragraphs=[f'step {i}' for i in range(9)],corrected_question='q'*500))
+        self.assertEqual((len(fitted.heading),len(fitted.corrected_question),len(fitted.paragraphs)),(160,400,6))
+        self.assertEqual(fitted.paragraphs[:5],[f'step {i}' for i in range(5)])
+        self.assertEqual(fitted.paragraphs[5],'step 5\n\nstep 6\n\nstep 7\n\nstep 8')
+        self.assertEqual(_fit(_ModelAnswer(heading='H',paragraphs=['  '])).paragraphs,['H'])
 
     def test_other_client_errors_are_not_retried(self):
         aws=Mock()
