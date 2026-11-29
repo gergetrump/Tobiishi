@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { api } from "../../api/client";
-import { MathText } from "./LessonMath";
+import { LessonMath, MathText } from "./LessonMath";
 
 export type Insight = {
   id: string;
@@ -8,7 +8,7 @@ export type Insight = {
   quote: string;
   mode: "explain" | "derive";
   question: string;
-  answer: { heading: string; paragraphs: string[] };
+  answer: { heading: string; paragraphs: string[]; corrected_question?: string };
 };
 
 export function useLessonInsights(groupId: string, topicId?: string) {
@@ -38,44 +38,92 @@ export function useLessonInsights(groupId: string, topicId?: string) {
   return { notes, error, ask };
 }
 
-export function LessonTutor({ section, equation, notes, ask, children }: {
+type Annotation = { note: Insight; number: number };
+
+function AnnotatedText({ text, annotations, onOpen }: {
+  text: string;
+  annotations: Annotation[];
+  onOpen: (id: string) => void;
+}) {
+  const spans = annotations.flatMap(annotation => {
+    const { quote } = annotation.note;
+    const start = quote && !quote.includes("\\(") ? text.indexOf(quote) : -1;
+    return start < 0 ? [] : [{ ...annotation, start, end: start + quote.length }];
+  }).sort((left, right) => left.start - right.start || right.end - left.end);
+
+  let offset = 0;
+  const pieces = [];
+  for (const span of spans) {
+    if (span.start < offset) continue;
+    pieces.push(<MathText key={`text-${offset}`} text={text.slice(offset, span.start)} />);
+    pieces.push(
+      <button type="button" key={span.note.id} className="annotation-highlight" data-tone={span.number % 3}
+        onClick={() => onOpen(span.note.id)} aria-label={`Open note ${span.number}: ${span.note.quote}`}>
+        {span.note.quote}<sup>{span.number}</sup>
+      </button>,
+    );
+    offset = span.end;
+  }
+  pieces.push(<MathText key="tail" text={text.slice(offset)} />);
+  return pieces;
+}
+
+export function LessonTutor({ section, body, takeaway, equation, notes, ask }: {
   section: string;
+  body: string;
+  takeaway: string;
   equation?: string;
   notes: Insight[];
   ask: (section: string, quote: string, mode: Insight["mode"], question: string) => Promise<Insight>;
-  children: ReactNode;
 }) {
   const passage = useRef<HTMLDivElement>(null);
-  const dialog = useRef<HTMLDialogElement>(null);
-  const [derivationOpen, setDerivationOpen] = useState(false);
-  const [derivation, setDerivation] = useState<Insight>();
-  const [quote, setQuote] = useState("");
-  const [open, setOpen] = useState(false);
-  const [mode, setMode] = useState<Insight["mode"]>("explain");
+  const questionField = useRef<HTMLInputElement>(null);
+  const [selection, setSelection] = useState<{ quote: string; top: number; left: number }>();
+  const [draft, setDraft] = useState<{ quote: string; mode: Insight["mode"] }>();
   const [question, setQuestion] = useState("");
+  const [activeNote, setActiveNote] = useState<string>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const annotations = notes.map((note, index) => ({ note, number: notes.length - index }));
 
-  useEffect(() => {
-    if (derivationOpen && !dialog.current?.open) dialog.current?.showModal();
-  }, [derivationOpen]);
-
-  function selectedText() {
-    const selection = window.getSelection();
-    if (!selection || selection.isCollapsed ||
-        !passage.current?.contains(selection.anchorNode) || !passage.current.contains(selection.focusNode)) return "";
-    return selection.toString().trim().slice(0, 800);
+  function currentSelection() {
+    const current = window.getSelection();
+    const container = passage.current;
+    if (!container || !current || current.isCollapsed || !current.rangeCount ||
+        !container.contains(current.anchorNode) || !container.contains(current.focusNode)) return;
+    const quote = current.toString().trim().slice(0, 800);
+    if (!quote) return;
+    const selected = current.getRangeAt(0).getBoundingClientRect();
+    const bounds = container.getBoundingClientRect();
+    return { quote, top: selected.top - bounds.top, left: Math.max(0, Math.min(selected.left - bounds.left, bounds.width - 100)) };
   }
 
-  async function submit(event: FormEvent) {
-    event.preventDefault();
+  function openComposer(quote: string) {
+    setSelection(undefined);
+    setDraft({ quote, mode: "explain" });
+    setQuestion("");
+    setError("");
+    requestAnimationFrame(() => questionField.current?.focus());
+  }
+
+  function openNote(id: string) {
+    setActiveNote(id);
+    requestAnimationFrame(() => {
+      const card = document.getElementById(`lesson-note-${id}`);
+      card?.focus({ preventScroll: true });
+      card?.scrollIntoView({ block: "nearest", behavior: "instant" });
+    });
+  }
+
+  async function generate(quote: string, mode: Insight["mode"], prompt: string) {
     setBusy(true);
     setError("");
+    setDraft({ quote, mode });
     try {
-      await ask(section, quote, mode, question.trim());
+      const note = await ask(section, quote, mode, prompt);
+      setDraft(undefined);
       setQuestion("");
-      setOpen(false);
-      setQuote("");
+      openNote(note.id);
     } catch (failure) {
       setError((failure as Error).message);
     } finally {
@@ -83,92 +131,95 @@ export function LessonTutor({ section, equation, notes, ask, children }: {
     }
   }
 
-  async function derive() {
-    if (!equation) return;
-    setDerivationOpen(true);
-    setDerivation(undefined);
-    setBusy(true);
-    setError("");
-    try {
-      setDerivation(await ask(section, `\\(${equation}\\)`, "derive", "Derive the displayed equation step by step."));
-    } catch (failure) {
-      setError((failure as Error).message);
-    } finally {
-      setBusy(false);
-    }
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    if (draft) void generate(draft.quote, draft.mode, question.trim());
   }
+
+  function derive() {
+    if (!equation) return;
+    const prompt = "Derive the displayed equation step by step.";
+    setQuestion(prompt);
+    void generate(`\\(${equation}\\)`, "derive", prompt);
+  }
+
+  const equationQuote = equation ? `\\(${equation}\\)` : undefined;
+  const equationNotes = annotations.filter(({ note }) => note.quote === equationQuote);
+  const sectionReferences = annotations.filter(({ note }) => note.quote !== equationQuote &&
+    (!note.quote || note.quote.includes("\\(") || (!body.includes(note.quote) && !takeaway.includes(note.quote))));
 
   return (
-    <>
-      <div ref={passage} onPointerUp={() => setQuote(selectedText())} onKeyUp={() => setQuote(selectedText())}
+    <div className="lesson-tutor-row">
+      <div ref={passage} className="lesson-passage"
+        onPointerUp={event => {
+          if (!(event.target instanceof HTMLElement) || !event.target.closest(".selection-ask")) setSelection(currentSelection());
+        }}
+        onKeyUp={() => setSelection(currentSelection())}
         onContextMenu={event => {
-          const selected = selectedText();
-          if (!selected) return;
+          const selected = currentSelection();
+          if (!selected || busy) return;
           event.preventDefault();
-          setQuote(selected);
-          setOpen(true);
+          openComposer(selected.quote);
         }}>
-        {children}
-      </div>
-      {!open ? (
-        <div className="auth-actions">
-          <button type="button" className="secondary lesson-ask" onClick={() => { setError(""); setOpen(true); }}>
-            {quote ? "Ask AI about selection" : "Ask AI"}
+        <p><AnnotatedText text={body} annotations={annotations} onOpen={openNote} /></p>
+        {equation && (
+          <div className={equationNotes.length ? "annotated-equation" : undefined}>
+            <LessonMath latex={equation} display />
+            <div className="equation-actions">
+              <button type="button" className="secondary" disabled={busy} onClick={derive}>Derive this equation</button>
+              {equationNotes.map(({ note, number }) => (
+                <button type="button" key={note.id} className="annotation-reference" data-tone={number % 3}
+                  onClick={() => openNote(note.id)}>Note {number}</button>
+              ))}
+            </div>
+          </div>
+        )}
+        <p className="lesson-takeaway"><AnnotatedText text={takeaway} annotations={annotations} onOpen={openNote} /></p>
+        {sectionReferences.length > 0 && (
+          <div className="equation-actions" aria-label="Section note references">
+            {sectionReferences.map(({ note, number }) => (
+              <button type="button" className="annotation-reference" data-tone={number % 3} key={note.id}
+                onClick={() => openNote(note.id)}>Note {number}</button>
+            ))}
+          </div>
+        )}
+        {selection && !busy && (
+          <button type="button" className="selection-ask" style={{ top: selection.top, left: selection.left }}
+            onPointerDown={event => event.preventDefault()} onClick={() => openComposer(selection.quote)}>
+            Ask AI
           </button>
-          {equation && <button type="button" className="secondary lesson-ask" disabled={busy} onClick={() => void derive()}>
-            Derive this equation
-          </button>}
-        </div>
-      ) : (
-        <form className="auth-form lesson-ask-form" onSubmit={submit}>
-          {quote && <blockquote>{quote}</blockquote>}
-          <label>What would help?
-            <select value={mode} disabled={busy} onChange={event => setMode(event.target.value as Insight["mode"])}>
-              <option value="explain">Explain in depth</option>
-              <option value="derive">Show the derivation</option>
-            </select>
-          </label>
-          <label>Specific question (optional)
-            <input value={question} maxLength={400} disabled={busy} onChange={event => setQuestion(event.target.value)} />
-          </label>
-          <div className="auth-actions">
-            <button disabled={busy}>{busy ? "Generating…" : "Generate explanation"}</button>
-            <button type="button" disabled={busy} onClick={() => setOpen(false)}>Cancel</button>
-          </div>
-          {busy && <p role="status">Asking the tutor…</p>}
-          {error && <p role="alert">{error}</p>}
-        </form>
-      )}
-      {derivationOpen && (
-        <dialog ref={dialog} className="lesson-derivation" aria-label="Equation derivation"
-          onClose={() => setDerivationOpen(false)} onKeyDown={event => {
-            if (event.key === "Escape") event.stopPropagation();
-          }}>
-          <div className="source-pane-header">
-            <h2>Equation derivation</h2>
-            <button type="button" className="secondary" onClick={() => dialog.current?.close()}>Close</button>
-          </div>
-          {equation && <p className="lesson-equation"><MathText text={`\\(${equation}\\)`} /></p>}
-          {busy && <p role="status">Generating the derivation…</p>}
-          {error && <p role="alert">{error}</p>}
-          {error && !busy && <button type="button" onClick={() => void derive()}>Try again</button>}
-          {derivation && (
-            <>
-              <h3>{derivation.answer.heading}</h3>
-              {derivation.answer.paragraphs.map((paragraph, index) => <p key={index}><MathText text={paragraph} /></p>)}
-            </>
+        )}
+      </div>
+      {(draft || notes.length > 0) && (
+        <aside className="lesson-margin" aria-label={`AI notes for ${section}`}>
+          {draft && (
+            <form className="auth-form lesson-ask-form" onSubmit={submit}>
+              <h3>{draft.mode === "derive" ? "Equation derivation" : "Ask AI"}</h3>
+              <blockquote><MathText text={draft.quote} /></blockquote>
+              <label>Specific question (optional)
+                <input ref={questionField} value={question} maxLength={400} disabled={busy}
+                  onChange={event => setQuestion(event.target.value)} />
+              </label>
+              <div className="auth-actions">
+                <button disabled={busy}>{busy ? "Generating…" : "Generate"}</button>
+                <button type="button" disabled={busy} onClick={() => setDraft(undefined)}>Cancel</button>
+              </div>
+              {busy && <p role="status">Asking the tutor…</p>}
+              {error && <p role="alert">{error}</p>}
+            </form>
           )}
-        </dialog>
-      )}
-      {notes.map(note => (
-        <aside className="lesson-insight" aria-label="Saved AI explanation" key={note.id}>
-          <p className="section-label">Your AI note</p>
-          <h3>{note.answer.heading}</h3>
-          {note.quote && <blockquote><MathText text={note.quote} /></blockquote>}
-          {note.question && <p><strong>{note.question}</strong></p>}
-          {note.answer.paragraphs.map((paragraph, index) => <p key={index}><MathText text={paragraph} /></p>)}
+          {annotations.map(({ note, number }) => (
+            <article className="lesson-insight" data-tone={number % 3} key={note.id} id={`lesson-note-${note.id}`} tabIndex={-1}
+              aria-label={`Note ${number}`} data-active={activeNote === note.id}>
+              <p className="section-label">Note {number}</p>
+              <h3><MathText text={note.answer.heading} /></h3>
+              {note.quote && <blockquote><MathText text={note.quote} /></blockquote>}
+              {note.question && <p><strong><MathText text={note.answer.corrected_question || note.question} /></strong></p>}
+              {note.answer.paragraphs.map((paragraph, index) => <p key={index}><MathText text={paragraph} /></p>)}
+            </article>
+          ))}
         </aside>
-      ))}
-    </>
+      )}
+    </div>
   );
 }
