@@ -1,5 +1,5 @@
 import type { StudyApi } from "..";
-import type { LessonState, LevelProgress, ProgressByLevel } from "../types";
+import type { Lesson, LessonState, LevelProgress, ProgressByLevel } from "../types";
 import { island } from "./island";
 import { lessons } from "./lessons";
 import { mockTutor } from "./tutor";
@@ -32,6 +32,14 @@ function summarize(lessonId: string, plannedMin: number): LevelProgress {
   return { reading, answered, total, firstTry, done: total > 0 && answered >= total && reading >= 0.95 };
 }
 
+/** Dev hook: lessons generated outside the repo are served from public/local-lessons (gitignored). */
+async function localLesson(id: string): Promise<Lesson | null> {
+  if (!/^[a-z0-9-]+$/.test(id)) return null;
+  const res = await fetch(`/local-lessons/${id}.json`);
+  // A dev server answers unknown paths with index.html, so check that JSON came back.
+  return res.ok && (res.headers.get("content-type") ?? "").includes("json") ? ((await res.json()) as Lesson) : null;
+}
+
 export const mockApi: StudyApi = {
   async getIsland() {
     await delay();
@@ -39,7 +47,7 @@ export const mockApi: StudyApi = {
   },
   async getLesson(lessonId) {
     await delay();
-    const lesson = lessons[lessonId];
+    const lesson = lessons[lessonId] ?? (await localLesson(lessonId));
     if (!lesson) throw new Error(`Unknown lesson: ${lessonId}`);
     return lesson;
   },
