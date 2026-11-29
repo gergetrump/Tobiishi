@@ -1,5 +1,17 @@
 # Work log
 
+## 2026-11-29 — App shell split and map as the main screen
+
+Owner: Claude
+
+- Split `frontend/src/App.tsx` without changing the sign-in flow: `auth/amplify.ts` (Amplify setup, titles, error table, `sessionClaims`) and `auth/AuthFlow.tsx` (all Cognito screens, moved line for line; the signed-in branch now calls `renderSignedIn`). `App.tsx` only composes `AuthFlow` and `shell/AppShell`.
+- `shell/AppShell.tsx` keeps the profile gate (onboarding until a display name is saved), then shows `shell/MapScreen.tsx`: `mountMap` full-viewport, fed by `createMapApi()` (`loadMap` + `subscribe` → `handle.update`), with loading, error and empty (create / join) states, destroy on unmount and a deferred mount so StrictMode never starts two engines. The map screen runs inside `<StrictMode>`.
+- Slots for the next lanes, each with a documented props interface and a placeholder: `slots/EdgeUi.tsx` (settings cog), `AvatarLayer`, `DropZoneLayer`, `GenerationLayer` (listens for `topicSelect` via `useMapEvents`), `OnboardingFlow` (the existing profile form). `views/SettingsView.tsx` links to the profile, the study-group screens (island list, details, members, files, configuration, invite links; `Groups.tsx` and `IslandView.tsx` are now reached only from settings), create / join, and sign-out. `theme.css` adds `--map-*` tokens, `shell/README.md` the file map and slot rules.
+- With `?mock=1` and no `VITE_COGNITO_*`, the shell opens with a local mock user so the map runs with no backend; without `?mock=1` the unconfigured app still shows "Account configuration is unavailable."
+- Files: `frontend/src/App.tsx`, `frontend/src/auth/*`, `frontend/src/shell/*`, `docs/worklog.md`.
+- Checks: strict `tsc --noEmit` (scratch config, `src/main.tsx`) clean; `npm run build` passes. Headless Chrome with `?mock=1`: map mounts with islands and one canvas, cog opens settings (focus on the heading, map inert), Escape returns to the map with focus on the cog, empty state routes to the create form and Escape back, study-group page opens and closes, a completion through the API updates the map in place, 390 px width without horizontal scroll, no console errors. Unconfigured app without `?mock=1` renders the sign-in page with the unavailable notice.
+- Open: real Cognito sign-in, sign-out, session refresh and invite joining were not exercised (no credentials); the profile and study-group screens still call the real backend, so they show an error in mock mode; the header avatar picture is not shown during onboarding; the map banners use Amatic SC only when a page loads it.
+
 ## 2026-11-29 — Run CI without feature PR deployments
 
 Owner: Codex
