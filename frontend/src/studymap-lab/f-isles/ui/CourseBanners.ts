@@ -44,20 +44,24 @@ function drawBanner(title: string, index: number) {
   g.fill();
   g.lineWidth = 5; g.strokeStyle = "rgba(90,65,35,0.5)"; g.stroke();
   // text along the wave, each glyph rotated to the slope, widely spaced like the sketch
-  let size = Math.floor(bh * 0.78);
-  const track = size * 0.14;
+  let size = Math.floor(bh * 1.0);
+  const track = size * 0.08;
   const measure = () => { g.font = FONT(size); return [...title].reduce((a, ch) => a + g.measureText(ch).width + track, 0) - track; };
   while (measure() > (x1 - x0) * 0.86 && size > 30) size -= 4;
   const total = measure();
   let x = w / 2 - total / 2;
   g.textAlign = "left"; g.textBaseline = "middle";
-  g.fillStyle = "#4a3220"; g.shadowColor = "rgba(255,245,225,0.6)"; g.shadowBlur = 6;
+  // darker ink, plus a same-colour stroke to thicken the thin display face, over a light halo
+  g.fillStyle = "#2a190b"; g.strokeStyle = "#2a190b"; g.lineJoin = "round";
+  g.lineWidth = Math.max(3, size * 0.045);
+  g.shadowColor = "rgba(255,248,232,0.85)"; g.shadowBlur = 10;
   for (const ch of title) {
     const cw = g.measureText(ch).width;
     g.save();
     g.translate(x + cw / 2, wave(x + cw / 2));
     g.rotate(Math.atan(slope(x + cw / 2)));
     g.textAlign = "center";
+    g.strokeText(ch, 0, 0);
     g.fillText(ch, 0, 0);
     g.restore();
     x += cw + track;
