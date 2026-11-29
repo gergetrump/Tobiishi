@@ -21,6 +21,7 @@ export default function Groups({ subject, inviteToken, clearInvite, mapActive, p
   const [groupsLoaded, setGroupsLoaded] = useState(false);
   const [islandGroup, setIslandGroup] = useState("");
   const [materialsGroup, setMaterialsGroup] = useState("");
+  const [materialsSection, setMaterialsSection] = useState<"files" | "upload">("files");
   const [knowledgeGroup, setKnowledgeGroup] = useState("");
   const [configurationGroup, setConfigurationGroup] = useState("");
   const [configurationVersion, setConfigurationVersion] = useState(0);
@@ -112,6 +113,13 @@ export default function Groups({ subject, inviteToken, clearInvite, mapActive, p
     void run(null, joinInvite);
   }, [busy, inviteToken, joinId]);
 
+  function openMaterials(groupId: string, section: "files" | "upload") {
+    setConfigurationGroup("");
+    setMaterialsSection(section);
+    setMaterialsGroup(groupId);
+    openGroups("groups");
+  }
+
   function renderGroupPanel() {
     if (panel === "create") {
       return (
@@ -171,7 +179,8 @@ export default function Groups({ subject, inviteToken, clearInvite, mapActive, p
         <section aria-labelledby="materials-group-title">
           <button type="button" onClick={() => setMaterialsGroup("")}>Back to group details</button>
           <h2 id="materials-group-title">{groupWithMaterials.name}</h2>
-          <GroupMaterials key={groupWithMaterials.id} groupId={groupWithMaterials.id} />
+          <GroupMaterials key={`${groupWithMaterials.id}-${materialsSection}`}
+            groupId={groupWithMaterials.id} section={materialsSection} />
         </section>
       );
     }
@@ -206,7 +215,10 @@ export default function Groups({ subject, inviteToken, clearInvite, mapActive, p
               </div>
               <GroupMembers groupId={group.id} subject={subject} />
               <div className="auth-actions">
-                <button type="button" onClick={() => setMaterialsGroup(group.id)}>Materials</button>
+                <button type="button" onClick={() => {
+                  setMaterialsSection("files");
+                  setMaterialsGroup(group.id);
+                }}>File storage</button>
                 {import.meta.env.VITE_PREVIEW === "true" &&
                   <button type="button" onClick={() => setKnowledgeGroup(group.id)}>Course knowledge &amp; graph</button>}
                 <button type="button" onClick={() => setConfigurationGroup(group.id)}>
@@ -281,11 +293,8 @@ export default function Groups({ subject, inviteToken, clearInvite, mapActive, p
               setInviteLink("");
               openGroups("groups");
             }}
-            onMaterials={() => {
-              setConfigurationGroup("");
-              setMaterialsGroup(focusedIsland.id);
-              openGroups("groups");
-            }}
+            onMaterials={() => openMaterials(focusedIsland.id, "files")}
+            onUpload={() => openMaterials(focusedIsland.id, "upload")}
             onConfigure={() => {
               setMaterialsGroup("");
               setConfigurationGroup(focusedIsland.id);

@@ -5,13 +5,14 @@ import type { Configuration } from "./GroupConfiguration";
 type Level = { id: string; name: string };
 const sampleLevel: Level = { id: "sample", name: "Sample level" };
 
-export default function IslandView({ groupId, name, configurationVersion, onBack, onDetails, onMaterials, onConfigure }: {
+export default function IslandView({ groupId, name, configurationVersion, onBack, onDetails, onMaterials, onUpload, onConfigure }: {
   groupId: string;
   name: string;
   configurationVersion: number;
   onBack: () => void;
   onDetails: () => void;
   onMaterials: () => void;
+  onUpload: () => void;
   onConfigure: () => void;
 }) {
   const [configuration, setConfiguration] = useState<Configuration>();
@@ -46,15 +47,25 @@ export default function IslandView({ groupId, name, configurationVersion, onBack
       <div className="island-focus" inert={Boolean(level)}>
         <div className="island-toolbar">
           <button type="button" className="secondary" onClick={onBack}>All islands</button>
-          <div className="island-tools">
-            <button type="button" className="secondary" onClick={onDetails}>Group details</button>
-            <button type="button" className="secondary" onClick={onMaterials}>Materials</button>
-            <button type="button" className="secondary" onClick={onConfigure}>Group configuration</button>
+          <div className="island-tools" role="group" aria-label="Island actions">
+            <button type="button" className="secondary island-action" aria-label="Group configuration"
+              title="Group configuration" onClick={onConfigure}>
+              <span aria-hidden="true">⚙</span>
+            </button>
+            <button type="button" className="secondary island-action" aria-label="File storage"
+              title="File storage" onClick={onMaterials}>
+              <span className="chest-icon" aria-hidden="true" />
+            </button>
+            <button type="button" className="secondary island-action" aria-label="Upload a file"
+              title="Upload a file" onClick={onUpload}>
+              <span aria-hidden="true">+</span>
+            </button>
           </div>
         </div>
         <div className="island-zoom">
           <div className="island-focus-content">
             <h1 ref={islandTitle} tabIndex={-1}>{name}</h1>
+            <button type="button" className="secondary" onClick={onDetails}>Group details</button>
             {configuration?.description && <p>{configuration.description}</p>}
             {error ? <p role="alert">{error}</p> : !configuration ? <p role="status">Loading island…</p> : (
               <>
