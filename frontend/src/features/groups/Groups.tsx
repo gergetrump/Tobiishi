@@ -3,6 +3,7 @@ import { api } from "../../api/client";
 import GroupMembers from "./GroupMembers";
 import GroupMaterials from "./GroupMaterials";
 import GroupConfiguration from "./GroupConfiguration";
+import IslandView from "./IslandView";
 import GraphPreview from "../knowledge/GraphPreview";
 
 type StudyGroup = { id: string; name: string; owner_sub: string };
@@ -19,6 +20,7 @@ export default function Groups({ subject, inviteToken, clearInvite, mapActive, g
   const [groups, setGroups] = useState<StudyGroup[]>([]);
   const [groupsLoaded, setGroupsLoaded] = useState(false);
   const [focusTarget, setFocusTarget] = useState<"create" | "join">();
+  const [islandGroup, setIslandGroup] = useState("");
   const [materialsGroup, setMaterialsGroup] = useState("");
   const [knowledgeGroup, setKnowledgeGroup] = useState("");
   const [configurationGroup, setConfigurationGroup] = useState("");
@@ -257,6 +259,8 @@ export default function Groups({ subject, inviteToken, clearInvite, mapActive, g
     );
   }
 
+  const focusedIsland = groups.find(group => group.id === islandGroup);
+
   return (
     <>
       <section className="map-water" aria-label="Study map" inert={!mapActive}>
@@ -278,15 +282,23 @@ export default function Groups({ subject, inviteToken, clearInvite, mapActive, g
               <button type="button" onClick={() => openGroupForm("join")}>Join a study group</button>
             </div>
           </div>
+        ) : focusedIsland ? (
+          <IslandView key={focusedIsland.id} groupId={focusedIsland.id} name={focusedIsland.name}
+            onBack={() => {
+              setIslandGroup("");
+              requestAnimationFrame(() => document.getElementById(`island-${focusedIsland.id}`)?.focus());
+            }}
+            onMaterials={() => {
+              setConfigurationGroup("");
+              setMaterialsGroup(focusedIsland.id);
+              openGroups();
+            }} />
         ) : (
           <ul className="map-islands" aria-label="Study group islands">
             {groups.map(group => (
               <li key={group.id}>
-                <button type="button" className="map-island" onClick={() => {
-                  setConfigurationGroup("");
-                  setMaterialsGroup(group.id);
-                  openGroups();
-                }}>
+                <button id={`island-${group.id}`} type="button" className="map-island"
+                  onClick={() => setIslandGroup(group.id)}>
                   <span className="island-land" aria-hidden="true" />
                   <span>{group.name}</span>
                 </button>
