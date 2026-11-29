@@ -143,7 +143,7 @@ export default function AppShell({ subject, claims, inviteToken, clearInvite, bu
 
       {view === "settings" && (
         <div className="shell-overlay-host">
-          <SettingsView claims={claims} busy={busy} onClose={closePanel} onSignOut={onSignOut}
+          <SettingsView claims={claims} api={api} busy={busy} onClose={closePanel} onSignOut={onSignOut}
             onOpen={(target: SettingsTarget) => target === "profile" ? navigate("profile")
               : navigate("groups", target === "groups" ? undefined : target)} />
         </div>

@@ -1,11 +1,17 @@
 /* The page behind the settings cog: links to the existing account and study-group screens, and sign-out.
  * Escape or "Back to map" closes it (handled by the shell, which restores focus). */
+import { useEffect, useState } from "react";
 import type { Claims } from "../../auth/amplify";
+import type { MapApi } from "../../map/api";
+import type { MapIsland } from "../../map/contract";
+import MaterialPicker from "../slots/MaterialPicker";
 
 export type SettingsTarget = "profile" | "groups" | "create" | "join";
 
 export interface SettingsViewProps {
   claims: Claims;
+  /** When given, the page offers a "Course materials" section (file picker without drag and drop). */
+  api?: MapApi;
   /** True while an auth request runs; disables sign-out. */
   busy: boolean;
   onOpen(target: SettingsTarget): void;
@@ -13,7 +19,14 @@ export interface SettingsViewProps {
   onSignOut(): void;
 }
 
-export default function SettingsView({ claims, busy, onOpen, onClose, onSignOut }: SettingsViewProps) {
+export default function SettingsView({ claims, api, busy, onOpen, onClose, onSignOut }: SettingsViewProps) {
+  const [islands, setIslands] = useState<MapIsland[]>([]);
+  useEffect(() => {
+    if (!api) return;
+    let live = true;
+    api.loadMap().then(input => { if (live) setIslands(input.islands); }).catch(() => { /* the section simply stays empty */ });
+    return () => { live = false; };
+  }, [api]);
   const identity = typeof claims.email === "string" ? claims.email : String(claims.sub ?? "");
   return (
     <div className="workspace-overlay">
@@ -46,6 +59,14 @@ export default function SettingsView({ claims, busy, onOpen, onClose, onSignOut 
             <button type="button" onClick={() => onOpen("join")}>Join study group</button>
           </div>
         </section>
+
+        {api && islands.length > 0 && (
+          <section aria-labelledby="settings-materials">
+            <h2 id="settings-materials">Course materials</h2>
+            <p>You can also drag a PDF straight onto an island on the map.</p>
+            <MaterialPicker api={api} islands={islands} />
+          </section>
+        )}
 
         <section aria-labelledby="settings-session">
           <h2 id="settings-session">Sign out</h2>
