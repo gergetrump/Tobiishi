@@ -8,7 +8,7 @@
 const CSS = `
 .tt-cover{position:fixed;inset:0;z-index:60;pointer-events:auto;overflow:hidden}
 .tt-cover canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
-.tt-cover-wait{position:absolute;left:50%;top:50%;display:flex;flex-direction:column;align-items:center;gap:14px;
+.tt-cover-wait{position:absolute;left:50%;top:50%;display:flex;flex-direction:column-reverse;align-items:center;gap:20px;
   transform:translate(-50%,-50%);color:#f3f8fb;font:600 15px/1.3 system-ui,sans-serif;letter-spacing:.02em;text-align:center;
   max-width:calc(100vw - 32px);opacity:0;transition:opacity .35s ease}
 .tt-cover-wait[data-on]{opacity:1}
@@ -44,7 +44,7 @@ export function showCover(reduced: boolean): Cover {
   const wait = document.createElement("div");
   wait.className = "tt-cover-wait";
   wait.setAttribute("role", "status");
-  wait.innerHTML = '<span class="tt-cover-ring" aria-hidden="true"></span><span></span>';
+  wait.innerHTML = '<span class="tt-cover-ring" aria-hidden="true"></span><span class="tt-cover-text"></span>';
   root.append(style, canvas, wait);
   document.body.append(root);
   const g = canvas.getContext("2d")!;

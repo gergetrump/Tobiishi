@@ -1,0 +1,169 @@
+/* Translucent "glass" look for UI floating over the scene: frosted fill, bright hairline edge, soft inner highlight.
+ * Loaded after the cream rules so these win. Fallback without backdrop-filter: a more opaque fill. */
+:root {
+  --glass-fill: rgba(255, 250, 242, .46);
+  --glass-fill-strong: rgba(255, 250, 242, .66);
+  --glass-hover: rgba(255, 252, 247, .72);
+  --glass-edge: rgba(255, 255, 255, .62);
+  --glass-blur: blur(14px) saturate(1.5);
+  --glass-shadow: 0 8px 30px rgba(20, 24, 60, .24), inset 0 1px 0 rgba(255, 255, 255, .7), inset 0 -1px 0 rgba(255, 255, 255, .18);
+  --glass-ink: #2a2030;
+  --glow-a: #ffe9a8;
+  --glow-b: #9fd8ff;
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  :root { --glass-fill: rgba(255, 250, 242, .88); --glass-fill-strong: rgba(255, 250, 242, .94); }
+}
+
+[data-tod="dawn"] { --glow-a: #ffd0a0; --glow-b: #ff9ab8; }
+[data-tod="day"] { --glow-a: #ffe9a8; --glow-b: #9fd8ff; }
+[data-tod="dusk"] { --glow-a: #ffa77a; --glow-b: #b48cff; }
+[data-tod="night"] { --glow-a: #7f86ff; --glow-b: #c58cff; }
+
+/* Round controls on the map: settings cog, jump menu button, engine zoom buttons. */
+.shell-layers .shell-cog,
+.shell-layers .edge-jump-btn,
+.shell-map .sm-ctl button {
+  border: 1px solid var(--glass-edge);
+  border-radius: 14px;
+  background: var(--glass-fill);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  box-shadow: var(--glass-shadow);
+  color: var(--glass-ink);
+  transition: background .15s ease, transform .15s ease;
+}
+.shell-layers .shell-cog:hover:not(:disabled),
+.shell-layers .edge-jump-btn:hover:not(:disabled),
+.shell-layers .edge-jump-btn[aria-expanded="true"],
+.shell-map .sm-ctl button:hover:not(:disabled) { background: var(--glass-hover); transform: translateY(-1px); }
+
+/* Panels and cards. */
+.edge-panel,
+.shell-map .dl-card,
+.shell-map .dl-hint,
+.hero-card {
+  border: 1px solid var(--glass-edge);
+  background: var(--glass-fill-strong);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  box-shadow: var(--glass-shadow);
+}
+.hero-card { border-radius: 20px; }
+.edge-panel-head, .edge-foot { border-color: rgba(255, 255, 255, .5); }
+.shell-layers .edge-search { background: rgba(255, 255, 255, .5); border-color: var(--glass-edge); }
+.edge-opt.is-active { background: rgba(255, 255, 255, .55); }
+.shell-layers .edge-discover { background: rgba(255, 255, 255, .5); border-color: var(--glass-edge); }
+.shell-layers .edge-discover:hover { background: rgba(255, 255, 255, .75); }
+
+/* Pages over the map (settings and the like). */
+.landing .shell-settings.workspace-panel {
+  border: 1px solid var(--glass-edge);
+  background: var(--glass-fill-strong);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  box-shadow: var(--glass-shadow);
+}
+.landing .shell-settings .auth-actions button,
+.landing .shell-settings .panel-controls button[type="button"] {
+  border-color: var(--glass-edge);
+  background: rgba(255, 255, 255, .5);
+}
+
+/* Floating banner with a time-of-day glow behind it: "Loading your study map…" and the hero screens' notices. */
+/* Same ribbon as the course titles on the islands ("Analysis 1"): parchment band, curled darker end tabs, brown
+ * hand-lettered title (CourseBanners.ts). */
+.shell-loading,
+.hero-loading,
+.tt-cover-text {
+  position: relative;
+  isolation: isolate;
+  padding: 10px 34px 12px;
+  border: 2.5px solid rgba(90, 65, 35, .5);
+  border-radius: 3px;
+  background: linear-gradient(#e3d0ae, #cfb690);
+  box-shadow: 0 6px 18px rgba(30, 20, 50, .3);
+  color: #2a190b;
+  font: 700 clamp(22px, 5vw, 30px)/1.1 "Amatic SC", "Bradley Hand", "Segoe Print", "Marker Felt", cursive;
+  letter-spacing: .12em;
+  text-shadow: 0 0 8px rgba(255, 248, 232, .85);
+  text-align: center;
+  white-space: nowrap;
+  max-width: calc(100vw - 64px);
+  transform: rotate(-1.2deg);
+}
+.hero-loading { position: fixed; transform: translate(-50%, -50%) rotate(-1.2deg); }
+.hero-loading.hero-notice { transform: translateX(-50%) rotate(-1.2deg); }
+.shell-loading::after,
+.hero-loading::after,
+.tt-cover-text::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 6px -20px -8px;
+  background: #a68b66;
+  border: 2.5px solid rgba(90, 65, 35, .45);
+  clip-path: polygon(0 0, 100% 0, calc(100% - 12px) 50%, 100% 100%, 0 100%, 12px 50%);
+}
+.shell-loading::before,
+.hero-loading::before,
+.tt-cover-text::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: -140% -30%;
+  background:
+    radial-gradient(closest-side, var(--glow-a), transparent 70%) 30% 50% / 60% 100% no-repeat,
+    radial-gradient(closest-side, var(--glow-b), transparent 70%) 72% 50% / 60% 100% no-repeat;
+  opacity: .8;
+  animation: glow-drift 6s ease-in-out infinite alternate;
+  pointer-events: none;
+}
+@keyframes glow-drift { to { transform: translateX(8%) scale(1.08); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .shell-loading::before, .hero-loading::before, .tt-cover-text::before { animation: none; }
+}
+
+/* Big soft halo behind the centred banner, so it reads as lit from within. */
+.shell-map-message:has(.shell-loading)::before {
+  content: "";
+  position: absolute;
+  left: 50%; top: 50%;
+  width: min(34rem, 90vw); height: 14rem;
+  transform: translate(-50%, -50%);
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--glow-a) 55%, transparent), color-mix(in srgb, var(--glow-b) 22%, transparent) 55%, transparent 80%);
+  filter: blur(18px);
+  pointer-events: none;
+}
+
+/* Map pins as a teardrop with a lilac rim; the face sits in the round part, the "You" tag floats above. */
+.av-layer .av-btn { top: -59px; height: 59px; }
+.av-layer .av-btn::before {
+  content: "";
+  position: absolute;
+  left: -4px; top: -4px;
+  width: 52px; height: 52px;
+  box-sizing: border-box;
+  background: #fff;
+  border: 2.5px solid #e29be0;
+  border-radius: 50% 50% 0 50%;
+  transform: rotate(45deg);
+  /* the same lilac-white glow as the filling progress rings on the map */
+  box-shadow: 0 0 6px rgba(255, 255, 255, .9), 0 0 16px rgba(226, 155, 224, .85), 0 0 32px rgba(190, 140, 255, .5);
+}
+.av-layer .av-btn .av-face { left: 2px; top: 2px; width: 38px; height: 38px; border: 2px solid #fff; box-shadow: none; box-sizing: content-box; }
+.av-layer .av-btn .av-face-img, .av-layer .av-btn .av-face-init { width: 100% !important; height: 100% !important; }
+.av-layer .av-tail { display: none; }
+.av-layer .av-you-ring::before { border-color: #d36fd0; box-shadow: 0 0 8px rgba(255, 255, 255, 1), 0 0 22px rgba(226, 155, 224, 1), 0 0 44px rgba(190, 140, 255, .7); }
+.av-layer .av-you-ring .av-face { border-color: #fff; }
+.av-layer .av-you {
+  left: 50%; bottom: auto; top: -30px;
+  padding: 2px 9px 3px;
+  border: 1px solid rgba(40, 20, 50, .12);
+  border-radius: 6px;
+  background: #fff;
+  color: #1d1626;
+  font: 400 19px/1.1 "Caveat", "Patrick Hand", "Bradley Hand", "Segoe Print", "Comic Sans MS", cursive;
+  box-shadow: 0 2px 6px rgba(30, 20, 60, .25);
+}
+.av-layer .av-plus { right: -10px; top: -8px; }
