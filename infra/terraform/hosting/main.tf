@@ -25,8 +25,22 @@ variable "testing_api_origin" {
   }
 }
 
+variable "production_api_origin" {
+  type        = string
+  description = "API Gateway DNS hostname for the production API."
+
+  validation {
+    condition     = var.production_api_origin == null || can(regex("^[a-z0-9]+[.]execute-api[.]eu-west-1[.]amazonaws[.]com$", var.production_api_origin))
+    error_message = "Use the regional API Gateway hostname without a scheme."
+  }
+}
+
 locals {
   environments = toset(["testing", "production"])
+  api_origins = {
+    testing    = var.testing_api_origin
+    production = var.production_api_origin
+  }
 }
 
 resource "aws_s3_bucket" "site" {
@@ -67,10 +81,10 @@ resource "aws_cloudfront_distribution" "site" {
   }
 
   dynamic "origin" {
-    for_each = each.key == "testing" && var.testing_api_origin != null ? [var.testing_api_origin] : []
+    for_each = local.api_origins[each.key] != null ? [local.api_origins[each.key]] : []
     content {
       domain_name = origin.value
-      origin_id   = "team15-tobiishi-testing-api"
+      origin_id   = "team15-tobiishi-${each.key}-api"
 
       custom_origin_config {
         http_port              = 80
@@ -82,10 +96,10 @@ resource "aws_cloudfront_distribution" "site" {
   }
 
   dynamic "ordered_cache_behavior" {
-    for_each = each.key == "testing" && var.testing_api_origin != null ? [var.testing_api_origin] : []
+    for_each = local.api_origins[each.key] != null ? [local.api_origins[each.key]] : []
     content {
       path_pattern             = "/api/*"
-      target_origin_id         = "team15-tobiishi-testing-api"
+      target_origin_id         = "team15-tobiishi-${each.key}-api"
       viewer_protocol_policy   = "https-only"
       allowed_methods          = ["GET", "HEAD", "OPTIONS", "PUT", "PATCH", "POST", "DELETE"]
       cached_methods           = ["GET", "HEAD"]

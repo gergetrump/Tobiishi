@@ -1,5 +1,14 @@
 # Work log
 
+## 2026-11-29 — Deploy the full app from main
+
+Owner: Codex
+
+- Continued the production release work on `feature/production-full-stack` from `origin/main`, preserving unrelated checkout changes. Reused the preview backend module with a separate production state, names, database deletion protection, persistent material bucket, and existing Cognito client. Added a `main` workflow that checks and packages the backend, applies infrastructure and migration, connects and verifies the public API, then publishes the frontend. The existing testing frontend workflow remains on `testing`.
+- The production backend OIDC role is scoped to the immutable repository `main` subject; its live trust and permission policy match the checked-in definitions. The hosting configuration now models the production API route and requires its origin for future manual plans. Documented release and recovery steps and updated the roadmap's deployment status.
+- Files: `.github/workflows/deploy-production.yml`, `.github/workflows/deploy-frontend.yml`, `infra/terraform/preview/`, `infra/terraform/hosting/main.tf`, `infra/terraform/hosting/README.md`, `ROADMAP.md`, `docs/worklog.md`.
+- Checks: Terraform formatting and both stack validations passed; a read-only production plan against the dedicated new state key proposed 115 additions, zero changes and zero destroys. The live CloudFront configuration was inspected, and the route transformation and idempotence checks passed. IAM trust and policy were read back from AWS. Workflow YAML parse, Python compile, IAM JSON parse and Git whitespace checks passed. Open: PR CI, merged `main` deployment, live API and frontend verification.
+
 ## 2026-11-29 — Continue live PDF-to-graph validation
 
 Owner: Codex
