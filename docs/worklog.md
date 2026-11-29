@@ -338,3 +338,10 @@ Owner: Codex
 
 - Added top navigation for the study map and groups, a collapsible avatar menu, and a placeholder for the upcoming interactive map. The menu updates from the saved profile photo. Profile onboarding and pending invitations still determine where a member lands.
 - Node 22 frontend build and Git whitespace checks passed. Interactive map integration remains open.
+
+## 2026-11-29 — Show study groups as islands
+
+Owner: Codex
+
+- The signed-in map uses the existing study group list to draw temporary island buttons. An empty map shows a centered prompt that opens the create or join form. The join form accepts the code from an invite link or the full link.
+- Node 22 frontend build and Git whitespace checks passed. The interactive map widget and signed-in browser verification remain open.
