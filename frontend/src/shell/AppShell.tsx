@@ -179,7 +179,7 @@ export default function AppShell({ subject, claims, inviteToken, clearInvite, bu
 
       {view === "settings" && (
         <div className="shell-overlay-host">
-          <SettingsView claims={claims} api={api} islands={mapInput?.islands} busy={busy} onClose={closePanel} onSignOut={onSignOut}
+          <SettingsView claims={claims} api={api} islands={mapInput?.islands} busy={busy} onClose={closePanel} onGroupDeleted={closePanel} onSignOut={onSignOut}
             onOpen={(target: SettingsTarget) => target === "profile" ? navigate("profile")
               : target === "discover" ? startDiscover()
               : navigate("groups", target === "groups" ? undefined : target)} />
@@ -215,7 +215,8 @@ export default function AppShell({ subject, claims, inviteToken, clearInvite, bu
           <div className="map-layout">
             <Groups subject={subject} inviteToken={inviteToken} clearInvite={clearInvite}
               mapActive={!groupsPanel} panel={groupsPanel}
-              openGroups={openGroupsPanel} closeGroups={closeGroupsPanel} />
+              openGroups={openGroupsPanel} closeGroups={closeGroupsPanel}
+              mapApi={api} onGroupDeleted={closePanel} />
           </div>
         </div>
       )}

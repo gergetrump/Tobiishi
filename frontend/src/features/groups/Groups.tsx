@@ -5,10 +5,11 @@ import GroupMaterials from "./GroupMaterials";
 import GroupConfiguration from "./GroupConfiguration";
 import IslandView from "./IslandView";
 import GraphPreview from "../knowledge/GraphPreview";
+import type { MapApi } from "../../map/api";
 
 type StudyGroup = { id: string; name: string; owner_sub: string };
 
-export default function Groups({ subject, inviteToken, clearInvite, mapActive, panel, openGroups, closeGroups }: {
+export default function Groups({ subject, inviteToken, clearInvite, mapActive, panel, openGroups, closeGroups, mapApi, onGroupDeleted }: {
   subject: string;
   inviteToken: string;
   clearInvite: () => void;
@@ -16,6 +17,10 @@ export default function Groups({ subject, inviteToken, clearInvite, mapActive, p
   panel?: "create" | "join" | "groups";
   openGroups: (panel: "create" | "join" | "groups") => void;
   closeGroups: () => void;
+  /** Enables the owner controls (open to everyone, delete) in the group configuration. */
+  mapApi?: MapApi;
+  /** An owner deleted a group; the shell shows the map again. */
+  onGroupDeleted?: (groupId: string) => void;
 }) {
   const [groups, setGroups] = useState<StudyGroup[]>([]);
   const [groupsLoaded, setGroupsLoaded] = useState(false);
@@ -193,6 +198,7 @@ export default function Groups({ subject, inviteToken, clearInvite, mapActive, p
           <h2 id="configuration-group-title">{configuredGroup.name}</h2>
           <GroupConfiguration key={configuredGroup.id} groupId={configuredGroup.id}
             canEdit={configuredGroup.owner_sub === subject}
+            mapApi={mapApi} onDeleted={id => { setGroups(previous => previous.filter(group => group.id !== id)); setConfigurationGroup(""); onGroupDeleted?.(id); }}
             onSave={name => {
               setGroups(previous => previous.map(
                 group => group.id === configuredGroup.id ? { ...group, name } : group,

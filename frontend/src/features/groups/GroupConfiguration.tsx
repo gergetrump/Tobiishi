@@ -1,5 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { api } from "../../api/client";
+import type { MapApi } from "../../map/api";
+import OwnerControls from "./OwnerControls";
 
 export type QuizQuestion = {
   id: string;
@@ -20,10 +22,13 @@ export type TopicLesson = {
 export type Topic = { id: string; name: string; lesson?: TopicLesson };
 export type Configuration = { name: string; description: string; topics: Topic[]; revision: number };
 
-export default function GroupConfiguration({ groupId, canEdit, onSave }: {
+export default function GroupConfiguration({ groupId, canEdit, onSave, mapApi, onDeleted }: {
   groupId: string;
   canEdit: boolean;
   onSave: (name: string) => void;
+  /** When given, the owner also sees "Open to everyone" and "Delete this group". */
+  mapApi?: MapApi;
+  onDeleted?: (groupId: string) => void;
 }) {
   const path = `/groups/${groupId}/configuration`;
   const [draft, setDraft] = useState<Configuration>();
@@ -114,6 +119,7 @@ export default function GroupConfiguration({ groupId, canEdit, onSave }: {
       {saved && <p role="status">Configuration saved.</p>}
       {error && <p role="alert">{error}</p>}
       <button type="button" disabled={busy} onClick={() => void reload()}>Reload saved configuration</button>
+      {canEdit && mapApi && <OwnerControls api={mapApi} groupId={groupId} onDeleted={id => onDeleted?.(id)} />}
     </section>
   );
 }
