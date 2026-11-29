@@ -43,11 +43,18 @@
 .quiz-letter, .quiz-mark { display: none; }
 
 /* ---- Study-book question card ---- */
-.studybook .lesson-check {
+.studybook section.lesson-check {
   --kc: var(--sbg-takeaway);
   margin-block: var(--s-5, 2rem);
   padding: var(--s-3, 1rem) var(--s-4, 1.25rem) var(--s-4, 1.25rem);
   border-radius: 16px;
+}
+/* The shared glass edge is near-white; on the quiz card (the only glass box with a full-height right edge over the page glow)
+ * it read as a faint light seam at its right side. Use the quiet rule colour and keep the fill inside the border box. */
+.studybook section.lesson-check {
+  border-color: color-mix(in srgb, var(--sb-rule) 45%, transparent);
+  background-clip: padding-box;
+  isolation: isolate;
 }
 .studybook .quiz-head { padding-bottom: var(--s-2, .5rem); }
 .studybook .lesson-check .quiz-head h2 { color: var(--ink); }
