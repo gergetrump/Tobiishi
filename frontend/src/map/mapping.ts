@@ -3,7 +3,8 @@ import type { LevelStatus, MapInput, MapIsland, MapMember, MapTopic } from "./co
 import type { MaterialSummary, StudyGroup } from "./api";
 
 /* Backend response shapes (backend/app/routes/groups.py, materials.py). */
-export type BackendGroup = { id: string; name: string; owner_sub: string };
+/** `open_join`: the group is listed in Discover for everyone. Absent on an older backend (counts as closed). */
+export type BackendGroup = { id: string; name: string; owner_sub: string; open_join?: boolean };
 /** `lesson` is the seeded or generated lesson object; it is null or absent while the topic has none. */
 export type BackendTopic = { id: string; name: string; lesson?: unknown };
 export type BackendConfiguration = { name: string; description: string; topics: BackendTopic[]; revision: number };
@@ -30,7 +31,7 @@ export interface GroupSnapshot {
 export const fallbackMemberName = "Study group member";
 
 export function toStudyGroup(group: BackendGroup): StudyGroup {
-  return { id: group.id, name: group.name, ownerId: group.owner_sub };
+  return { id: group.id, name: group.name, ownerId: group.owner_sub, openJoin: group.open_join === true };
 }
 
 export function toMaterialSummary(material: BackendMaterial): MaterialSummary {

@@ -2,7 +2,7 @@
 import { api, ApiError } from "../api/client";
 import { uploadGroupMaterial } from "../api/groupMaterials";
 import type { MapInput } from "./contract";
-import { NotImplementedInBackend, PublicGroupsUnavailable, type GenerationJob, type MapApi, type PublicGroup, type MapProfile, type MaterialSummary, type StudyGroup } from "./api";
+import { NotImplementedInBackend, OwnerControlsUnavailable, PublicGroupsUnavailable, type GenerationJob, type MapApi, type PublicGroup, type MapProfile, type MaterialSummary, type StudyGroup } from "./api";
 import type { Topic } from "../features/groups/GroupConfiguration";
 import {
   buildMapInput, toMaterialSummary, toStudyGroup,
@@ -135,6 +135,17 @@ export function createRealMapApi(deps: RealMapApiDeps = {}): MapApi {
     load().then(({ input, fresh }) => { if (fresh) listeners.forEach(listener => listener(input)); }).catch(() => undefined);
   }
 
+  /** Owner-only write. 404, 405 and 501 mean the route is missing on an older backend; 403 means the user is no owner. */
+  async function ownerRequest(path: string, method: string, body?: unknown) {
+    try {
+      await request(path, method, body);
+    } catch (error) {
+      if (error instanceof ApiError && [404, 405, 501].includes(error.status)) throw new OwnerControlsUnavailable();
+      if (error instanceof ApiError && error.status === 403) throw new Error("Only the owner of this study group can do this.");
+      throw error;
+    }
+  }
+
   return {
     mode: "real",
     currentUserId,
@@ -231,6 +242,15 @@ export function createRealMapApi(deps: RealMapApiDeps = {}): MapApi {
         throw error;
       }
       changed();
+    },
+
+    async deleteGroup(groupId) {
+      await ownerRequest(`/groups/${encodeURIComponent(groupId)}`, "DELETE");
+      changed();
+    },
+
+    async setGroupOpen(groupId, open) {
+      await ownerRequest(`/groups/${encodeURIComponent(groupId)}/open`, "PUT", { open });
     },
 
     async acceptInvite(token) {

@@ -3,7 +3,10 @@
 import type { Claims } from "../../auth/amplify";
 import type { MapApi } from "../../map/api";
 import type { MapIsland } from "../../map/contract";
+import { useEffect, useState } from "react";
 import MaterialPicker from "../slots/MaterialPicker";
+import OwnerControls from "../../features/groups/OwnerControls";
+import type { StudyGroup } from "../../map/api";
 
 export type SettingsTarget = "profile" | "groups" | "create" | "join" | "discover";
 
@@ -17,10 +20,21 @@ export interface SettingsViewProps {
   busy: boolean;
   onOpen(target: SettingsTarget): void;
   onClose(): void;
+  /** The owner deleted a group from Settings; the shell shows the map again. */
+  onGroupDeleted?(groupId: string): void;
   onSignOut(): void;
 }
 
-export default function SettingsView({ claims, api, islands = [], busy, onOpen, onClose, onSignOut }: SettingsViewProps) {
+export default function SettingsView({ claims, api, islands = [], busy, onOpen, onClose, onGroupDeleted, onSignOut }: SettingsViewProps) {
+  const [owned, setOwned] = useState<StudyGroup[]>([]);
+  useEffect(() => {
+    if (!api) return;
+    let live = true;
+    Promise.all([api.currentUserId(), api.listGroups()])
+      .then(([me, groups]) => { if (live) setOwned(groups.filter(group => group.ownerId === me)); })
+      .catch(() => { if (live) setOwned([]); });
+    return () => { live = false; };
+  }, [api]);
   const identity = typeof claims.email === "string" ? claims.email : String(claims.sub ?? "");
   return (
     <div className="workspace-overlay">
@@ -53,6 +67,17 @@ export default function SettingsView({ claims, api, islands = [], busy, onOpen, 
             <button type="button" onClick={() => onOpen("discover")}>Discover study groups</button>
             <button type="button" onClick={() => onOpen("join")}>Join with an invitation</button>
           </div>
+          {api && owned.length > 0 && (
+            <div className="settings-owned">
+              <h3>Groups you own</h3>
+              {owned.map(group => (
+                <details key={group.id} className="settings-owned-group">
+                  <summary>{group.name}</summary>
+                  <OwnerControls api={api} groupId={group.id} group={group} onDeleted={id => onGroupDeleted?.(id)} />
+                </details>
+              ))}
+            </div>
+          )}
         </section>
 
         {api && islands.length > 0 && (
