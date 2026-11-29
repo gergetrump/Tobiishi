@@ -323,3 +323,11 @@ Owner: Codex
 - Cherry-picked the teammate's standalone prototype, including the HTML entry points, sample assets, and Vite inputs. Resolved documentation conflicts by appending the prototype notes to the current docs.
 - Vite built the app, map, and lesson entry points. Git whitespace check passed.
 - Open: PR review and integration of the prototype design into app navigation.
+
+## 2026-11-29 — Apply the prototype style to the app
+
+Owner: Codex
+
+- Reused the prototype's design tokens and bundled fonts across account screens, workspace navigation, group cards, and the course materials explorer. Added a labeled sample course on the welcome screen that links to the standalone map.
+- Node 22 built all three entry points. A local static server returned HTTP 200 for each, and Git whitespace checks passed.
+- Open: visual and signed-in flow review in the PR preview.

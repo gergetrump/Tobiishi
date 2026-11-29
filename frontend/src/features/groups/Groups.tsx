@@ -125,62 +125,70 @@ export default function Groups({ subject, inviteToken, clearInvite }: {
     <section aria-labelledby="groups-title">
       <h2 id="groups-title">Study groups</h2>
       {groups.length ? (
-        <ul>{groups.map(group => (
+        <ul className="group-list">{groups.map(group => (
           <li key={group.id} id={`study-group-${group.id}`} tabIndex={-1}>
-            <strong>{group.name}</strong> ({group.owner_sub === subject ? "Owner" : "Member"})
+            <div className="group-card-heading">
+              <h3>{group.name}</h3>
+              <span className="status-chip">{group.owner_sub === subject ? "Owner" : "Member"}</span>
+            </div>
             <GroupMembers groupId={group.id} subject={subject} />
-            <button type="button" onClick={() => setMaterialsGroup(group.id)}>Materials</button>
-            {import.meta.env.VITE_PREVIEW === "true" &&
-              <button type="button" onClick={() => setKnowledgeGroup(group.id)}>Course knowledge &amp; graph</button>}
-            <button type="button" onClick={() => setConfigurationGroup(group.id)}>
-              {group.owner_sub === subject ? "Configure group" : "Group details"}
-            </button>
+            <div className="auth-actions">
+              <button type="button" onClick={() => setMaterialsGroup(group.id)}>Materials</button>
+              {import.meta.env.VITE_PREVIEW === "true" &&
+                <button type="button" onClick={() => setKnowledgeGroup(group.id)}>Course knowledge &amp; graph</button>}
+              <button type="button" onClick={() => setConfigurationGroup(group.id)}>
+                {group.owner_sub === subject ? "Configure group" : "Group details"}
+              </button>
+            </div>
           </li>
         ))}</ul>
       ) : <p>{busy ? "Loading groups…" : "No study groups to display."}</p>}
       {import.meta.env.VITE_PREVIEW === "true" && knowledgeGroup && <GraphPreview groupId={knowledgeGroup} />}
-      <form className="auth-form" onSubmit={event => run(event, async () => {
-        const group = await api<StudyGroup>("/groups", "POST", { name: groupName.trim() });
-        setGroups(previous => [...previous, group]);
-        setInviteGroup(group.id);
-        setInviteLink("");
-        setGroupName("");
-        setNotice("Study group created.");
-      })}>
-        <label>New group name
-          <input required value={groupName} maxLength={120} onChange={event => setGroupName(event.target.value)} />
-        </label>
-        <button disabled={busy || !groupName.trim()}>Create study group</button>
-      </form>
-      {owned.length > 0 && (
+      <div className="group-tools">
         <form className="auth-form" onSubmit={event => run(event, async () => {
+          const group = await api<StudyGroup>("/groups", "POST", { name: groupName.trim() });
+          setGroups(previous => [...previous, group]);
+          setInviteGroup(group.id);
           setInviteLink("");
-          const { token } = await api<{ token: string }>(
-            `/groups/${selectedGroup}/invite-links`, "POST", { email: inviteEmail.trim() || null },
-          );
-          const link = new URL("/", location.origin);
-          link.hash = new URLSearchParams({ invite: token }).toString();
-          setInviteLink(link.href);
-          setInviteEmail("");
-          setNotice("Invitation saved. Share the link with the invited user.");
+          setGroupName("");
+          setNotice("Study group created.");
         })}>
-          <h3>Invite a user</h3>
-          <label>Your study group
-            <select value={selectedGroup} onChange={event => {
-              setInviteGroup(event.target.value);
-              setInviteLink("");
-            }}>
-              {owned.map(group => <option value={group.id} key={group.id}>{group.name}</option>)}
-            </select>
+          <h3>Create a study group</h3>
+          <label>Group name
+            <input required value={groupName} maxLength={120} onChange={event => setGroupName(event.target.value)} />
           </label>
-          <label>Invitee’s email (optional)
-            <input type="email" maxLength={254} value={inviteEmail} onChange={event => setInviteEmail(event.target.value)} />
-          </label>
-          <p>{inviteEmail.trim() ? "The recipient must verify this email to join." : "Anyone with this link can use it once."} Links expire after seven days.</p>
-          <button disabled={busy}>Create invite link</button>
-          {inviteLink && <label>Invitation link<input readOnly value={inviteLink} onFocus={event => event.target.select()} /></label>}
+          <button disabled={busy || !groupName.trim()}>Create study group</button>
         </form>
-      )}
+        {owned.length > 0 && (
+          <form className="auth-form" onSubmit={event => run(event, async () => {
+            setInviteLink("");
+            const { token } = await api<{ token: string }>(
+              `/groups/${selectedGroup}/invite-links`, "POST", { email: inviteEmail.trim() || null },
+            );
+            const link = new URL("/", location.origin);
+            link.hash = new URLSearchParams({ invite: token }).toString();
+            setInviteLink(link.href);
+            setInviteEmail("");
+            setNotice("Invitation saved. Share the link with the invited user.");
+          })}>
+            <h3>Invite a user</h3>
+            <label>Your study group
+              <select value={selectedGroup} onChange={event => {
+                setInviteGroup(event.target.value);
+                setInviteLink("");
+              }}>
+                {owned.map(group => <option value={group.id} key={group.id}>{group.name}</option>)}
+              </select>
+            </label>
+            <label>Invitee’s email (optional)
+              <input type="email" maxLength={254} value={inviteEmail} onChange={event => setInviteEmail(event.target.value)} />
+            </label>
+            <p>{inviteEmail.trim() ? "The recipient must verify this email to join." : "Anyone with this link can use it once."} Links expire after seven days.</p>
+            <button disabled={busy}>Create invite link</button>
+            {inviteLink && <label>Invitation link<input readOnly value={inviteLink} onFocus={event => event.target.select()} /></label>}
+          </form>
+        )}
+      </div>
       {inviteToken && (
         <form className="auth-form" onSubmit={event => run(event, joinInvite)}>
           <h3>Study group invitation</h3>
