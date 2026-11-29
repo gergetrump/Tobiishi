@@ -412,3 +412,11 @@ Owner: Codex
 
 - Added `MAP COMPONENT TRANSLATOR.md` with a copy-ready agent prompt covering renderer boundaries, live data contracts, interactions, and acceptance checks.
 - Verified the handoff's relative links, Git whitespace, and that the promotion PR includes all testing file changes.
+
+## 2026-11-29 — Build the Advanced Control demo island
+
+Owner: Codex
+
+- Seeded a private testing group owned by the requested account. The six chapter levels contain 24 page-referenced study sections and six self-checks. The source PDF and private seed payload were kept out of Git and the static site.
+- Added a prototype-style reading view with an outline, takeaway callouts, and revealable answers. The configuration API preserves seeded readings by topic ID across topic edits. The disposable testing seed function was removed after verifying the group and membership.
+- Node 22 build, all 63 backend tests, and Git whitespace checks passed.

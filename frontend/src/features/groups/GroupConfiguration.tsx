@@ -1,7 +1,12 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { api } from "../../api/client";
 
-type Topic = { id: string; name: string };
+export type TopicLesson = {
+  summary: string;
+  sections: { title: string; pages: string; body: string; takeaway: string }[];
+  check: { question: string; answer: string };
+};
+export type Topic = { id: string; name: string; lesson?: TopicLesson };
 export type Configuration = { name: string; description: string; topics: Topic[]; revision: number };
 
 export default function GroupConfiguration({ groupId, canEdit, onSave }: {
@@ -45,7 +50,7 @@ export default function GroupConfiguration({ groupId, canEdit, onSave }: {
       const configuration = await api<Configuration>(path, "PUT", {
         ...draft,
         name: draft.name.trim(),
-        topics: draft.topics.map(topic => ({ ...topic, name: topic.name.trim() })),
+        topics: draft.topics.map(topic => ({ id: topic.id, name: topic.name.trim() })),
       });
       setDraft(configuration);
       onSave(configuration.name);
