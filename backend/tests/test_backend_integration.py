@@ -140,6 +140,38 @@ class BackendIntegrationTests(TestCase):
         self.sub = str(uuid4())
         self.assertEqual(self.client.get(path + "/configuration").status_code, 404)
 
+    def test_island_progress_is_member_scoped_and_idempotent(self):
+        owner, member = self.sub, str(uuid4())
+        group = self.client.post("/api/groups", json={"name": "Topic progress"}).json()
+        path = f"/api/groups/{group['id']}"
+        first, second = str(uuid4()), str(uuid4())
+        configuration = {"name": group["name"], "description": "", "revision": 1,
+                         "topics": [{"id": first, "name": "First"}, {"id": second, "name": "Second"}]}
+        self.assertEqual(self.client.put(path + "/configuration", json=configuration).status_code, 200)
+        self.assertEqual(self.client.post(path + "/invites", json={"user_sub": member}).status_code, 204)
+
+        self.sub = member
+        self.assertEqual(self.client.post(path + "/invites/accept").status_code, 204)
+        self.assertEqual(self.client.put(f"{path}/topics/{uuid4()}/completion").status_code, 404)
+        for topic in (first, second, first):
+            self.assertEqual(self.client.put(f"{path}/topics/{topic}/completion").status_code, 204)
+
+        self.sub = owner
+        member_progress = f"{path}/members/{member}/progress"
+        self.assertCountEqual(self.client.get(member_progress).json()["completed_topic_ids"], [first, second])
+        self.assertEqual(self.client.get(f"{path}/members/{owner}/progress").json()["completed_topic_ids"], [])
+        roster = self.client.get(path + "/members").json()["members"]
+        self.assertEqual(next(row for row in roster if row["id"] == member)["last_topic_id"], second)
+
+        self.sub = str(uuid4())
+        self.assertEqual(self.client.get(member_progress).status_code, 404)
+        self.assertEqual(self.client.put(f"{path}/topics/{first}/completion").status_code, 404)
+
+        self.sub = owner
+        configuration.update(revision=2, topics=configuration["topics"][:1])
+        self.assertEqual(self.client.put(path + "/configuration", json=configuration).status_code, 200)
+        self.assertEqual(self.client.get(member_progress).json()["completed_topic_ids"], [first])
+
     def test_categorized_file_list_download_and_uploader_deletion(self):
         group = self.client.post("/api/groups", json={"name": "Explorer test"}).json()["id"]
         base = f"/api/groups/{group}"

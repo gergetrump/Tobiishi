@@ -387,3 +387,21 @@ Owner: Codex
 
 - Replaced the island silhouettes with layered placeholder hex tiles. The selected island shows one centered topic per numbered tile, with each tile connected to the next in the configured order.
 - Node 22 frontend build and Git whitespace checks passed. The final tile engine and signed-in visual checks remain open.
+
+## 2026-11-29 — Show island members and topic badges
+
+Owner: Codex
+
+- Added PostgreSQL migration 009 and group-scoped progress routes. Completion writes affect only the signed-in member and are idempotent. Removed topics are excluded from badges and map positions.
+- The map shows each member at their latest completed topic or in the arrival area. Selecting an avatar fetches current progress and shows a slot for every configured topic. The interim level screen supports manual completion until assessments are integrated.
+- Node 22 build and all 62 backend tests passed, including membership, idempotency, and topic removal checks. Testing infrastructure plans are reviewed separately before apply.
+- Testing and production Terraform validation passed. Testing rollout is pending because the migration plan also creates worker IAM resources from the separate graph rollout. No plan was applied.
+
+## 2026-11-29 — Deploy the island progress demo to testing
+
+Owner: Codex
+
+- Verified account `216740421823` and deployed backend revision `4a60a4b` in `eu-west-1`. Applied reviewed, targeted Terraform plans in migration-first order. The migration Lambda applied revisions 008 and 009. The API Lambda and integration were updated, and the two JWT-protected progress routes and their invoke permissions were created.
+- The shared Terraform dependency added the existing testing worker's access to the testing database app user and attached the Lambda VPC execution policy. There were no replacements or deletions. The worker code, schedule, inference endpoints, extra graph routes, and production were left out of this rollout.
+- Testing health and readiness passed. A live three-account test verified empty badges, completion persistence, repeat completion, last-topic position, nonmember denial, and access revocation on removal. The smoke accounts were removed.
+- Added the signed-in demo steps to the frontend README. Topic content and assessment-driven completion remain open.
