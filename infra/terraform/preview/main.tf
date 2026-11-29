@@ -17,7 +17,7 @@ provider "aws" {
 
   default_tags {
     tags = {
-      Application = "TobiishiPreview"
+      Application = var.stack_name == "production" ? "TobiishiProduction" : "TobiishiPreview"
       ManagedBy   = "Terraform"
     }
   }
@@ -34,10 +34,29 @@ variable "release_sha" {
 }
 
 variable "pr_number" {
-  type = number
+  type    = number
+  default = null
   validation {
-    condition     = var.pr_number >= 1 && var.pr_number <= 999999
-    error_message = "Supply a GitHub pull request number."
+    condition     = var.stack_name == "production" || (var.pr_number != null ? var.pr_number >= 1 && var.pr_number <= 999999 : false)
+    error_message = "Supply a GitHub pull request number for a preview."
+  }
+}
+
+variable "stack_name" {
+  type    = string
+  default = "preview"
+  validation {
+    condition     = contains(["preview", "production"], var.stack_name)
+    error_message = "Choose preview or production."
+  }
+}
+
+variable "site_url" {
+  type    = string
+  default = ""
+  validation {
+    condition     = var.stack_name != "production" || var.site_url == "https://d3w0khtymfj2ih.cloudfront.net"
+    error_message = "Production must use the existing production site."
   }
 }
 
@@ -100,7 +119,7 @@ variable "mcp_trusted_jwks" {
 }
 
 locals {
-  prefix = "team15-tobiishi-pr-${var.pr_number}"
+  prefix = var.stack_name == "production" ? "team15-tobiishi-production" : "team15-tobiishi-pr-${var.pr_number}"
   functions = {
     api      = "app.main.handler"
     pipeline = "app.worker.handler"

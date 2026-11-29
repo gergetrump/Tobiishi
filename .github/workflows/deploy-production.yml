@@ -1,0 +1,124 @@
+name: Deploy production app
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: production-app
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_PASSWORD: local-test
+          POSTGRES_DB: tobiishi_test
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      TF_VAR_stack_name: production
+      TF_VAR_release_sha: ${{ github.sha }}
+      TF_VAR_cognito_client_id: 8qa61bmpn50pbf45e7jk43b5m
+      TF_VAR_site_url: https://d3w0khtymfj2ih.cloudfront.net
+      TF_VAR_mcp_allowed_origins: '["https://d3w0khtymfj2ih.cloudfront.net"]'
+      VITE_COGNITO_USER_POOL_ID: eu-west-1_ImaKPs6Jl
+      VITE_COGNITO_CLIENT_ID: 8qa61bmpn50pbf45e7jk43b5m
+      SITE_URL: https://d3w0khtymfj2ih.cloudfront.net/
+      STATE_BUCKET: team15-tobiishi-preview-state-216740421823
+      DISTRIBUTION_ID: E1SCQZNOZ7R60Q
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: '1.11.4'
+          terraform_wrapper: false
+      - name: Check and package backend
+        env:
+          TOBIISHI_TEST_DATABASE_URL: postgresql://postgres:local-test@localhost:5432/tobiishi_test
+        run: |
+          python -m pip install './backend[dev]'
+          (cd backend && python -m unittest discover -s tests)
+          backend/package.sh
+          unzip -tq backend/.build/api.zip
+      - name: Build frontend and validate stack
+        run: |
+          npm ci --prefix frontend
+          npm run build --prefix frontend
+          terraform -chdir=infra/terraform/preview fmt -check -diff
+          terraform -chdir=infra/terraform/preview init -backend=false -input=false -lockfile=readonly
+          terraform -chdir=infra/terraform/preview validate -no-color
+      - uses: aws-actions/configure-aws-credentials@e3dd6a429d7300a6a4c196c26e071d42e0343502
+        with:
+          role-to-assume: arn:aws:iam::216740421823:role/team15-tobiishi-deploy-backend-production
+          aws-region: eu-west-1
+      - name: Apply production backend
+        run: |
+          test "$GITHUB_REF" = refs/heads/main
+          test "$(aws sts get-caller-identity --query Account --output text)" = 216740421823
+          terraform -chdir=infra/terraform/preview init -reconfigure -input=false -lockfile=readonly \
+            -backend-config="bucket=$STATE_BUCKET" \
+            -backend-config="key=production/backend.tfstate" \
+            -backend-config="region=eu-west-1" \
+            -backend-config="use_lockfile=true"
+          terraform -chdir=infra/terraform/preview plan -input=false -out=production.tfplan
+          terraform -chdir=infra/terraform/preview show -no-color production.tfplan
+          terraform -chdir=infra/terraform/preview apply -input=false production.tfplan
+      - name: Migrate and verify API
+        id: api
+        run: |
+          aws lambda invoke --function-name team15-tobiishi-production-migrate \
+            "$RUNNER_TEMP/migration.json" > "$RUNNER_TEMP/invoke.json"
+          jq -e '.FunctionError == null' "$RUNNER_TEMP/invoke.json"
+          jq -e '.schema_revision >= 8' "$RUNNER_TEMP/migration.json"
+          origin="$(terraform -chdir=infra/terraform/preview output -raw api_origin)"
+          curl -fsS --retry 8 --retry-all-errors "${origin}/api/healthz" \
+            | jq -e --arg sha "$GITHUB_SHA" '.status == "ok" and .revision == $sha'
+          curl -fsS --retry 8 --retry-all-errors "${origin}/api/readyz" \
+            | jq -e '.status == "ready"'
+          echo "origin=${origin#https://}" >> "$GITHUB_OUTPUT"
+      - name: Connect production API to the existing site
+        env:
+          API_ORIGIN: ${{ steps.api.outputs.origin }}
+        run: |
+          aws cloudfront get-distribution-config --id "$DISTRIBUTION_ID" > "$RUNNER_TEMP/current.json"
+          python3 infra/terraform/preview/configure_production_api.py \
+            "$RUNNER_TEMP/current.json" "$API_ORIGIN" "$RUNNER_TEMP/updated.json"
+          jq -S .DistributionConfig "$RUNNER_TEMP/current.json" > "$RUNNER_TEMP/old-config.json"
+          jq -S . "$RUNNER_TEMP/updated.json" > "$RUNNER_TEMP/new-config.json"
+          if ! cmp -s "$RUNNER_TEMP/old-config.json" "$RUNNER_TEMP/new-config.json"; then
+            etag="$(jq -r .ETag "$RUNNER_TEMP/current.json")"
+            aws cloudfront update-distribution --id "$DISTRIBUTION_ID" \
+              --if-match "$etag" --distribution-config "file://$RUNNER_TEMP/updated.json" > /dev/null
+            aws cloudfront wait distribution-deployed --id "$DISTRIBUTION_ID"
+          fi
+          curl -fsS --retry 8 --retry-all-errors "${SITE_URL}api/healthz" \
+            | jq -e --arg sha "$GITHUB_SHA" '.status == "ok" and .revision == $sha'
+          curl -fsS --retry 8 --retry-all-errors "${SITE_URL}api/readyz" \
+            | jq -e '.status == "ready"'
+      - uses: aws-actions/configure-aws-credentials@e3dd6a429d7300a6a4c196c26e071d42e0343502
+        with:
+          role-to-assume: arn:aws:iam::216740421823:role/team15-tobiishi-deploy-production
+          aws-region: eu-west-1
+          unset-current-credentials: true
+      - name: Publish and verify frontend
+        run: |
+          frontend/deploy.sh production
+          curl -fsS --retry 8 --retry-all-errors "$SITE_URL" -o "$RUNNER_TEMP/deployed-index.html"
+          cmp frontend/dist/index.html "$RUNNER_TEMP/deployed-index.html"
+          echo "Live app: $SITE_URL" >> "$GITHUB_STEP_SUMMARY"

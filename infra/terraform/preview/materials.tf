@@ -1,6 +1,6 @@
 resource "aws_s3_bucket" "materials" {
   bucket        = "${local.prefix}-materials-216740421823"
-  force_destroy = true
+  force_destroy = var.stack_name != "production"
 }
 
 resource "aws_s3_bucket_public_access_block" "materials" {
@@ -43,7 +43,7 @@ resource "aws_s3_bucket_cors_configuration" "materials" {
   cors_rule {
     allowed_headers = ["content-type", "x-amz-checksum-sha256", "if-none-match"]
     allowed_methods = ["PUT", "POST", "GET", "HEAD"]
-    allowed_origins = ["https://${aws_cloudfront_distribution.preview.domain_name}"]
+    allowed_origins = [var.stack_name == "production" ? var.site_url : "https://${aws_cloudfront_distribution.preview[0].domain_name}"]
     expose_headers  = ["ETag", "x-amz-checksum-sha256"]
     max_age_seconds = 300
   }

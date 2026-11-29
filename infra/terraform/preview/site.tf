@@ -1,10 +1,12 @@
 resource "aws_s3_bucket" "site" {
+  count         = var.stack_name == "production" ? 0 : 1
   bucket        = "${local.prefix}-site-216740421823"
   force_destroy = true
 }
 
 resource "aws_s3_bucket_public_access_block" "site" {
-  bucket                  = aws_s3_bucket.site.id
+  count                   = var.stack_name == "production" ? 0 : 1
+  bucket                  = aws_s3_bucket.site[0].id
   block_public_acls       = true
   ignore_public_acls      = true
   block_public_policy     = true
@@ -12,6 +14,7 @@ resource "aws_s3_bucket_public_access_block" "site" {
 }
 
 resource "aws_cloudfront_origin_access_control" "site" {
+  count                             = var.stack_name == "production" ? 0 : 1
   name                              = "${local.prefix}-site"
   origin_access_control_origin_type = "s3"
   signing_behavior                  = "always"
@@ -19,6 +22,7 @@ resource "aws_cloudfront_origin_access_control" "site" {
 }
 
 resource "aws_cloudfront_distribution" "preview" {
+  count               = var.stack_name == "production" ? 0 : 1
   comment             = local.prefix
   enabled             = true
   default_root_object = "index.html"
@@ -26,9 +30,9 @@ resource "aws_cloudfront_distribution" "preview" {
   wait_for_deployment = true
 
   origin {
-    domain_name              = aws_s3_bucket.site.bucket_regional_domain_name
+    domain_name              = aws_s3_bucket.site[0].bucket_regional_domain_name
     origin_id                = "site"
-    origin_access_control_id = aws_cloudfront_origin_access_control.site.id
+    origin_access_control_id = aws_cloudfront_origin_access_control.site[0].id
   }
 
   origin {
@@ -69,23 +73,49 @@ resource "aws_cloudfront_distribution" "preview" {
 }
 
 resource "aws_s3_bucket_policy" "site" {
-  bucket = aws_s3_bucket.site.id
+  count  = var.stack_name == "production" ? 0 : 1
+  bucket = aws_s3_bucket.site[0].id
   policy = jsonencode({
     Version = "2012-10-17"
     Statement = [{
       Effect    = "Allow"
       Principal = { Service = "cloudfront.amazonaws.com" }
       Action    = "s3:GetObject"
-      Resource  = "${aws_s3_bucket.site.arn}/*"
-      Condition = { StringEquals = { "AWS:SourceArn" = aws_cloudfront_distribution.preview.arn } }
+      Resource  = "${aws_s3_bucket.site[0].arn}/*"
+      Condition = { StringEquals = { "AWS:SourceArn" = aws_cloudfront_distribution.preview[0].arn } }
     }]
   })
 }
 
 output "preview_url" {
-  value = "https://${aws_cloudfront_distribution.preview.domain_name}/"
+  value = var.stack_name == "production" ? null : "https://${aws_cloudfront_distribution.preview[0].domain_name}/"
 }
 
 output "site_bucket" {
-  value = aws_s3_bucket.site.bucket
+  value = var.stack_name == "production" ? null : aws_s3_bucket.site[0].bucket
+}
+
+moved {
+  from = aws_s3_bucket.site
+  to   = aws_s3_bucket.site[0]
+}
+
+moved {
+  from = aws_s3_bucket_public_access_block.site
+  to   = aws_s3_bucket_public_access_block.site[0]
+}
+
+moved {
+  from = aws_cloudfront_origin_access_control.site
+  to   = aws_cloudfront_origin_access_control.site[0]
+}
+
+moved {
+  from = aws_cloudfront_distribution.preview
+  to   = aws_cloudfront_distribution.preview[0]
+}
+
+moved {
+  from = aws_s3_bucket_policy.site
+  to   = aws_s3_bucket_policy.site[0]
 }
