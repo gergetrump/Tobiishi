@@ -1,5 +1,17 @@
 # Work log
 
+## 2026-11-29 — Frontend fixes from live QA
+
+Owner: Klaus (`feature/hexint-qafix`)
+
+- Lesson reader: display equations scroll sideways inside their column and become keyboard-focusable only when they overflow (`LessonMath.tsx`, `landing.css`); quiz radios get `aria-label` "Option A: <TeX source>" and the fieldset names the question (`LessonQuiz.tsx`); on screens up to 800 px the floating "Back to map" is replaced by a sticky back button at the top and the source sheet is limited to 45% with room under the text.
+- Hero: the Log in banner reaches over the Sign up hex, and the hex test ran first, so a click on the banner opened Create an account (reproduced). Labels are now tested first, nearest centre wins, and clicks are ignored until the scene has settled (`mountHero.ts`). The DOM buttons are unchanged.
+- Discover: `realApi.listPublicGroups` shares one request for 30 s, drops it on failure and after join, leave or create.
+- Offline mock lesson gets a long equation and math-only quiz options for testing.
+- Not reproduced: outline chip highlight at scroll 0 (the outline has no active state in this code).
+- Checks: strict tsc (only the known `isEvalSupported` error), `npm run build`, no mock markers in `dist`, headless checks at 1280 and 390 px with `?mock=1`.
+- Open: the Groups page needs a real sign-in, so its reuse of `LessonReader` was reviewed in code, not run.
+
 ## 2026-11-29 — App shell split and map as the main screen
 
 Owner: Claude
