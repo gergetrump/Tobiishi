@@ -437,3 +437,5 @@ Owner: Codex
 - Added section-scoped Ask AI and text selection via right-click. Bedrock receives the current lesson and section, returns an explanation or derivation, and private notes remain attached to their section with the selected quote.
 - The source pane opens all cited pages in order. It renders pages on demand as the reader scrolls.
 - Node 22 frontend build and 64 backend tests passed, including private note persistence and member access checks. Testing deployment verification is tracked below.
+- Added a dedicated equation derivation panel that saves the result beside the selected equation. Verified citation parsing against the demo's ranges and gaps.
+- Applied testing migration 010, the two JWT-protected insight routes, and the existing Bedrock IAM policy and private runtime endpoint. The role-level inference smoke passed after allowing up to five seconds to connect. No production resources were changed.

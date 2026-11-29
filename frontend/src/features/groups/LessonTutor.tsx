@@ -32,24 +32,33 @@ export function useLessonInsights(groupId: string, topicId?: string) {
   async function ask(section: string, quote: string, mode: Insight["mode"], question: string) {
     const note = await api<Insight>(path, "POST", { section, quote, mode, question });
     if (activePath.current === path) setNotes(previous => [note, ...previous]);
+    return note;
   }
 
   return { notes, error, ask };
 }
 
-export function LessonTutor({ section, notes, ask, children }: {
+export function LessonTutor({ section, equation, notes, ask, children }: {
   section: string;
+  equation?: string;
   notes: Insight[];
-  ask: (section: string, quote: string, mode: Insight["mode"], question: string) => Promise<void>;
+  ask: (section: string, quote: string, mode: Insight["mode"], question: string) => Promise<Insight>;
   children: ReactNode;
 }) {
   const passage = useRef<HTMLDivElement>(null);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [derivationOpen, setDerivationOpen] = useState(false);
+  const [derivation, setDerivation] = useState<Insight>();
   const [quote, setQuote] = useState("");
   const [open, setOpen] = useState(false);
   const [mode, setMode] = useState<Insight["mode"]>("explain");
   const [question, setQuestion] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+
+  useEffect(() => {
+    if (derivationOpen && !dialog.current?.open) dialog.current?.showModal();
+  }, [derivationOpen]);
 
   function selectedText() {
     const selection = window.getSelection();
@@ -74,6 +83,21 @@ export function LessonTutor({ section, notes, ask, children }: {
     }
   }
 
+  async function derive() {
+    if (!equation) return;
+    setDerivationOpen(true);
+    setDerivation(undefined);
+    setBusy(true);
+    setError("");
+    try {
+      setDerivation(await ask(section, `\\(${equation}\\)`, "derive", "Derive the displayed equation step by step."));
+    } catch (failure) {
+      setError((failure as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <>
       <div ref={passage} onPointerUp={() => setQuote(selectedText())} onKeyUp={() => setQuote(selectedText())}
@@ -87,9 +111,14 @@ export function LessonTutor({ section, notes, ask, children }: {
         {children}
       </div>
       {!open ? (
-        <button type="button" className="secondary lesson-ask" onClick={() => setOpen(true)}>
-          {quote ? "Ask AI about selection" : "Ask AI"}
-        </button>
+        <div className="auth-actions">
+          <button type="button" className="secondary lesson-ask" onClick={() => { setError(""); setOpen(true); }}>
+            {quote ? "Ask AI about selection" : "Ask AI"}
+          </button>
+          {equation && <button type="button" className="secondary lesson-ask" disabled={busy} onClick={() => void derive()}>
+            Derive this equation
+          </button>}
+        </div>
       ) : (
         <form className="auth-form lesson-ask-form" onSubmit={submit}>
           {quote && <blockquote>{quote}</blockquote>}
@@ -110,11 +139,32 @@ export function LessonTutor({ section, notes, ask, children }: {
           {error && <p role="alert">{error}</p>}
         </form>
       )}
+      {derivationOpen && (
+        <dialog ref={dialog} className="lesson-derivation" aria-label="Equation derivation"
+          onClose={() => setDerivationOpen(false)} onKeyDown={event => {
+            if (event.key === "Escape") event.stopPropagation();
+          }}>
+          <div className="source-pane-header">
+            <h2>Equation derivation</h2>
+            <button type="button" className="secondary" onClick={() => dialog.current?.close()}>Close</button>
+          </div>
+          {equation && <p className="lesson-equation"><MathText text={`\\(${equation}\\)`} /></p>}
+          {busy && <p role="status">Generating the derivation…</p>}
+          {error && <p role="alert">{error}</p>}
+          {error && !busy && <button type="button" onClick={() => void derive()}>Try again</button>}
+          {derivation && (
+            <>
+              <h3>{derivation.answer.heading}</h3>
+              {derivation.answer.paragraphs.map((paragraph, index) => <p key={index}><MathText text={paragraph} /></p>)}
+            </>
+          )}
+        </dialog>
+      )}
       {notes.map(note => (
         <aside className="lesson-insight" aria-label="Saved AI explanation" key={note.id}>
           <p className="section-label">Your AI note</p>
           <h3>{note.answer.heading}</h3>
-          {note.quote && <blockquote>{note.quote}</blockquote>}
+          {note.quote && <blockquote><MathText text={note.quote} /></blockquote>}
           {note.question && <p><strong>{note.question}</strong></p>}
           {note.answer.paragraphs.map((paragraph, index) => <p key={index}><MathText text={paragraph} /></p>)}
         </aside>
