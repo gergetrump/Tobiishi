@@ -1,0 +1,156 @@
+/* Form card over the hero scene. Two-class selectors (.hero-card ...) so the app-wide `.landing button` rules
+ * do not leak in. Colours come from the shared cream tokens in shell/theme.css. */
+.hero-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  background: #2d86bf;
+}
+
+.hero-card-host {
+  position: fixed;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.hero-card {
+  box-sizing: border-box;
+  width: 100%;
+  max-height: 100%;
+  overflow-y: auto;
+  padding: 22px 22px 18px;
+  border: 1px solid var(--map-rule, #cbb994);
+  border-radius: 16px;
+  background: var(--map-cream, #fbf4e6);
+  color: var(--map-ink, #2b2118);
+  box-shadow: 0 18px 50px rgba(10, 30, 60, .38);
+  font: 400 15px/1.5 var(--map-font-ui, system-ui, sans-serif);
+  pointer-events: auto;
+  color-scheme: light;
+}
+
+@media (max-width: 420px) {
+  .hero-card { padding: 18px 16px 14px; }
+}
+
+.hero-card-eyebrow {
+  margin: 0 0 4px;
+  color: var(--map-ink-2, #7a6a58);
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+}
+
+.hero-card .hero-card-title {
+  margin: 0 0 8px;
+  color: var(--map-ink, #2b2118);
+  font-family: "Fraunces Variable", var(--map-font-text, Georgia, serif);
+  font-size: clamp(1.5rem, 5vw, 1.9rem);
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: 0;
+  overflow-wrap: anywhere;
+  outline: none;
+}
+
+.hero-card p { margin: 0 0 12px; color: var(--map-ink-2, #7a6a58); overflow-wrap: anywhere; }
+.hero-card .hero-card-lead { color: var(--map-ink, #2b2118); }
+.hero-card small { color: var(--map-ink-2, #7a6a58); }
+
+.hero-card .hero-form { display: grid; gap: 12px; max-width: none; }
+.hero-card .hero-form label { display: grid; gap: 4px; color: var(--map-ink, #2b2118); font-weight: 600; font-size: 14px; }
+
+.hero-card input:not([type="file"]):not([type="range"]):not([type="radio"]),
+.hero-card textarea {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  min-height: 42px;
+  padding: 8px 12px;
+  border: 1px solid var(--map-rule, #cbb994);
+  border-radius: 10px;
+  background: var(--map-cream-2, #fff8ee);
+  color: var(--map-ink, #2b2118);
+  font: inherit;
+  font-weight: 400;
+}
+
+.hero-card textarea { max-height: 9rem; overflow-y: auto; resize: vertical; }
+.hero-card input:focus-visible,
+.hero-card textarea:focus-visible,
+.hero-card button:focus-visible,
+.hero-card a:focus-visible,
+.hero-card summary:focus-visible { outline: 2px solid var(--map-accent, #a8271b); outline-offset: 2px; }
+
+/* Buttons: fixed radius (never a pill), long labels wrap. */
+.hero-card .hero-btn {
+  box-sizing: border-box;
+  min-height: 42px;
+  max-width: 100%;
+  padding: 8px 16px;
+  border: 1px solid var(--map-rule, #cbb994);
+  border-radius: 10px;
+  background: var(--map-cream-2, #fff8ee);
+  color: var(--map-ink, #2b2118);
+  font: 600 15px/1.25 var(--map-font-ui, system-ui, sans-serif);
+  text-align: center;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.hero-card .hero-btn:hover:not(:disabled) { background: var(--map-track, #e4d7bf); }
+.hero-card .hero-btn.primary { border-color: var(--map-accent, #a8271b); background: var(--map-accent, #a8271b); color: var(--map-on-accent, #fff8ee); }
+.hero-card .hero-btn.primary:hover:not(:disabled) { background: #8e2016; }
+.hero-card .hero-btn:disabled { opacity: .55; cursor: default; }
+.hero-card .hero-btn.link {
+  min-height: 0;
+  padding: 4px 2px;
+  border: 0;
+  background: transparent;
+  color: var(--map-accent, #a8271b);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.hero-card .hero-btn.link:hover:not(:disabled) { background: transparent; text-decoration-thickness: 2px; }
+
+.hero-card .hero-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-top: 14px; }
+.hero-card .hero-actions.split { justify-content: space-between; }
+.hero-card .hero-form .hero-btn.primary { justify-self: stretch; }
+
+.hero-card .hero-msg { margin: 10px 0 0; padding: 8px 12px; border-radius: 10px; font-size: 14px; }
+.hero-card .hero-msg.error { background: #f6dcd6; color: #6e1b12; }
+.hero-card .hero-msg.notice { background: #e6efdc; color: #2f4a22; }
+.hero-card .hero-msg.busy { background: var(--map-track, #e4d7bf); color: var(--map-ink, #2b2118); }
+
+/* Fallback chooser when the 3D scene could not start. */
+.hero-chooser { display: flex; flex-wrap: wrap; gap: 8px; }
+.hero-chooser .hero-btn { flex: 1 1 8rem; }
+
+.hero-loading {
+  position: fixed;
+  z-index: 2;
+  left: 50%;
+  top: 50%;
+  max-width: calc(100vw - 32px);
+  margin: 0;
+  padding: 10px 16px;
+  transform: translate(-50%, -50%);
+  border-radius: 10px;
+  background: var(--map-cream, #fbf4e6);
+  color: var(--map-ink-2, #7a6a58);
+  box-shadow: var(--map-shadow-ctl, 0 2px 8px rgba(20, 30, 60, .3));
+  font: 400 15px/1.4 var(--map-font-ui, system-ui, sans-serif);
+}
+
+/* While a card is shown the hex labels are not needed (growInto without a prior click leaves them on screen). */
+.hero-backdrop[data-grown] .tbh-ui { visibility: hidden; }
+.hero-card .hero-card-title:focus,
+.hero-card .hero-card-title:focus-visible { outline: none; }
+
+.hero-loading.hero-notice { top: auto; bottom: 24px; transform: translateX(-50%); text-align: center; }

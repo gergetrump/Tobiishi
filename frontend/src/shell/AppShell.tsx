@@ -2,7 +2,6 @@
  * groups) opened over it. Escape or "Back to map" closes a page and returns focus to what opened it. */
 import { StrictMode, useCallback, useEffect, useRef, useState } from "react";
 import AccountDetails from "../AccountDetails";
-import placeholder from "../assets/default-avatar.png";
 import type { SignedInSession } from "../auth/AuthFlow";
 import Groups from "../features/groups/Groups";
 import { createMapApi } from "../map";
@@ -26,7 +25,6 @@ export default function AppShell({ subject, claims, inviteToken, clearInvite, bu
   /** The group screens were opened straight on a panel (create/join), so closing the panel returns to the map. */
   const directPanel = useRef(hasInvite);
   const [reloadKey, setReloadKey] = useState(0);
-  const menu = useRef<HTMLDetailsElement>(null);
   const panelTrigger = useRef<HTMLElement>(null);
   const groupsTrigger = useRef<HTMLElement>(null);
 
@@ -95,11 +93,7 @@ export default function AppShell({ subject, claims, inviteToken, clearInvite, bu
   useEffect(() => {
     function onEscape(event: KeyboardEvent) {
       if (event.key !== "Escape" || event.defaultPrevented || event.isComposing) return;
-      if (menu.current?.open) {
-        event.preventDefault();
-        menu.current.open = false;
-        menu.current.querySelector("summary")?.focus();
-      } else if (profileComplete && view !== "map") {
+      if (profileComplete && view !== "map") {
         event.preventDefault();
         closePanel();
       }
@@ -110,25 +104,17 @@ export default function AppShell({ subject, claims, inviteToken, clearInvite, bu
 
   if (!profileComplete) {
     return (
-      <>
-        <header className="brand workspace-header">
-          <span className="wordmark"><span className="brand-mark" aria-hidden="true" />Tobiishi</span>
-          <details ref={menu} className="profile-menu">
-            <summary aria-label="Account menu">
-              <img src={placeholder} alt="" width="36" height="36" />
-              <span aria-hidden="true">⌄</span>
-            </summary>
-            <div className="profile-menu-panel">
-              <button type="button" onClick={() => {
-                if (menu.current) menu.current.open = false;
-                requestAnimationFrame(() => document.getElementById("landing-title")?.focus());
-              }}>Your profile</button>
-              <button type="button" disabled={busy} onClick={onSignOut}>Sign out</button>
-            </div>
-          </details>
-        </header>
-        <OnboardingFlow claims={claims} api={api} hasInvite={hasInvite} onDone={() => setProfileComplete(true)} />
-      </>
+      <OnboardingFlow claims={claims} api={api} hasInvite={hasInvite} onSignOut={onSignOut} busy={busy}
+        onDone={result => {
+          if (result?.clearInvite) {
+            // The invitation was used (or dropped) during onboarding: do not open the join screen for it.
+            clearInvite();
+            directPanel.current = false;
+            setGroupsPanel(undefined);
+            setView("map");
+          }
+          setProfileComplete(true);
+        }} />
     );
   }
 
