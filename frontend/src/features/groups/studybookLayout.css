@@ -1,0 +1,222 @@
+/* Study-book reader layout: outline rail and panel, reading column with the margin column, reading progress states, and the
+ * shared formula/glossary hover card. Scoped under `.studybook` (see studybook.css for the tokens).
+ * Z-order inside the scroll container (`.level-view`, z 1 in the reader): content 1, margin cards 2, rail 6, scrim 8,
+ * panel 9, edge/fab 10, rail card 12. Outside it: tile and progress line 20, hover card 30.
+ * Buttons need `.studybook.studybook` (two classes) to beat the app-wide `.landing button:hover:not(:disabled)`. */
+
+.studybook {
+  --sb-prose: 42rem;       /* about 68ch of the reading font */
+  --sb-margin: 19rem;
+  --sb-rail-w: 56px;
+  --sb-panel-w: 300px;
+  --sb-top: 8rem;          /* below the island tile */
+}
+
+/* ---- Reading column ---- */
+.studybook .level-view { padding-inline: clamp(1rem, 3vw, 3rem); }
+.studybook .level-spread { max-width: 80rem; }
+.studybook .level-reading,
+.studybook .level-reading:has(.lesson-tutor-row) { max-width: calc(var(--sb-prose) + var(--sb-margin) + 2.5rem); margin-inline: 0 auto; }
+.studybook .level-reading > :where(h1, .section-label),
+.studybook .source-lesson > :where(.lesson-intro, .lesson-goal, .lesson-formulas-anchor, .lesson-questions-anchor, .insight-error, [role="alert"]),
+.studybook .lesson-block > :where(:not(.lesson-tutor-row)) { max-width: var(--sb-prose); }
+.studybook .source-lesson { font-size: 1.2rem; line-height: 1.65; margin-block: var(--s-4, 1rem) var(--s-5, 1.5rem); }
+.studybook .lesson-block { border-bottom-color: color-mix(in srgb, var(--sb-rule) 70%, transparent); }
+.studybook .lesson-block h2 { font: 550 1.6rem/1.25 var(--f-text); letter-spacing: -.01em; overflow-wrap: anywhere; }
+.studybook .level-reading h1 { overflow-wrap: anywhere; }
+.studybook .lesson-tutor-row { grid-template-columns: minmax(0, var(--sb-prose)) minmax(12rem, var(--sb-margin)); gap: 2.5rem; }
+.studybook .lesson-tutor-row:not(:has(.lesson-margin)) { grid-template-columns: minmax(0, var(--sb-prose)); }
+.studybook .lesson-block,
+.studybook .lesson-questions-anchor,
+.studybook .lesson-formulas-anchor { scroll-margin-top: 2rem; }
+.studybook .lesson-block:focus,
+.studybook .lesson-questions-anchor:focus,
+.studybook .lesson-formulas-anchor:focus { outline: none; }
+
+/* The app-wide `.landing button` rules out-rank the tile's own (one class); restate its look so the tile stays glass. */
+.studybook.studybook .sb-tile,
+.studybook.studybook .sb-tile:hover:not(:disabled) {
+  min-height: 0; padding: 6px 8px 8px; border: 1px solid var(--glass-edge); border-radius: 16px;
+  background: var(--glass-fill-strong); color: var(--glass-ink); font-weight: 600;
+}
+.studybook.studybook .sb-tile:hover:not(:disabled) { background: var(--glass-hover); }
+.studybook .level-reading h1:focus { outline: none; }
+/* Without the docked panel the reading column starts next to the narrow rail, under the tile: keep the title clear of it. */
+.studybook .sb-shell:not([data-docked]) .sb-reserve-top { padding-top: calc(env(safe-area-inset-top, 0px) + 6.5rem); }
+
+/* ---- Shell: the reading column makes room for the rail or the docked panel ---- */
+.sb-shell { position: relative; }
+.sb-main { min-width: 0; margin-left: 0; transition: margin-left .25s cubic-bezier(.22, .8, .24, 1); }
+.sb-shell[data-layout="wide"] .sb-main { margin-left: var(--sb-rail-w); }
+.sb-shell[data-layout="wide"][data-docked] .sb-main { margin-left: var(--sb-panel-w); }
+.sb-shell[data-layout="mid"] .sb-main { margin-left: var(--sb-rail-w); }
+
+/* ---- Rail of section numbers ---- */
+.sb-rail {
+  position: fixed; z-index: 6; left: 0; top: var(--sb-top); bottom: 0; width: var(--sb-rail-w);
+  display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 0 0 1rem;
+  overflow-y: auto; scrollbar-width: none;
+}
+.sb-rail::-webkit-scrollbar { display: none; }
+.sb-rail[data-hidden] { display: none; }
+.studybook.studybook .sb-rnum,
+.studybook.studybook .sb-rnum:hover:not(:disabled) {
+  position: relative; flex: none; width: 40px; min-height: 34px; height: 34px; padding: 0; border: 0; border-radius: 8px;
+  display: grid; grid-template-columns: 3px auto; column-gap: 6px; justify-content: center; align-items: center;
+  background: transparent; color: color-mix(in srgb, var(--sb-ink) 50%, transparent);
+  font: 600 13px/1 var(--f-mono); font-variant-numeric: tabular-nums; cursor: pointer;
+}
+.studybook.studybook .sb-rnum:hover:not(:disabled),
+.studybook.studybook .sb-rnum:focus-visible { background: color-mix(in srgb, var(--sb-ink) 9%, transparent); }
+.studybook.studybook .sb-rnum[data-state="done"] { color: var(--sb-accent); }
+.studybook.studybook .sb-rnum[data-state="current"] { color: var(--sb-ink); }
+.sb-rnum-bar { width: 3px; height: 14px; border-radius: 2px; background: transparent; }
+.sb-rnum[data-state="current"] .sb-rnum-bar { background: var(--sb-accent); }
+.sb-rnum-f { font-style: italic; font-family: var(--f-text); font-size: 17px; }
+.sb-rnum-f > span { grid-column: 1 / -1; }
+
+.sb-railcard {
+  position: fixed; z-index: 12; left: calc(var(--sb-rail-w) + 8px); width: min(340px, calc(100vw - var(--sb-rail-w) - 24px));
+  box-sizing: border-box; padding: 12px 14px; color: var(--sb-ink); overflow-wrap: anywhere;
+}
+.sb-railcard h4 { margin: 0 0 4px; font: 550 1.05rem/1.3 var(--f-text); }
+.sb-rc-meta { margin: 0; color: var(--sb-ink-2); font: .78rem/1.4 var(--f-mono); }
+.sb-rc-f { padding: 6px 0; border-top: 1px solid var(--sb-rule); overflow-x: auto; overflow-y: hidden; }
+.sb-rc-f:first-child { border-top: 0; }
+.sb-rc-f .katex-display { margin: 0; text-align: left; }
+.sb-rc-f .lesson-equation { margin: 0; }
+
+/* ---- Outline panel: docked, overlay panel or drawer ---- */
+.sb-panel {
+  position: fixed; z-index: 9; left: 0; top: 0; bottom: 0; width: var(--sb-panel-w); box-sizing: border-box;
+  padding: var(--sb-top) 1rem 2rem; overflow-y: auto; overscroll-behavior: contain;
+  background: var(--glass-fill-strong); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+  border-right: 1px solid var(--glass-edge); color: var(--sb-ink);
+  transform: translateX(-102%); visibility: hidden;
+  transition: transform .25s cubic-bezier(.22, .8, .24, 1), visibility 0s linear .25s;
+}
+.sb-panel[data-open] { transform: none; visibility: visible; transition: transform .25s cubic-bezier(.22, .8, .24, 1); }
+.sb-shell[data-overlay] .sb-panel { box-shadow: var(--glass-shadow); background: color-mix(in srgb, var(--paper) 95%, transparent); }
+.sb-panel-head { display: flex; align-items: baseline; gap: 8px; }
+.sb-title { flex: 1; min-width: 0; margin: 0; font: 550 1.1rem/1.3 var(--f-text); overflow-wrap: anywhere; }
+.sb-pct { flex: none; color: var(--sb-accent); font: 600 .8rem/1 var(--f-mono); font-variant-numeric: tabular-nums; }
+.sb-meter { height: 3px; margin: 8px 0 6px; border-radius: 2px; background: var(--sb-track); overflow: hidden; }
+.sb-meter > i { display: block; height: 100%; background: var(--sb-accent); transform-origin: 0 0; transition: transform .4s cubic-bezier(.22, .8, .24, 1); }
+.sb-goal { margin: 0 0 10px; color: var(--sb-ink-2); font: .78rem/1.4 var(--f-mono); }
+.sb-panel details.sb-formulas { margin: 0 0 10px; padding: 6px 10px; border: 1px solid var(--sb-rule); border-radius: 10px; }
+.sb-panel details.sb-formulas summary { cursor: pointer; color: var(--sb-ink-2); font: 600 .78rem/1.6 var(--f-mono); text-transform: uppercase; letter-spacing: .05em; }
+.sb-list { list-style: none; margin: 8px 0 0; padding: 0; }
+.studybook.studybook .sb-item,
+.studybook.studybook .sb-item:hover:not(:disabled) {
+  display: grid; grid-template-columns: 26px minmax(0, 1fr) 16px; gap: 6px; align-items: baseline; width: 100%; min-height: 0;
+  padding: 6px 8px; border: 0; border-radius: 8px; background: transparent; text-align: left; cursor: pointer;
+  color: color-mix(in srgb, var(--sb-ink) 62%, transparent); font: 400 .95rem/1.35 var(--f-text);
+}
+.studybook.studybook .sb-item:hover:not(:disabled),
+.studybook.studybook .sb-item:focus-visible { background: color-mix(in srgb, var(--sb-ink) 8%, transparent); }
+.studybook.studybook .sb-item[data-state="current"] { color: var(--sb-ink); background: color-mix(in srgb, var(--sb-accent) 10%, transparent); font-weight: 600; }
+.sb-item-n { color: inherit; font: 600 .75rem/1.6 var(--f-mono); font-variant-numeric: tabular-nums; opacity: .8; }
+.sb-item-t { min-width: 0; overflow-wrap: anywhere; }
+.sb-item .sb-mark { width: 14px; height: 14px; align-self: center; flex: none; }
+.sb-mark { fill: none; stroke: var(--sb-accent); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.sb-mark-dot { display: block; width: 8px; height: 8px; margin: 3px; border-radius: 50%; stroke: none; box-shadow: inset 0 0 0 1.5px var(--sb-rule); }
+.sb-item[data-state="current"] .sb-mark-dot { background: var(--sb-accent); box-shadow: none; }
+.sb-panel-foot { margin-top: 1rem; padding-top: .75rem; border-top: 1px solid var(--sb-rule); }
+.sb-complete { display: grid; gap: 6px; }
+.sb-complete p { margin: 0; }
+.sb-panel .katex-display { margin: 0; text-align: left; }
+.sb-panel .sb-rc-f .lesson-equation { overflow-x: auto; }
+
+/* Edge handle: straddles the right edge of the rail or panel. */
+.studybook.studybook .sb-edge,
+.studybook.studybook .sb-edge:hover:not(:disabled) {
+  position: fixed; z-index: 10; top: calc(50% - 20px); left: calc(var(--sb-rail-w) - 9px); width: 18px; min-height: 40px; height: 40px; padding: 0;
+  display: grid; place-items: center; border: 1px solid var(--sb-rule); border-radius: 9px;
+  background: var(--glass-fill-strong); color: var(--sb-ink-2); cursor: pointer;
+  transition: left .25s cubic-bezier(.22, .8, .24, 1), color .15s;
+}
+.studybook.studybook .sb-edge:hover:not(:disabled), .studybook.studybook .sb-edge:focus-visible { color: var(--sb-ink); background: var(--glass-hover); }
+.sb-edge svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; transform: rotate(180deg); transition: transform .25s; }
+.sb-shell[data-docked] .sb-edge, .sb-shell[data-overlay] .sb-edge { left: calc(var(--sb-panel-w) - 9px); }
+.sb-shell[data-docked] .sb-edge svg, .sb-shell[data-overlay] .sb-edge svg { transform: none; }
+
+.sb-scrim { position: fixed; z-index: 8; inset: 0; background: color-mix(in srgb, #0b0f1e 38%, transparent); }
+
+/* Floating button of the drawer (narrow screens). */
+.studybook.studybook .sb-fab,
+.studybook.studybook .sb-fab:hover:not(:disabled) {
+  position: fixed; z-index: 10; left: max(14px, env(safe-area-inset-left, 0px)); bottom: max(14px, env(safe-area-inset-bottom, 0px));
+  display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px 0 12px; border: 1px solid var(--glass-edge); border-radius: 22px;
+  background: var(--glass-fill-strong); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+  box-shadow: var(--glass-shadow); color: var(--glass-ink); font: 600 .85rem/1 var(--f-mono); white-space: nowrap; cursor: pointer;
+}
+.sb-shell[data-overlay] .sb-fab { visibility: hidden; }
+.sb-fab svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+.sb-fab-pct { color: var(--sb-accent); font-variant-numeric: tabular-nums; }
+.studybook.studybook .sb-close,
+.studybook.studybook .sb-close:hover:not(:disabled) {
+  flex: none; align-self: flex-start; width: 36px; min-height: 36px; height: 36px; padding: 0; border: 0; border-radius: 8px;
+  display: grid; place-items: center; background: transparent; color: var(--sb-ink-2); cursor: pointer;
+}
+.studybook.studybook .sb-close:hover:not(:disabled) { background: color-mix(in srgb, var(--sb-ink) 9%, transparent); }
+.sb-close svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+
+/* The rail needs the full height of the 801 - 1099px layout: the overlay panel covers it. */
+.sb-shell[data-overlay] .sb-rail { visibility: hidden; }
+
+@media (max-width: 800px) {
+  .sb-rail { display: none; }
+  .sb-main, .sb-shell[data-layout] .sb-main { margin-left: 0; }
+  .sb-panel { --sb-panel-w: min(320px, 88vw); width: var(--sb-panel-w); padding-top: 1rem; }
+  .studybook .level-reading, .studybook .level-reading:has(.lesson-tutor-row) { max-width: none; }
+  .studybook .level-reading > :where(h1, .section-label),
+  .studybook .source-lesson > :where(.lesson-intro, .lesson-goal, .lesson-formulas-anchor, .lesson-questions-anchor),
+  .studybook .lesson-block > :where(:not(.lesson-tutor-row)) { max-width: none; }
+  .studybook .lesson-tutor-row, .studybook .lesson-tutor-row:not(:has(.lesson-margin)) { grid-template-columns: minmax(0, 1fr); gap: var(--s-3, 1rem); }
+  .studybook .source-lesson { font-size: 1.1rem; }
+  .studybook .level-reading { padding-bottom: 6rem; }
+  .studybook.studybook .sb-tile, .studybook.studybook .sb-tile:hover:not(:disabled) { padding: 4px 6px 6px; border-radius: 14px; }
+  .studybook:has(.sb-shell[data-overlay]) .sb-tile { visibility: hidden; }
+}
+@media (max-width: 1100px) {
+  .studybook .lesson-block, .studybook .lesson-questions-anchor, .studybook .lesson-formulas-anchor { scroll-margin-top: 7rem; }
+}
+
+/* ---- Formula symbols and glossary words ---- */
+.studybook .tm { color: var(--hue, inherit); cursor: help; border-radius: 2px; box-shadow: inset 0 -1.5px 0 color-mix(in oklab, var(--hue, currentColor) 45%, transparent); transition: background-color .15s, text-shadow .15s; }
+.studybook .katex .tm, .studybook .katex .tm * { pointer-events: auto; }
+.studybook .tm:hover, .studybook .tm.on { background: color-mix(in oklab, var(--hue) 14%, transparent); text-shadow: 0 0 .5em color-mix(in oklab, var(--hue) 55%, transparent); }
+.studybook .tm:focus-visible { outline: 2px solid var(--hue); outline-offset: 1px; background: color-mix(in oklab, var(--hue) 14%, transparent); }
+.studybook.studybook .tm-word,
+.studybook.studybook .tm-word:hover:not(:disabled) {
+  display: inline; min-height: 0; padding: 0; border: 0; border-radius: 2px; background: transparent; color: var(--hue, inherit);
+  font: inherit; font-weight: inherit; cursor: help; box-shadow: inset 0 -1.5px 0 color-mix(in oklab, var(--hue) 55%, transparent);
+}
+.studybook.studybook .tm-word:hover:not(:disabled), .studybook.studybook .tm-word.on { background: color-mix(in oklab, var(--hue) 14%, transparent); }
+
+/* The one shared card. Fixed position: it never moves the text. */
+.studybook .sb-tip {
+  position: fixed; z-index: 30; box-sizing: border-box; width: max-content; max-width: min(360px, calc(100vw - 24px));
+  padding: 10px 12px; border: 1px solid var(--glass-edge); border-top: 3px solid var(--hue, var(--sb-accent)); border-radius: 12px;
+  background: color-mix(in srgb, var(--paper-3) 96%, transparent); color: var(--sb-ink);
+  font: 15px/1.45 "Geist Variable", system-ui, sans-serif; overflow-wrap: anywhere;
+  opacity: 0; transform: translateY(4px); transition: opacity .18s, transform .18s;
+}
+.studybook .sb-tip[data-below] { transform: translateY(-4px); }
+.studybook .sb-tip[data-ready], .studybook .sb-tip[data-ready][data-below] { opacity: 1; transform: none; }
+.sb-tip-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; margin-bottom: 4px; }
+.sb-tip-term { font-size: 1.05em; max-width: 100%; overflow-x: auto; overflow-y: hidden; }
+.sb-tip-kind { color: var(--hue, var(--sb-accent)); font: 600 .72rem/1.4 var(--f-mono); text-transform: uppercase; letter-spacing: .05em; }
+.sb-tip-body p { margin: 0 0 .4rem; }
+.sb-tip-body > :last-child { margin-bottom: 0; }
+.sb-tip-arrow {
+  position: absolute; bottom: -6px; left: var(--ax, 50%); width: 10px; height: 10px; margin-left: -5px; transform: rotate(45deg);
+  background: color-mix(in srgb, var(--paper-3) 96%, transparent); border-right: 1px solid var(--glass-edge); border-bottom: 1px solid var(--glass-edge);
+}
+.sb-tip[data-below] .sb-tip-arrow { bottom: auto; top: -7px; background: var(--hue, var(--sb-accent)); border: 0; }
+.sb-sr { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+@media (prefers-reduced-motion: reduce) {
+  .sb-main, .sb-panel, .sb-panel[data-open], .sb-edge, .sb-edge svg, .sb-meter > i, .sb-tip, .studybook .tm { transition: none; }
+  .studybook .sb-tip { transform: none; }
+}

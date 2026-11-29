@@ -772,10 +772,6 @@ body {
   padding-bottom: 7rem;
 }
 
-.lesson-bar { margin-bottom: var(--s-3); }
-
-.lesson-back { white-space: nowrap; }
-
 .landing .level-minimap {
   position: fixed;
   z-index: 1;
@@ -1071,15 +1067,6 @@ body {
 @media (max-width: 800px) {
   .landing .level-minimap { display: none; }
   .level-view { --level-pad: clamp(1rem, 6vw, 5rem); padding-top: 0; }
-  .lesson-bar {
-    position: sticky;
-    z-index: 3;
-    top: 0;
-    margin: 0 calc(-1 * var(--level-pad)) var(--s-3);
-    padding: .5rem var(--level-pad);
-    background: var(--paper);
-    border-bottom: 1px solid var(--rule);
-  }
   .lesson-block, .lesson-outline, .level-reading h1 { scroll-margin-top: 4rem; }
 }
 
