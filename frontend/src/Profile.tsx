@@ -29,9 +29,8 @@ async function resizePicture(file: File): Promise<string> {
   }
 }
 
-export default function Profile({ onLoad, onSave, hasInvite }: {
-  onLoad: (complete: boolean) => void;
-  onSave: () => void;
+export default function Profile({ onLoad, hasInvite }: {
+  onLoad: (complete: boolean, picture: string) => void;
   hasInvite: boolean;
 }) {
   const [saved, setSaved] = useState<ProfileDocument>();
@@ -41,12 +40,11 @@ export default function Profile({ onLoad, onSave, hasInvite }: {
   const [notice, setNotice] = useState("");
 
   function load(profile: ProfileDocument) {
+    const displayName = stringField(profile.document.displayName);
+    const picture = stringField(profile.document.picture);
     setSaved(profile);
-    setDraft({
-      displayName: stringField(profile.document.displayName),
-      bio: stringField(profile.document.bio),
-      picture: stringField(profile.document.picture),
-    });
+    setDraft({ displayName, bio: stringField(profile.document.bio), picture });
+    onLoad(Boolean(displayName.trim()), picture);
   }
 
   async function refresh() {
@@ -56,7 +54,6 @@ export default function Profile({ onLoad, onSave, hasInvite }: {
     try {
       const profile = await api<ProfileDocument>(profilePath);
       load(profile);
-      onLoad(Boolean(stringField(profile.document.displayName).trim()));
     } catch (failure) {
       setError((failure as Error).message);
     } finally {
@@ -75,7 +72,6 @@ export default function Profile({ onLoad, onSave, hasInvite }: {
     try {
       const document = { ...saved.document, ...draft, displayName: draft.displayName.trim() };
       load(await api<ProfileDocument>(profilePath, "PUT", { revision: saved.revision, document }));
-      onSave();
       setNotice("Profile saved.");
     } catch (failure) {
       setError((failure as Error).message);

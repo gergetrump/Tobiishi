@@ -331,3 +331,10 @@ Owner: Codex
 - Reused the prototype's design tokens and bundled fonts across account screens, workspace navigation, group cards, and the course materials explorer. Added a labeled sample course on the welcome screen that links to the standalone map.
 - Node 22 built all three entry points. A local static server returned HTTP 200 for each, and Git whitespace checks passed.
 - Open: visual and signed-in flow review in the PR preview.
+
+## 2026-11-29 — Move profile controls into the top bar
+
+Owner: Codex
+
+- Added top navigation for the study map and groups, a collapsible avatar menu, and a placeholder for the upcoming interactive map. The menu updates from the saved profile photo. Profile onboarding and pending invitations still determine where a member lands.
+- Node 22 frontend build and Git whitespace checks passed. Interactive map integration remains open.
