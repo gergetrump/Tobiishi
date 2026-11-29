@@ -2,7 +2,8 @@
  * State persists in localStorage (`tobiishi.map-mock.v1`) when available; `?mockReset=1` starts from the seed again. */
 import { fileError } from "../api/groupMaterials";
 import type { LevelStatus, MapInput, MapIsland, MapMember, MapTopic } from "./contract";
-import { NotImplementedInBackend, type GenerationJob, type MapApi, type MapProfile, type MaterialKind, type MaterialSummary, type StudyGroup } from "./api";
+import type { TopicLesson } from "../features/groups/GroupConfiguration";
+import { NotImplementedInBackend, PublicGroupsUnavailable, type GenerationJob, type MapApi, type MapProfile, type MaterialKind, type MaterialSummary, type PublicGroup, type StudyGroup } from "./api";
 
 type BaseStatus = Exclude<LevelStatus, "done">;
 type MockTopic = Omit<MapTopic, "status"> & { status: BaseStatus };
@@ -123,6 +124,40 @@ function seed(): MockState {
     jobs: {},
     profile: { revision: 1, document: { displayName: "Sam Fischer", picture: "" } },
     nextId: 1,
+  };
+}
+
+/** Public groups of the mock: a joined one, and some to join (one with a very long name and description, for layout checks). */
+function publicCatalog(): Array<{ island: MockIsland; description: string | null; members: number }> {
+  return [
+    { island: { id: "mock-algorithms", title: "Introduction to Algorithms", ownerId: "mock-user-lena", topics: [] },
+      description: "Weekly problem sessions for the algorithms lecture.", members: 4 },
+    { island: { id: "mock-physics", title: "Experimental Physics 2", ownerId: "mock-user-tom", topics: topics("phy", [
+      ["Electrostatics", "topic", "generated"], ["Magnetostatics", "topic", "generated"], ["Induction", "topic", "known"],
+      ["Maxwell's equations", "topic", "fogged"], ["Waves", "topic", "fogged"],
+    ]) }, description: "Lecture notes and exercise discussions for the second physics course.", members: 12 },
+    { island: { id: "mock-long", title: "Advanced Topics in Computational Statistics and Probabilistic Machine Learning (Winter Term, Master)",
+      ownerId: "mock-user-aylin", topics: topics("long", [["Sampling", "topic", "generated"], ["Variational inference", "topic", "fogged"]]) },
+      description: "A group for everybody working through the master level course on computational statistics, Monte Carlo methods, variational inference and probabilistic programming. We share summaries, meet on Thursdays in the library, and prepare for the oral exam together.".repeat(2),
+      members: 1043 },
+    { island: { id: "mock-empty", title: "Study skills", ownerId: "mock-user-jonas", topics: [] }, description: null, members: 2 },
+  ];
+}
+
+/** The mock's lesson for a topic, in the shape the real lesson reader renders (`topic.lesson` of the configuration). */
+function mockLesson(title: string): TopicLesson {
+  return {
+    summary: `A short, sourced walk through ${title}. This is sample content from the offline mock.`,
+    sections: [
+      { title: `What ${title} is about`, pages: "1-2", body: `First idea of ${title}. The mock has no source slides, so there is no source pane.`, takeaway: "Start from the definition." },
+      { title: "A worked example", pages: "3", body: "Apply the definition to one small case before generalising.", takeaway: "Examples first, then the rule." },
+    ],
+    check: { question: `State ${title} in one sentence.`, answer: "Any sentence that uses the definition." },
+    questions: [
+      { id: "q1", prompt: `Which statement fits ${title}?`, options: ["The first", "The second", "The third"], correctIndex: 1, explanation: "The second one follows from the definition." },
+      { id: "q2", prompt: "Examples help because they…", options: ["replace the definition", "make the rule concrete", "shorten the lecture"], correctIndex: 1, explanation: "They make the rule concrete." },
+      { id: "q3", prompt: "Pick the odd one out.", options: ["A", "B", "C"], correctIndex: 2, explanation: "C is the odd one." },
+    ],
   };
 }
 
@@ -348,6 +383,15 @@ export function createMockMapApi(options: MockMapApiOptions = {}): MapApi & { re
       return jobView(job);
     },
 
+    async getTopicLesson(islandId, topicId) {
+      await wait();
+      const found = island(islandId);
+      const topic = found.topics.find(item => item.id === topicId);
+      // Like the backend: only a topic with a lesson (here: generated) has one.
+      if (!topic || topic.status !== "generated") throw new Error("This topic has no lesson yet.");
+      return { groupName: found.title, topic: { id: topic.id, name: topic.title, lesson: mockLesson(topic.title) } };
+    },
+
     async markComplete(islandId, topicId) {
       await wait();
       if (!island(islandId).topics.some(item => item.id === topicId)) throw new Error("Topic not found.");
@@ -390,6 +434,28 @@ export function createMockMapApi(options: MockMapApiOptions = {}): MapApi & { re
       state.memberships.push({ islandId: created.id, memberId: state.me, topicId: null, completed: [] });
       emit();
       return toGroup(created);
+    },
+
+    async listPublicGroups(): Promise<PublicGroup[]> {
+      await wait(350);
+      if (new URLSearchParams(location.search).get("mockPublic") === "unavailable") throw new PublicGroupsUnavailable();
+      if (new URLSearchParams(location.search).get("mockPublic") === "error") throw new Error("The request failed. Please try again.");
+      if (new URLSearchParams(location.search).get("mockPublic") === "none") return [];
+      return publicCatalog().map(({ island: item, description, members }) => {
+        const joined = state.islands.some(owned => owned.id === item.id);
+        return { id: item.id, name: item.title, description, memberCount: members + (joined && item.id !== "mock-algorithms" ? 1 : 0), joined };
+      });
+    },
+
+    async joinPublicGroup(groupId) {
+      await wait();
+      const entry = publicCatalog().find(item => item.island.id === groupId);
+      if (!entry) throw new Error("Study group not found.");
+      if (!state.islands.some(owned => owned.id === groupId)) {
+        state.islands.push(seed().islands.find(item => item.id === groupId) ?? entry.island);
+        state.memberships.push({ islandId: groupId, memberId: state.me, topicId: null, completed: [] });
+      }
+      emit();
     },
 
     async acceptInvite(token) {

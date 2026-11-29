@@ -1,6 +1,7 @@
 /* Everything the map screens and panels read or change goes through `MapApi` (get one from `createMapApi()` in ./index).
  * Authentication stays in the app (Amplify); the real client only uses the authenticated `api()` helper. */
 import type { MaterialKind, UploadProgress } from "../api/groupMaterials";
+import type { Topic } from "../features/groups/GroupConfiguration";
 import type { MapInput } from "./contract";
 
 export type { MapInput, MapIsland, MapMember, MapTopic, LevelStatus } from "./contract";
@@ -39,6 +40,27 @@ export interface GenerationJob {
   error?: string;
 }
 
+/** A study group anyone signed in may join (`GET /api/groups/public`). */
+export interface PublicGroup {
+  id: string;
+  name: string;
+  description: string | null;
+  memberCount: number;
+  /** True when the signed-in user is already a member. */
+  joined: boolean;
+}
+
+/** The public-group endpoints are not deployed (404/501): show "no public groups available yet", not an error. */
+export class PublicGroupsUnavailable extends Error {
+  constructor() {
+    super("Public study groups are not available yet.");
+    this.name = "PublicGroupsUnavailable";
+  }
+}
+
+/** The lesson of one topic as the reader needs it: the group's name and the topic with its `lesson` object. */
+export interface TopicLessonData { groupName: string; topic: Topic }
+
 /** A capability the UI may offer but the backend does not provide yet. Render it as "not available yet". */
 export class NotImplementedInBackend extends Error {
   readonly feature: string;
@@ -74,6 +96,8 @@ export interface MapApi {
   /** Starts generating a topic's content. The real client rejects with `NotImplementedInBackend` for now. */
   requestGeneration(islandId: string, topicId: string): Promise<GenerationJob>;
   getGenerationJob(jobId: string): Promise<GenerationJob>;
+  /** Loads the topic with its lesson (from the group configuration). Rejects when the topic has no lesson. */
+  getTopicLesson(islandId: string, topicId: string): Promise<TopicLessonData>;
   /** Records the signed-in user's completion of a topic. */
   markComplete(islandId: string, topicId: string): Promise<void>;
 
@@ -84,6 +108,10 @@ export interface MapApi {
 
   listGroups(): Promise<StudyGroup[]>;
   createGroup(name: string): Promise<StudyGroup>;
+  /** Groups anyone may join. Rejects with `PublicGroupsUnavailable` when the backend does not have them yet. */
+  listPublicGroups(): Promise<PublicGroup[]>;
+  /** Joins a public group (204). Rejects when it is not joinable. Reload the map afterwards (subscribers are notified). */
+  joinPublicGroup(groupId: string): Promise<void>;
   /** Accepts an invite-link token (the `invite` value from the link's `#invite=` hash). */
   acceptInvite(token: string): Promise<StudyGroup>;
 }

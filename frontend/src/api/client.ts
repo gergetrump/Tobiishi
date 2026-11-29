@@ -1,5 +1,15 @@
 import { fetchAuthSession } from "aws-amplify/auth";
 
+/** A failed API call; `status` is the HTTP status so callers can tell "not there" (404/501) from other failures. */
+export class ApiError extends Error {
+  readonly status: number;
+  constructor(message: string, status: number) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+  }
+}
+
 const THROTTLED = new Set([429, 502, 503, 504]);
 const RETRY_DELAYS_MS = [400, 1000, 2200];
 
@@ -32,9 +42,9 @@ export async function api<T>(path: string, method = "GET", body?: unknown, token
   if (!response.ok) {
     const problem = await response.json().catch(() => null);
     const message = typeof problem?.detail === "string" ? problem.detail : null;
-    throw new Error(message ?? (
+    throw new ApiError(message ?? (
       response.status === 401 ? "Sign in again to continue." : "The request failed. Please try again."
-    ));
+    ), response.status);
   }
   if (response.status === 204) return undefined as T;
   return response.json() as Promise<T>;
