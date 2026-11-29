@@ -17,7 +17,7 @@ One study-group member uploads a lecture PDF. The system extracts its content, p
 | Processing handoff | Finalized uploads record a queued job in PostgreSQL. S3 invokes the existing testing worker Lambda on object creation or copy. The worker routes lecture, exercise and exam notifications to placeholders. It does not claim jobs or extract content. |
 | Deployment | The testing frontend is served by CloudFront and private S3. Its FastAPI backend runs on Lambda and HTTP API Gateway with private RDS PostgreSQL and CloudWatch logs. At this review, testing branch `9c0ab13` was current and the API reported backend revision `d1dfc44` and healthy readiness. |
 
-Same-repository PRs now receive isolated full-stack previews. The production backend and merge-to-live release workflow are in review; the production frontend currently has no working `/api/*` route. Do not count the production app as deployed until a merged `main` run verifies the API, migration, and site together.
+Same-repository PRs run CI without deployment. The production backend and merge-to-live release workflow are running their first release; do not count the production app as deployed until the `main` run verifies the API, migration, and site together. Previously created previews are cleaned up when their PRs close.
 
 [Testing site](https://d2trqxtvcco5u3.cloudfront.net/) · [Backend runbook](backend/README.md) · [Verified 50 MiB deployment](https://github.com/gergetrump/Tobiishi/actions/runs/46176713819)
 

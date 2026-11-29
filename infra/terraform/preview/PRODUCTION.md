@@ -1,5 +1,7 @@
 # Production deployment
 
+Feature PRs run CI without deploying a preview. Merging to `main` triggers the release below.
+
 The [production workflow](../../../.github/workflows/deploy-production.yml) runs on every push to `main`. It checks the backend and frontend, then applies a dedicated backend stack in AWS account `216740421823`, region `eu-west-1`, from `production/backend.tfstate` in the versioned state bucket `team15-tobiishi-preview-state-216740421823`. This stack has its own VPC, private PostgreSQL database, Lambda API and worker, API Gateway, and material bucket. It shares the existing Cognito pool and production app client. The database has deletion protection and the material bucket does not allow force deletion.
 
 After migration and direct API health/readiness checks, the workflow adds `/api/*` to the existing production CloudFront distribution. It verifies both API endpoints through the public production URL before publishing the frontend. It then uses the existing production frontend role to upload the site. A failed backend, migration, or public API check stops the release before new frontend files are published. The current production URL is [the live site](https://d3w0khtymfj2ih.cloudfront.net/).
