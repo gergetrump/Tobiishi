@@ -3,12 +3,13 @@ from secrets import token_urlsafe
 from typing import Annotated
 from uuid import UUID, uuid4
 
-from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, Field, StringConstraints, field_validator
 
 from app.auth import access_claims, identity_claims
 from app.db import connect
+from app.lesson_import import MAX_BODY_BYTES, LessonRejected, parse_lesson
 
 router = APIRouter(prefix="/api/groups")
 invite_router = APIRouter(prefix="/api/invites")
@@ -269,6 +270,59 @@ def lock_group_as_owner(conn, group_id: UUID, sub: str, action: str):
     require_member(conn, group_id, sub)
     if group["owner_sub"] != sub:
         raise HTTPException(status_code=403, detail=f"Only the owner can {action}.")
+
+
+async def lesson_body(request: Request) -> bytes:
+    """Read the raw body with a hard cap so an oversized upload is rejected before parsing."""
+    if int(request.headers.get("content-length") or 0) > MAX_BODY_BYTES:
+        raise HTTPException(status_code=422, detail=[f"Lesson is larger than {MAX_BODY_BYTES // 1024} KB."])
+    body = bytearray()
+    async for chunk in request.stream():
+        body += chunk
+        if len(body) > MAX_BODY_BYTES:
+            raise HTTPException(status_code=422, detail=[f"Lesson is larger than {MAX_BODY_BYTES // 1024} KB."])
+    return bytes(body)
+
+
+def lock_topics_as_owner(conn, group_id: UUID, sub: str, topic_id: UUID) -> list:
+    lock_group_as_owner(conn, group_id, sub, "change a lesson")
+    topics = conn.execute("SELECT topics FROM study_groups WHERE id = %s", (group_id,)).fetchone()["topics"]
+    if not any(topic["id"] == str(topic_id) for topic in topics):
+        raise HTTPException(status_code=404, detail="Topic not found.")
+    return topics
+
+
+def store_lesson(conn, group_id: UUID, topics: list, topic_id: UUID, lesson: dict | None):
+    # Deliberately no configuration_revision bump: the lesson is content, not configuration, so an
+    # open configuration form (which carries the old revision) can still save and keeps the lesson.
+    updated = []
+    for topic in topics:
+        if topic["id"] == str(topic_id):
+            topic = {k: v for k, v in topic.items() if k != "lesson"}
+            if lesson is not None:
+                topic["lesson"] = lesson
+        updated.append(topic)
+    conn.execute("UPDATE study_groups SET topics = %s WHERE id = %s", (Jsonb(updated), group_id))
+
+
+@router.put("/{group_id}/topics/{topic_id}/lesson", status_code=204)
+def put_lesson(group_id: UUID, topic_id: UUID, raw: Annotated[bytes, Depends(lesson_body)], claims: Identity):
+    with connect() as conn:
+        topics = lock_topics_as_owner(conn, group_id, claims["sub"], topic_id)
+        try:
+            lesson = parse_lesson(raw)
+        except LessonRejected as exc:
+            raise HTTPException(status_code=422, detail=exc.problems) from None
+        store_lesson(conn, group_id, topics, topic_id, lesson)
+    return Response(status_code=204)
+
+
+@router.delete("/{group_id}/topics/{topic_id}/lesson", status_code=204)
+def delete_lesson(group_id: UUID, topic_id: UUID, claims: Identity):
+    with connect() as conn:
+        topics = lock_topics_as_owner(conn, group_id, claims["sub"], topic_id)
+        store_lesson(conn, group_id, topics, topic_id, None)
+    return Response(status_code=204)
 
 
 @router.delete("/{group_id}", status_code=204)
