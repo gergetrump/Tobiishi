@@ -37,6 +37,15 @@ To test invitations with two accounts:
 2. Open the link in a private browser window. Sign in or create an account. For an email-targeted invite, verify the invited address. The app joins the group automatically after sign-in and profile completion. If a name is missing, enter it and choose **Save and join study group**.
 3. Expand **Members** under the group on either account. Expect to see the other account's saved display name and profile picture. Use **Refresh members** after changing a profile or membership.
 
-Choose **Study groups** to switch away from your profile. Owners can open **Configure group**, update the name and description, and add, rename, or remove course topics. Members use **Group details** to read the saved configuration.
+## Island demo on testing
 
-Open a study group's **Materials** view to see its configured course topics and files. Choose **Lecture**, **Exercises and solutions**, or **Exam**, then upload a PDF up to 50 MiB. The form shows transfer progress and a separate verification step. It reports the size limit as soon as an oversized file is selected. Another member can use **Refresh files** and download it. The uploader can delete the file from the explorer.
+1. Sign in on the [testing site](https://d2trqxtvcco5u3.cloudfront.net/) and finish your profile. Create a study group or join one using an invitation code or link.
+2. Open the group's island. As the owner, use the **cog** to add a few course topics. The map shows one hex tile per topic, with a path in the saved order.
+3. Open a topic and select **Mark complete**. Your avatar moves to that topic. Select an avatar to see a badge slot for every topic, including unearned ones. For a two-person demo, invite a second account from **Group details**, mark topics complete on that account, then reopen the island from the first account.
+4. Use the **chest** to inspect files and the **+** control to upload a PDF up to 50 MiB. Uploads show transfer progress and a verification step. Other members can download files, and the uploader can delete them.
+
+The topic screen uses placeholder content and records manual completion. The map and badges use real study group data. Press **Esc** to dismiss an overlay.
+
+## Study prototype
+
+`/prototype.html` and `/prototype-lesson.html` are standalone pages with dummy data behind an API adapter, for designing the course map and lesson view independently of the backend. See [src/prototype/README.md](src/prototype/README.md).

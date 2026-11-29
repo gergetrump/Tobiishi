@@ -2,8 +2,14 @@ import { useState } from "react";
 import { api } from "../../api/client";
 import placeholder from "../../assets/default-avatar.png";
 
-type Member = { id: string; display_name: string | null; picture: string | null; is_owner: boolean };
-type MemberPage = { members: Member[]; next_cursor: string | null };
+export type Member = {
+  id: string;
+  display_name: string | null;
+  picture: string | null;
+  is_owner: boolean;
+  last_topic_id?: string | null;
+};
+export type MemberPage = { members: Member[]; next_cursor: string | null };
 
 export default function GroupMembers({ groupId, subject }: { groupId: string; subject: string }) {
   const [page, setPage] = useState<MemberPage>();

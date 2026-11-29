@@ -1,0 +1,90 @@
+/* revisions, tutor threads, ask button */
+/* ===== Revisions & tutor ===== */
+.revpager{display:flex;align-items:center;gap:2px;font-family:var(--f-mono);font-size:11.5px;color:var(--ink-3)}
+.revpager .rv-l{margin-right:6px}
+.revpager button{height:26px;min-width:26px;padding:0 6px;border-radius:6px;display:inline-grid;place-items:center;line-height:1;transition:background-color var(--d-color) var(--ease),color var(--d-color) var(--ease)}
+.revpager button:hover{background:var(--paper-2);color:var(--ink)}
+.revpager button[aria-current="true"]{color:var(--accent);font-weight:500;background:var(--accent-soft)}
+.revpager .dotsep{color:var(--ink-4)}
+.revpager svg{width:13px;height:13px;stroke:currentColor;fill:none;stroke-width:1.8}
+.flip-old{position:absolute;pointer-events:none;margin:0}
+mark.chg{color:inherit;background-color:color-mix(in oklab,var(--accent) 14%,transparent);border-radius:3px;padding:0 .08em;-webkit-box-decoration-break:clone;box-decoration-break:clone;animation:chg 240ms var(--ease) 1 both}
+@keyframes chg{from{background-color:transparent}}
+.sweep{position:relative}
+.sweep::before{content:"";position:absolute;inset:-4px -8px;border-radius:10px;pointer-events:none;background:linear-gradient(90deg,transparent,color-mix(in oklab,var(--accent) 18%,transparent) 45%,transparent);transform:translateX(-30%);opacity:0;animation:sweep 440ms var(--ease) 1}
+@keyframes sweep{0%{opacity:0;transform:translateX(-30%)}30%{opacity:1}100%{opacity:0;transform:translateX(30%)}}
+.xtra{margin:var(--s-3) 0 0;border-left:2px solid var(--accent);padding-left:var(--s-4)}
+.xtra-t{display:inline-flex;align-items:center;gap:6px;font-family:var(--f-mono);font-size:var(--fs-ui);color:var(--accent);height:26px}
+.xtra-t svg{width:13px;height:13px;stroke:currentColor;fill:none;stroke-width:1.8;transition:transform var(--d-ui) var(--ease)}
+.xtra-t[aria-expanded="true"] svg{transform:rotate(90deg)}
+.xtra-b{display:grid;grid-template-rows:0fr;transition:grid-template-rows var(--d-open) var(--ease)}
+.xtra-t[aria-expanded="true"] + .xtra-b{grid-template-rows:1fr}
+.xtra-b > div{min-height:0;overflow:hidden}
+.xtra-b p{margin:4px 0 0}
+.askbtn{position:fixed;z-index:65;display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 12px;border-radius:var(--r-chip);white-space:nowrap;background:var(--ink);color:var(--paper);font-family:var(--f-mono);font-size:12px;line-height:1;box-shadow:var(--shadow);opacity:0;transform:translateY(4px);pointer-events:none;transition:opacity var(--d-ui) var(--ease),transform var(--d-ui) var(--ease)}
+.askbtn.show{opacity:1;transform:none;pointer-events:auto}
+.askbtn svg{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:1.8}
+.thread{border-radius:var(--r-card);background:var(--paper-3);border:1px solid var(--rule);padding:var(--s-3);font-size:15.5px;line-height:1.5;color:var(--ink);animation:thin var(--d-open) var(--ease) 1}
+@keyframes thin{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.th-head{display:flex;align-items:center;gap:6px;margin-bottom:6px}
+.th-head .th-l{font-family:var(--f-mono);font-size:11.5px;color:var(--accent);flex:1}
+.th-quote{margin:0 0 8px;padding:2px 0 2px 10px;border-left:2px solid var(--rule);color:var(--ink-3);font-style:italic;font-size:14.5px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.th-msgs{list-style:none;margin:0;padding:0 2px 0 0;display:grid;gap:8px;max-height:min(420px,60vh);overflow-y:auto;overscroll-behavior:contain}
+.msg{position:relative;padding:8px 10px;border-radius:10px;min-width:0;overflow-wrap:anywhere}
+.msg .m-b,.th-quote{overflow-wrap:anywhere;word-break:break-word}
+.m-hint{display:block;margin-top:6px;font-family:var(--f-mono);font-size:10.5px;line-height:1.4;color:var(--ink-3)}
+.m-apply-row{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.msg.me{background:var(--paper-2);margin-left:18px}
+.msg.tutor{background:transparent;border:1px solid var(--rule-2)}
+.msg .m-k{display:block;font-family:var(--f-mono);font-size:10.5px;color:var(--ink-3);margin-bottom:2px}
+.msg .m-cost{display:block;margin-top:6px;font-family:var(--f-mono);font-size:11px;color:var(--ink-3)}
+.msg .m-act{display:flex;flex-wrap:wrap;gap:2px;margin-top:4px}
+.msg .m-act button{height:24px;padding:0 6px;border-radius:6px;display:inline-flex;align-items:center;gap:4px;font-family:var(--f-mono);font-size:10.5px;line-height:1;color:var(--ink-3);white-space:nowrap;transition:background-color var(--d-color) var(--ease),color var(--d-color) var(--ease)}
+.msg .m-act button:hover{background:var(--paper-2);color:var(--ink)}
+.msg .m-act svg{width:12px;height:12px;stroke:currentColor;fill:none;stroke-width:1.8}
+.msg .m-edit{width:100%;min-height:40px;max-height:160px;overflow-y:auto;resize:none;padding:6px 8px;border-radius:var(--r-ctl);border:1px solid var(--accent);background:var(--paper);font-size:15px;line-height:1.45}
+.th-hidden{font-family:var(--f-mono);font-size:11px;color:var(--ink-3);text-align:center}
+.composer{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;align-items:end;margin-top:8px}
+.composer textarea{min-height:38px;max-height:160px;overflow-y:auto;resize:none;padding:8px 10px;border-radius:var(--r-ctl);border:1px solid var(--rule);background:var(--paper);font-size:15.5px;line-height:1.4}
+.composer textarea:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.composer .btn{height:38px}
+.th-tips{margin:6px 0 0;font-family:var(--f-mono);font-size:10.5px;color:var(--ink-4)}
+.typing{font-family:var(--f-mono);font-size:11px;color:var(--ink-3)}
+.th-chip{align-self:flex-start}
+.ibtn{width:26px;height:26px;display:inline-grid;place-items:center;border-radius:6px;color:var(--ink-3);transition:background-color var(--d-color) var(--ease)}
+.ibtn:hover{background:var(--paper-2);color:var(--ink)}
+.ibtn svg{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:1.8}
+
+/* ===== real tutor: streaming, tool lines, limits ===== */
+.msg.sys{padding:4px 10px;font-family:var(--f-mono);font-size:11px;line-height:1.45;color:var(--ink-3);background:transparent}
+.msg.sys.warn{color:var(--help)}
+.msg.tool{padding:2px 10px;font-family:var(--f-mono);font-size:10.5px;line-height:1.4;color:var(--ink-4)}
+.msg.tutor.streaming .m-b::after{content:"";display:inline-block;width:.5em;height:1em;margin-left:2px;vertical-align:-.12em;background:var(--accent);opacity:.5;animation:caret 1s steps(2) infinite}
+@keyframes caret{50%{opacity:0}}
+@media (prefers-reduced-motion: reduce){.msg.tutor.streaming .m-b::after{animation:none}}
+.msg .m-b p{margin:0 0 6px}
+.msg .m-b p:last-child{margin-bottom:0}
+.msg .m-b pre{white-space:pre-wrap;font-family:var(--f-mono);font-size:12.5px;background:var(--paper-2);padding:6px 8px;border-radius:6px;overflow-x:auto}
+.msg .m-b code{font-family:var(--f-mono);font-size:.88em}
+.msg .m-b img{max-width:100%;border-radius:6px}
+.msg .m-b ul,.msg .m-b ol{margin:4px 0;padding-left:1.3em}
+.th-state{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:6px;font-family:var(--f-mono);font-size:11px;color:var(--ink-3)}
+.th-state .dotst{width:7px;height:7px;border-radius:50%;background:var(--ink-4)}
+.th-state[data-st="running"] .dotst{background:var(--accent)}
+.th-state[data-st="queued"] .dotst{background:var(--help)}
+.th-state[data-st="failed"] .dotst{background:var(--bad)}
+.th-limit{margin-top:6px;padding:6px 8px;border-radius:var(--r-ctl);background:var(--help-soft);font-size:13.5px;line-height:1.4;color:var(--ink)}
+.th-kinds{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+.th-kinds button{height:24px;padding:0 8px;border-radius:6px;border:1px solid var(--rule);font-family:var(--f-mono);font-size:10.5px;line-height:1;color:var(--ink-3);white-space:nowrap;transition:border-color var(--d-color) var(--ease),color var(--d-color) var(--ease)}
+.th-kinds button:hover{border-color:var(--accent);color:var(--accent)}
+.th-kinds button[aria-pressed="true"]{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
+
+/* ===== tutor anywhere: floating composer for spots with no margin; persistent mark pins ===== */
+.th-float{position:fixed;z-index:66;right:16px;bottom:16px;width:min(380px,calc(100vw - 32px));max-height:min(70vh,560px);display:flex;flex-direction:column}
+.th-float:empty{display:none}
+.th-float > .thread{box-shadow:var(--shadow);max-height:inherit;overflow:hidden;display:flex;flex-direction:column}
+.th-float > .thread .th-msgs{max-height:none;flex:1 1 auto;min-height:40px}
+.th-float > .thread > *{flex-shrink:0}
+.th-float > .thread > .th-msgs{flex-shrink:1}
+.mark-pin{display:inline-block;width:8px;height:8px;margin:0 0 0 5px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 2px color-mix(in oklab,var(--accent) 25%,transparent);vertical-align:.15em;cursor:pointer;flex:none}
+.mark-pin:hover,.mark-pin:focus-visible{box-shadow:0 0 0 4px color-mix(in oklab,var(--accent) 30%,transparent);outline:none}

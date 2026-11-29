@@ -261,6 +261,8 @@ locals {
     "GET /api/groups/{group_id}/configuration",
     "PUT /api/groups/{group_id}/configuration",
     "GET /api/groups/{group_id}/members",
+    "GET /api/groups/{group_id}/members/{user_sub}/progress",
+    "PUT /api/groups/{group_id}/topics/{topic_id}/completion",
     "POST /api/invites/accept",
     "POST /api/groups",
     "POST /api/groups/{group_id}/invites",

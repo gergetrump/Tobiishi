@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { api } from "../../api/client";
 
 type Topic = { id: string; name: string };
-type Configuration = { name: string; description: string; topics: Topic[]; revision: number };
+export type Configuration = { name: string; description: string; topics: Topic[]; revision: number };
 
 export default function GroupConfiguration({ groupId, canEdit, onSave }: {
   groupId: string;

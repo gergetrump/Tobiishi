@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 900" role="img" aria-label="The loop invariant">
+<rect width="1200" height="900" fill="#fbfcfa"/><rect x="0" y="0" width="1200" height="14" fill="#1d4e89"/>
+<text x="60" y="110" font-family="Georgia,serif" font-size="54" fill="#1a1e23">The loop invariant</text>
+<text x="60" y="852" font-family="monospace" font-size="24" fill="#6f7680">Sample slide (placeholder artwork)</text>
+<rect x="110" y="380" width="120" height="120" rx="10" fill="#ecefea" stroke="#1d4e89" stroke-width="1.5"/>
+<text x="170" y="458" text-anchor="middle" font-family="monospace" font-size="44" fill="#1a1e23">2</text>
+<rect x="240" y="380" width="120" height="120" rx="10" fill="#ecefea" stroke="#1d4e89" stroke-width="1.5"/>
+<text x="300" y="458" text-anchor="middle" font-family="monospace" font-size="44" fill="#1a1e23">4</text>
+<rect x="370" y="380" width="120" height="120" rx="10" fill="#e2e9f2" stroke="#1d4e89" stroke-width="4"/>
+<text x="430" y="458" text-anchor="middle" font-family="monospace" font-size="44" fill="#1a1e23">7</text>
+<rect x="500" y="380" width="120" height="120" rx="10" fill="#e2e9f2" stroke="#1d4e89" stroke-width="4"/>
+<text x="560" y="458" text-anchor="middle" font-family="monospace" font-size="44" fill="#1a1e23">9</text>
+<rect x="630" y="380" width="120" height="120" rx="10" fill="#e2e9f2" stroke="#1d4e89" stroke-width="4"/>
+<text x="690" y="458" text-anchor="middle" font-family="monospace" font-size="44" fill="#1a1e23">12</text>
+<rect x="760" y="380" width="120" height="120" rx="10" fill="#ecefea" stroke="#1d4e89" stroke-width="1.5"/>
+<text x="820" y="458" text-anchor="middle" font-family="monospace" font-size="44" fill="#1a1e23">15</text>
+<rect x="890" y="380" width="120" height="120" rx="10" fill="#ecefea" stroke="#1d4e89" stroke-width="1.5"/>
+<text x="950" y="458" text-anchor="middle" font-family="monospace" font-size="44" fill="#1a1e23">18</text>
+<rect x="1020" y="380" width="120" height="120" rx="10" fill="#ecefea" stroke="#1d4e89" stroke-width="1.5"/>
+<text x="1080" y="458" text-anchor="middle" font-family="monospace" font-size="44" fill="#1a1e23">21</text></svg>

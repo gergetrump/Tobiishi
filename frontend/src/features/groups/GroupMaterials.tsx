@@ -51,7 +51,7 @@ function uploadToS3(ticket: SignedUpload, file: File, progress: (state: UploadPr
   });
 }
 
-export default function GroupMaterials({ groupId }: { groupId: string }) {
+export default function GroupMaterials({ groupId, section }: { groupId: string; section: "files" | "upload" }) {
   const path = `/groups/${groupId}/materials`;
   const [topics, setTopics] = useState<Topic[]>();
   const [files, setFiles] = useState<Material[]>();
@@ -86,7 +86,9 @@ export default function GroupMaterials({ groupId }: { groupId: string }) {
     }
   }
 
-  useEffect(() => { void run(refresh); }, [groupId]);
+  useEffect(() => {
+    if (section === "files") void run(refresh);
+  }, [groupId, section]);
 
   function upload(event: FormEvent) {
     event.preventDefault();
@@ -109,7 +111,6 @@ export default function GroupMaterials({ groupId }: { groupId: string }) {
         setFile(undefined);
         uploadKey.current = "";
         if (fileInput.current) fileInput.current.value = "";
-        await refresh();
         setNotice("File uploaded.");
       } finally {
         setProgress(undefined);
@@ -118,64 +119,75 @@ export default function GroupMaterials({ groupId }: { groupId: string }) {
   }
 
   return (
-    <section aria-labelledby="materials-title">
-      <h3 id="materials-title">Course topics</h3>
-      {topics?.length ? <ol>{topics.map(topic => <li key={topic.id}>{topic.name}</li>)}</ol>
-        : topics && <p>No topics configured yet.</p>}
-      <h3>Upload a file</h3>
-      <form className="auth-form" onSubmit={upload}>
-        <label>Material type
-          <select value={kind} disabled={busy} onChange={event => {
-            setKind(event.target.value as Kind);
-            uploadKey.current = "";
-          }}>
-            {Object.entries(categories).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-          </select>
-        </label>
-        <label>PDF (up to 50 MiB)
-          <input type="file" ref={fileInput} accept="application/pdf,.pdf" required disabled={busy}
-            onChange={event => {
-              const selected = event.target.files?.[0];
-              const problem = selected ? fileError(selected) : "";
-              setError(problem);
-              setNotice("");
-              setFile(problem ? undefined : selected);
-              uploadKey.current = "";
-            }} />
-        </label>
-        <button disabled={busy || !file}>{progress ? "Upload in progress" : "Upload file"}</button>
-        {progress && (
-          <div role="status">
-            <div>{progress.label}{progress.percent !== undefined ? ` ${progress.percent}%` : ""}</div>
-            {progress.percent !== undefined && <progress aria-label="Upload progress" max={100} value={progress.percent} />}
-          </div>
-        )}
-      </form>
-      <h3>File explorer</h3>
-      <button type="button" disabled={busy} onClick={() => void run(refresh)}>Refresh files</button>
-      {files?.length ? (
-        <ul>
-          {files.map(item => (
-            <li key={item.id}>
-              <strong>{item.filename}</strong> · {categories[item.kind]} · {item.status}
-              <div className="auth-actions">
-                <button type="button" disabled={busy} onClick={() => void run(async () => {
-                  const result = await api<{ download_url: string }>(`${path}/${item.id}`);
-                  location.assign(result.download_url);
-                })}>Download</button>
-                {item.can_delete && <button type="button" disabled={busy} onClick={() => {
-                  if (!window.confirm(`Delete ${item.filename} from this study group?`)) return;
-                  void run(async () => {
-                    await api(`${path}/${item.id}`, "DELETE");
-                    setFiles(previous => previous?.filter(file => file.id !== item.id));
-                    setNotice("File deleted.");
-                  });
-                }}>Delete</button>}
+    <section className="materials-workspace" aria-labelledby="materials-title">
+      {section === "upload" ? (
+        <>
+          <h3 id="materials-title">Upload a file</h3>
+          <form className="auth-form" onSubmit={upload}>
+            <label>Material type
+              <select value={kind} disabled={busy} onChange={event => {
+                setKind(event.target.value as Kind);
+                uploadKey.current = "";
+              }}>
+                {Object.entries(categories).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+              </select>
+            </label>
+            <label>PDF (up to 50 MiB)
+              <input type="file" ref={fileInput} accept="application/pdf,.pdf" required disabled={busy}
+                onChange={event => {
+                  const selected = event.target.files?.[0];
+                  const problem = selected ? fileError(selected) : "";
+                  setError(problem);
+                  setNotice("");
+                  setFile(problem ? undefined : selected);
+                  uploadKey.current = "";
+                }} />
+            </label>
+            <button disabled={busy || !file}>{progress ? "Upload in progress" : "Upload file"}</button>
+            {progress && (
+              <div role="status">
+                <div>{progress.label}{progress.percent !== undefined ? ` ${progress.percent}%` : ""}</div>
+                {progress.percent !== undefined && <progress aria-label="Upload progress" max={100} value={progress.percent} />}
               </div>
-            </li>
-          ))}
-        </ul>
-      ) : files && <p>No files yet.</p>}
+            )}
+          </form>
+        </>
+      ) : (
+        <>
+          <h3 id="materials-title">File storage</h3>
+          <button type="button" disabled={busy} onClick={() => void run(refresh)}>Refresh files</button>
+          {files?.length ? (
+            <ul className="file-list">
+              {files.map(item => (
+                <li key={item.id}>
+                  <div className="file-heading">
+                    <strong>{item.filename}</strong>
+                    <span className="status-chip">{categories[item.kind]}</span>
+                    <span className="status-chip">{item.status}</span>
+                  </div>
+                  <div className="auth-actions">
+                    <button type="button" disabled={busy} onClick={() => void run(async () => {
+                      const result = await api<{ download_url: string }>(`${path}/${item.id}`);
+                      location.assign(result.download_url);
+                    })}>Download</button>
+                    {item.can_delete && <button type="button" disabled={busy} onClick={() => {
+                      if (!window.confirm(`Delete ${item.filename} from this study group?`)) return;
+                      void run(async () => {
+                        await api(`${path}/${item.id}`, "DELETE");
+                        setFiles(previous => previous?.filter(file => file.id !== item.id));
+                        setNotice("File deleted.");
+                      });
+                    }}>Delete</button>}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          ) : files && <p>No files yet.</p>}
+          <h3>Course topics</h3>
+          {topics?.length ? <ol className="topic-list">{topics.map(topic => <li key={topic.id}>{topic.name}</li>)}</ol>
+            : topics && <p>No topics configured yet.</p>}
+        </>
+      )}
       {busy && !progress && <p role="status">Working…</p>}
       {error && <p role="alert">{error}</p>}
       {notice && <p role="status">{notice}</p>}

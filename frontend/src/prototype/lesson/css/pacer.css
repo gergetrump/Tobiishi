@@ -1,0 +1,48 @@
+/* pacer line + pace popover */
+/* ===== Pacer ===== */
+.pacer{grid-column:1;grid-row:1;position:relative;--pc:var(--pace-even)}
+.pacer.m-ahead{--pc:var(--pace-cool)}
+.pacer.m-ontime{--pc:var(--pace-even)}
+.pacer.m-behind{--pc:var(--pace-warm)}
+.pacer.m-far{--pc:var(--pace-hot)}
+.pacer.m-paused{--pc:var(--pace-off)}
+.p-track,.p-fill,.p-gap{position:absolute;left:50%;width:2px;margin-left:-1px;top:0;border-radius:2px}
+.p-track{bottom:0;background:var(--rule-2)}
+.p-fill{height:1px;transform-origin:0 0;background:var(--pc);opacity:.55;transition:transform 300ms var(--ease),background-color 240ms var(--ease)}
+.p-gap{height:0;background:var(--pc);opacity:0;transition:transform 300ms var(--ease),opacity 240ms var(--ease),background-color 240ms var(--ease)}
+/* calm guide: one thin solid line in the pace colour, the gap to the plan marker a plain thin line in the same
+   hue at ~35%, round head in every state. Ahead vs behind differ by colour + the words in the top bar / popover. */
+.pacer.m-behind .p-gap,.pacer.m-far .p-gap,.pacer.m-ahead .p-gap,.pacer.m-ontime .p-gap{opacity:.35}
+.p-ghost[data-off="up"]::before,.p-ghost[data-off="down"]::before{content:"";position:absolute;left:2px;border:5px solid transparent}
+.p-ghost[data-off="up"]::before{top:-13px;border-bottom:7px solid var(--ink-3)}
+.p-ghost[data-off="down"]::before{top:3px;border-top:7px solid var(--ink-3)}
+.p-lab{position:absolute;left:calc(50% + 12px);top:-11px;padding:2px 8px;border-radius:6px;background:var(--paper-3);box-shadow:var(--shadow);font-family:var(--f-mono);font-size:11px;line-height:18px;color:var(--pc);white-space:nowrap;opacity:0;pointer-events:none;z-index:8;transition:opacity var(--d-ui) var(--ease),transform 300ms var(--ease)}
+.p-lab.show{opacity:1}
+.p-head{position:absolute;left:50%;top:0;width:11px;height:11px;margin:-5.5px 0 0 -5.5px;border-radius:50%;background:var(--pc);box-shadow:0 0 0 4px color-mix(in oklab,var(--pc) 22%,transparent);transition:transform 300ms var(--ease),background-color 240ms var(--ease)}
+.p-head svg{position:absolute;inset:2px;width:7px;height:7px;fill:var(--paper);opacity:0}
+.pacer.m-paused .p-head svg{opacity:1}
+.pacer.m-paused .p-head{width:13px;height:13px;margin:-6.5px 0 0 -6.5px;box-shadow:0 0 0 3px var(--paper)}
+.pacer.m-paused .p-head svg{inset:3px}
+.p-ghost{position:absolute;left:50%;top:0;width:14px;height:2px;margin:-1px 0 0 -7px;border-radius:2px;background:var(--ink-3);opacity:.6;transition:transform 300ms var(--ease)}
+.p-ghost::after{content:"";position:absolute;left:3px;top:-3px;width:8px;height:8px;border:1.5px solid var(--ink-3);border-radius:50%;background:var(--paper);opacity:0}
+.p-hit{position:absolute;left:50%;top:0;bottom:0;width:30px;margin-left:-15px;border-radius:6px}
+.p-hit:focus-visible{outline-offset:-2px}
+.pop{position:fixed;z-index:62;width:min(320px,calc(100vw - 24px));padding:var(--s-4);border-radius:var(--r-card);background:var(--paper-3);box-shadow:var(--shadow);font-size:15px;line-height:1.45;color:var(--ink-2);opacity:0;pointer-events:none;transform:translateY(4px);transition:opacity var(--d-ui) var(--ease),transform var(--d-ui) var(--ease)}
+.pop.show{opacity:1;pointer-events:auto;transform:none}
+.pop h5{margin:0 0 2px;font-size:17px;font-weight:500;color:var(--ink)}
+.pop .pp-sub{font-family:var(--f-mono);font-size:11.5px;color:var(--ink-3);margin-bottom:var(--s-3)}
+.pop table{width:100%;border-collapse:collapse;font-family:var(--f-mono);font-size:11.5px;font-variant-numeric:tabular-nums}
+.pop td,.pop th{padding:3px 0;text-align:right;border-bottom:1px solid var(--rule-2);font-weight:400}
+.pop td:first-child,.pop th:first-child{text-align:left;font-family:var(--f-text);font-size:14px;max-width:150px}
+.pop th{color:var(--ink-3)}
+.pop .pp-row{display:flex;justify-content:space-between;gap:var(--s-3);font-family:var(--f-mono);font-size:11.5px;margin-top:6px}
+.gapword{color:var(--pc)}
+/* compact label in the gutter, centred above the head; never reaches the prose column */
+.p-lab{left:50%;top:-30px;padding:0 5px;transform-origin:50% 100%;margin-left:0;translate:-50% 0;font-size:10.5px;line-height:17px;max-width:calc(var(--gutter) - 6px);overflow:hidden;text-overflow:clip}
+.p-ghost{cursor:pointer}
+.p-ghost::before{pointer-events:none}
+.p-ghost:hover{opacity:1}
+.pop .pp-tbl{max-height:min(46vh,360px);overflow-y:auto;scrollbar-gutter:stable;overscroll-behavior:contain}
+/* where the learner is looking right now: a faint ring on the line (a glance shows here but earns no credit) */
+.p-look{position:absolute;left:50%;top:0;width:9px;height:9px;margin:-4.5px 0 0 -4.5px;border-radius:50%;border:1.5px solid var(--ink-4);background:var(--paper);opacity:.8;transition:transform 200ms var(--ease);pointer-events:none}
+.pacer.m-behind .p-fill,.pacer.m-far .p-fill{opacity:.45}

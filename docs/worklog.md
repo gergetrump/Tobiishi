@@ -305,3 +305,110 @@ Owner: Codex
 - Files: `frontend/MAP_GENERATION_NOTES.md`, `docs/worklog.md`.
 - Checks: reviewed the map notes diff and ran `git diff --check`.
 - Open: none for this documentation merge.
+## 2026-11-28 — Standalone study frontend prototype
+
+Owner: Claude
+
+- Added two standalone pages, `frontend/prototype.html` (course map) and `frontend/prototype-lesson.html` (lesson view), registered as Vite build inputs. The login app is unchanged.
+- Added a typed `StudyApi` adapter with a mock implementation (original dummy island and lessons, learner state in `localStorage`, a canned streaming tutor) so the frontend can be iterated on while the backend is extended. See `frontend/src/prototype/README.md` for the contract and how to swap in real endpoints.
+- Lesson view: outline sidebar, pacer and clock, question sets (multiple choice, predict, numeric, table, reveal, own questions) that withhold hints and solutions until an attempt, margin tutor threads with pinned answers, and a slide peek. Tutor edits to lesson material and a PDF viewer are not included.
+- Files: `frontend/prototype*.html`, `frontend/public/prototype/`, `frontend/src/prototype/`, `frontend/vite.config.ts`, `frontend/README.md`.
+- Checks: `npm run build` succeeds. Manually checked in a browser: map renders with progress, map to lesson navigation, KaTeX rendering, answering questions with wrong-answer feedback, persistence across reload, tutor streaming, slide dialog, peek drawer, clock, and a 390px-wide viewport, with no console errors.
+- Open: reconcile the adapter shapes with `backend/app/schemas.py`; decide how learner state, lesson content and tutor replies map onto backend routes; replace `MapView` with the final map design.
+
+## 2026-11-29 — Bring the standalone prototype onto main
+
+Owner: Codex
+
+- Cherry-picked the teammate's standalone prototype, including the HTML entry points, sample assets, and Vite inputs. Resolved documentation conflicts by appending the prototype notes to the current docs.
+- Vite built the app, map, and lesson entry points. Git whitespace check passed.
+- Open: PR review and integration of the prototype design into app navigation.
+
+## 2026-11-29 — Apply the prototype style to the app
+
+Owner: Codex
+
+- Reused the prototype's design tokens and bundled fonts across account screens, workspace navigation, group cards, and the course materials explorer. Added a labeled sample course on the welcome screen that links to the standalone map.
+- Node 22 built all three entry points. A local static server returned HTTP 200 for each, and Git whitespace checks passed.
+- Open: visual and signed-in flow review in the PR preview.
+
+## 2026-11-29 — Move profile controls into the top bar
+
+Owner: Codex
+
+- Added top navigation for the study map and groups, a collapsible avatar menu, and a placeholder for the upcoming interactive map. The menu updates from the saved profile photo. Profile onboarding and pending invitations still determine where a member lands.
+- Node 22 frontend build and Git whitespace checks passed. Interactive map integration remains open.
+
+## 2026-11-29 — Show study groups as islands
+
+Owner: Codex
+
+- The signed-in map uses the existing study group list to draw temporary island buttons. An empty map shows a centered prompt that opens the create or join form. The join form accepts the code from an invite link or the full link.
+- Node 22 frontend build and Git whitespace checks passed. The interactive map widget and signed-in browser verification remain open.
+
+## 2026-11-29 — Keep the map behind workspace panels
+
+Owner: Codex
+
+- Kept the signed-in map mounted at the root URL. Profile, study groups, and group tools open over the map with a return control. The covered map remains visible and is excluded from keyboard interaction while a panel is open.
+- Node 22 frontend build and Git whitespace checks passed. Signed-in visual review remains open.
+
+## 2026-11-29 — Navigate from islands into levels
+
+Owner: Codex
+
+- Added a temporary animated island view using group descriptions and topics. Groups without topics show a labeled sample level. Levels fill the workspace and a bottom-right minimap returns to the selected island.
+- Node 22 frontend build and Git whitespace checks passed. Engine content and authenticated browser verification remain open.
+
+## 2026-11-29 — Put group actions over the island map
+
+Owner: Codex
+
+- Limited top navigation to create and join. Each opens its own overlay, and islands provide access to their details, materials, and configuration. Configuration saves refresh the displayed island topics.
+- Node 22 frontend build and Git whitespace checks passed. Signed-in visual verification remains open.
+
+## 2026-11-29 — Add island action icons
+
+Owner: Codex
+
+- Added labeled cog, chest, and plus controls to the focused island. They open configuration, file storage, and PDF upload overlays respectively. Existing file permissions and upload validation remain in use.
+- Node 22 frontend build and Git whitespace checks passed. Signed-in visual verification remains open.
+
+## 2026-11-29 — Close map overlays with Escape
+
+Owner: Codex
+
+- Escape closes the active workspace overlay and restores focus to its opener when available. The avatar menu closes first if open, and Escape inside a level restores the island. Required profile onboarding stays open until completion.
+- Node 22 frontend build and Git whitespace checks passed. Signed-in keyboard verification remains open.
+
+## 2026-11-29 — Sketch isometric hex islands
+
+Owner: Codex
+
+- Replaced the island silhouettes with layered placeholder hex tiles. The selected island shows one centered topic per numbered tile, with each tile connected to the next in the configured order.
+- Node 22 frontend build and Git whitespace checks passed. The final tile engine and signed-in visual checks remain open.
+
+## 2026-11-29 — Show island members and topic badges
+
+Owner: Codex
+
+- Added PostgreSQL migration 009 and group-scoped progress routes. Completion writes affect only the signed-in member and are idempotent. Removed topics are excluded from badges and map positions.
+- The map shows each member at their latest completed topic or in the arrival area. Selecting an avatar fetches current progress and shows a slot for every configured topic. The interim level screen supports manual completion until assessments are integrated.
+- Node 22 build and all 62 backend tests passed, including membership, idempotency, and topic removal checks. Testing infrastructure plans are reviewed separately before apply.
+- Testing and production Terraform validation passed. Testing rollout is pending because the migration plan also creates worker IAM resources from the separate graph rollout. No plan was applied.
+
+## 2026-11-29 — Deploy the island progress demo to testing
+
+Owner: Codex
+
+- Verified account `216740421823` and deployed backend revision `4a60a4b` in `eu-west-1`. Applied reviewed, targeted Terraform plans in migration-first order. The migration Lambda applied revisions 008 and 009. The API Lambda and integration were updated, and the two JWT-protected progress routes and their invoke permissions were created.
+- The shared Terraform dependency added the existing testing worker's access to the testing database app user and attached the Lambda VPC execution policy. There were no replacements or deletions. The worker code, schedule, inference endpoints, extra graph routes, and production were left out of this rollout.
+- Testing health and readiness passed. A live three-account test verified empty badges, completion persistence, repeat completion, last-topic position, nonmember denial, and access revocation on removal. The smoke accounts were removed.
+- Added the signed-in demo steps to the frontend README. Topic content and assessment-driven completion remain open.
+
+## 2026-11-29 — Hand off the island renderer integration
+
+Owner: Codex
+
+- Added `MAP COMPONENT TRANSLATOR.md` with a copy-ready agent prompt covering renderer boundaries, live data contracts, interactions, and acceptance checks.
+- Verified the handoff's relative links, Git whitespace, and that the promotion PR includes all testing file changes.
