@@ -473,14 +473,16 @@ export class Engine {
       if (this.destroyed) return;
     }
     const old = [...layout.changed, ...layout.removed].map((id) => world.islands.get(id)).filter((i): i is IslandContent => !!i);
-    // while dipped under a page, new land comes up only as far as the rest
-    const rest = this.dipped ? DIP_DEPTH : 0;
-    const plan = animate ? this.swapPlan(old.map((i) => i.piece), fresh.map((i) => i.piece), rest) : null;
+    const plan = animate ? this.swapPlan(old.map((i) => i.piece), fresh.map((i) => i.piece)) : null;
     // land that goes away sinks first (and its trees shrink), then the islands are swapped
     if (plan?.sink.length) {
       await this.choreo.run(plan.sink);
       if (this.destroyed) return;
     }
+    // while dipped under a page, new land comes up only as far as the rest (read after the sink: a page may have
+    // opened or closed meanwhile)
+    const rest = this.dipped ? DIP_DEPTH : 0;
+    if (plan) for (const it of plan.rise) if (it.channel === "offset") it.to = rest;
     for (const island of old) {
       this.choreo.stop(this.allSlots([island.piece]));
       island.dispose();
@@ -509,9 +511,10 @@ export class Engine {
   /**
    * What moves when islands are swapped: tiles of the old islands that the new ones do not have sink (from the
    * coast inwards); tiles the new ones add rise from the sea one after the other and their trees and houses grow
-   * in; a house of a new level on a tile that stays grows in place.
+   * in; a house of a new level on a tile that stays grows in place. Rising tiles end at 0; `restructure` sets the
+   * rest depth once it is known.
    */
-  private swapPlan(before: IslandPiece[], after: IslandPiece[], rest: number) {
+  private swapPlan(before: IslandPiece[], after: IslandPiece[]) {
     type Item = Parameters<Choreo["run"]>[0][number];
     const rand = rng(29);
     const keysOf = (pieces: IslandPiece[]) => new Set(pieces.flatMap((p) => p.map.tiles.map((t) => key(t.hex))));
@@ -547,7 +550,7 @@ export class Engine {
         const delay = 0.05 + (Math.hypot(t.x - c.x, t.z - c.z) / far) * (prev ? 0.5 : 0.9) + rand() * 0.1;
         risers.push(slot);
         growers.push(slot);
-        rise.push({ slot, channel: "offset", to: rest, delay, dur: 0.9, ease: backOut(1.3) });
+        rise.push({ slot, channel: "offset", to: 0, delay, dur: 0.9, ease: backOut(1.3) });
         rise.push({ slot, channel: "grow", to: 1, delay: delay + 0.45 + rand() * 0.15, dur: 0.9, ease: backOut(2) });
       }
       for (const l of p.levels) {
