@@ -40,7 +40,7 @@
 .dz-label[data-bad="true"] { border-color: var(--map-accent); }
 
 .dz-hint {
-  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  position: absolute; left: 50%; top: 18%; transform: translateX(-50%);
   width: max-content; max-width: min(360px, calc(100% - 32px));
   padding: 12px 16px; border: 1.5px dashed var(--map-rule); border-radius: var(--map-r-card);
   background: var(--map-cream); color: var(--map-ink);
@@ -103,6 +103,7 @@
 .dz-picker { display: flex; flex-direction: column; gap: 10px; color: var(--map-ink); font-family: var(--map-font-ui); }
 .dz-picker-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .dz-picker-bar label { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--map-ink-2); min-width: 0; }
+.dz-picker > .dz-btn { align-self: flex-start; }
 .dz-picker .dz-pick-btn { padding: 8px 14px; font-size: 14px; background: var(--map-accent); border-color: var(--map-accent); color: var(--map-on-accent); }
 .dz-picker .dz-pick-btn:hover:not(:disabled) { background: var(--map-accent); filter: brightness(1.1); }
 .dz-picker .dz-pick-btn:disabled { background: var(--map-disabled); border-color: var(--map-disabled); cursor: not-allowed; }
@@ -119,4 +120,5 @@
 @media (max-width: 480px) {
   .dz-label { max-width: calc(100% - 24px); }
   .dz-tray-head { padding-left: 12px; }
+  .dz-kind-pick span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }
