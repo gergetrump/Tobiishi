@@ -352,3 +352,10 @@ Owner: Codex
 
 - Kept the signed-in map mounted at the root URL. Profile, study groups, and group tools open over the map with a return control. The covered map remains visible and is excluded from keyboard interaction while a panel is open.
 - Node 22 frontend build and Git whitespace checks passed. Signed-in visual review remains open.
+
+## 2026-11-29 — Navigate from islands into levels
+
+Owner: Codex
+
+- Added a temporary animated island view using group descriptions and topics. Groups without topics show a labeled sample level. Levels fill the workspace and a bottom-right minimap returns to the selected island.
+- Node 22 frontend build and Git whitespace checks passed. Engine content and authenticated browser verification remain open.
