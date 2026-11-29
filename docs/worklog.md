@@ -366,3 +366,10 @@ Owner: Codex
 
 - Limited top navigation to create and join. Each opens its own overlay, and islands provide access to their details, materials, and configuration. Configuration saves refresh the displayed island topics.
 - Node 22 frontend build and Git whitespace checks passed. Signed-in visual verification remains open.
+
+## 2026-11-29 — Add island action icons
+
+Owner: Codex
+
+- Added labeled cog, chest, and plus controls to the focused island. They open configuration, file storage, and PDF upload overlays respectively. Existing file permissions and upload validation remain in use.
+- Node 22 frontend build and Git whitespace checks passed. Signed-in visual verification remains open.
