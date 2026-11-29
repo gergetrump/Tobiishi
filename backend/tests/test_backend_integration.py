@@ -6,6 +6,7 @@ from unittest.mock import Mock, patch
 from uuid import uuid4
 
 import psycopg
+from psycopg.types.json import Jsonb
 from fastapi.testclient import TestClient
 
 from app.auth import access_claims, identity_claims
@@ -139,6 +140,22 @@ class BackendIntegrationTests(TestCase):
         self.assertEqual(self.client.put(path + "/configuration", json=updated.json()).status_code, 404)
         self.sub = str(uuid4())
         self.assertEqual(self.client.get(path + "/configuration").status_code, 404)
+
+    def test_configuration_edit_preserves_seeded_lesson_by_topic_id(self):
+        group = self.client.post("/api/groups", json={"name": "Seeded lesson"}).json()
+        path = f"/api/groups/{group['id']}/configuration"
+        topic_id = str(uuid4())
+        lesson = {"summary": "Seeded reading"}
+        with psycopg.connect(os.environ["DATABASE_URL"]) as conn:
+            conn.execute("UPDATE study_groups SET topics = %s WHERE id = %s",
+                         (Jsonb([{"id": topic_id, "name": "Before", "lesson": lesson}]), group["id"]))
+        payload = {"name": group["name"], "description": "", "revision": 1,
+                   "topics": [{"id": topic_id, "name": "After"}]}
+        response = self.client.put(path, json=payload)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["topics"], [{"id": topic_id, "name": "After", "lesson": lesson}])
+        self.sub = str(uuid4())
+        self.assertEqual(self.client.get(path).status_code, 404)
 
     def test_island_progress_is_member_scoped_and_idempotent(self):
         owner, member = self.sub, str(uuid4())

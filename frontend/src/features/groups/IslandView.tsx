@@ -2,9 +2,9 @@ import { useEffect, useRef, useState } from "react";
 import { api } from "../../api/client";
 import placeholder from "../../assets/default-avatar.png";
 import type { Member, MemberPage } from "./GroupMembers";
-import type { Configuration } from "./GroupConfiguration";
+import type { Configuration, Topic } from "./GroupConfiguration";
 
-type Level = { id: string; name: string };
+type Level = Topic;
 const sampleLevel: Level = { id: "sample", name: "Sample level" };
 
 function memberName(member: Member) {
@@ -220,7 +220,40 @@ export default function IslandView({ groupId, name, subject, configurationVersio
           <article className="level-reading">
             <p className="section-label">{name}</p>
             <h1 id="level-title" ref={levelTitle} tabIndex={-1}>{level.name}</h1>
-            <p>Level content will appear here when the study engine is connected.</p>
+            {level.lesson ? (
+              <div className="source-lesson">
+                <p className="lesson-intro">{level.lesson.summary}</p>
+                <nav className="lesson-outline" aria-label="Lesson outline">
+                  <ol>
+                    {level.lesson.sections.map((section, index) => (
+                      <li key={section.title}>
+                        <button type="button" className="secondary" onClick={() => {
+                          const block = document.getElementById(`lesson-section-${index}`);
+                          block?.focus({ preventScroll: true });
+                          block?.scrollIntoView({ block: "start" });
+                        }}>{section.title}</button>
+                      </li>
+                    ))}
+                  </ol>
+                </nav>
+                {level.lesson.sections.map((section, index) => (
+                  <section className="lesson-block" key={section.title} id={`lesson-section-${index}`} tabIndex={-1}>
+                    <h2>{section.title}</h2>
+                    <p className="lesson-source">Lecture notes · pp. {section.pages}</p>
+                    <p>{section.body}</p>
+                    <p className="lesson-takeaway">{section.takeaway}</p>
+                  </section>
+                ))}
+                <section className="lesson-block lesson-check" aria-label="Self-check">
+                  <h2>Self-check</h2>
+                  <p>{level.lesson.check.question}</p>
+                  <details>
+                    <summary>Reveal answer</summary>
+                    <p>{level.lesson.check.answer}</p>
+                  </details>
+                </section>
+              </div>
+            ) : <p>Level content will appear here when the study engine is connected.</p>}
             {level !== sampleLevel && members?.some(member => member.id === subject) && (
               <button type="button" disabled={completionBusy} onClick={() => void markComplete(level)}>
                 {completionBusy ? "Saving…" : "Mark complete"}
