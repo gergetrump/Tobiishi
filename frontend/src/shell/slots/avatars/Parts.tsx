@@ -38,11 +38,33 @@ export function BuildingList({ topics, className }: { topics: MapTopic[]; classN
 }
 
 /** Hover / focus popover: which buildings (badges) the member has completed. Not interactive. */
+/** "43% through the 3 available chapters", or nothing while no chapter can be read yet. */
+export function readingLine(pin: PinModel): string | null {
+  if (pin.readingPercent === null) return null;
+  return `${pin.readingPercent}% through the ${pin.available === 1 ? "available chapter" : `${pin.available} available chapters`}`;
+}
+
+function PartialList({ pin }: { pin: PinModel }) {
+  if (pin.partial.length === 0) return null;
+  const shown = pin.partial.slice(0, 3);
+  return (
+    <ul className="av-list av-partial" aria-label="Chapters in progress">
+      {shown.map(({ topic, percent }) => (
+        <li key={topic.id}><Glyph kind={topic.kind} /><span>{topic.title} · {percent}%</span></li>
+      ))}
+      {pin.partial.length > shown.length && <li className="av-muted"><span>and {pin.partial.length - shown.length} more in progress</span></li>}
+    </ul>
+  );
+}
+
 export function BadgePopover({ pin }: { pin: PinModel }) {
+  const reading = readingLine(pin);
   return (
     <div className="av-pop" data-av-float role="tooltip">
       <strong className="av-pop-name">{pin.member.name}</strong>
-      <span className="av-pop-count">{pin.done.length} of {pin.total} buildings</span>
+      <span className="av-pop-count">{pin.done.length} of {pin.total} buildings completed</span>
+      {reading && <span className="av-pop-count">{reading}</span>}
+      <PartialList pin={pin} />
       <BuildingList topics={pin.done} />
     </div>
   );
@@ -78,6 +100,8 @@ export function TagCard({ pin, you, onClose, onGo }: TagCardProps) {
           </div>
         </>
       )}
+      {readingLine(pin) && <p className="av-pct"><strong>{pin.readingPercent}%</strong> <span className="av-muted">through the {pin.available === 1 ? "available chapter" : `${pin.available} available chapters`}</span></p>}
+      <PartialList pin={pin} />
       <p className="av-last"><span className="av-muted">Last building reached</span><br />{lastText}</p>
       <h3 className="av-sub">Completed buildings</h3>
       <BuildingList topics={pin.done} className="av-list av-list-scroll" />
