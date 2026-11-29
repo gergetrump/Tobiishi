@@ -1,6 +1,6 @@
 # Objective knowledge graph implementation summary
 
-Agreed design as of 28 November 2026.
+Original graph design agreed 28 November 2026; level-chat direction updated 29 November 2026. The [MVP roadmap](../ROADMAP.md) remains the source of truth for current scope and status.
 
 Each study group has one shared objective knowledge graph for one course. An LLM turns uploaded course documents into small, connected knowledge items that members can inspect, review, and use to answer questions. The graph preserves the sources behind its content. The individual memory graph is outside this feature.
 
@@ -48,35 +48,36 @@ Search finds items when their IDs are unknown. Keyword search handles names, phr
 
 For example, “How likely am I to be ill after a positive test?” could retrieve Bayes' theorem without naming it. During upload processing, semantic search also finds possible duplicate concepts. Similarity supplies candidates; comparing their content and sources determines whether to propose a merge.
 
-## Answering questions inside the app
+## Answering questions inside a level
 
-Members ask questions through an in-app chatbox. The Bedrock backend runs this agreed retrieval sequence:
+Members ask questions in the website chat while viewing a topic level. The level contains that topic's published knowledge items, ordered by prerequisite links so foundational theory, theorems and methods lead into examples and exercise tasks. The revised product flow is:
 
 ```text
-Keyword + semantic search of knowledge items
-  → follow relevant graph links, going deeper as needed
-  → search original uploaded documents for remaining gaps
-  → search the internet for evidence still missing
-  → answer with sources and any necessary working
+Load the current level's published items in prerequisite order
+  → select the items relevant to the question and follow connected prerequisites and related links
+  → fetch cited original passages if the graph context leaves gaps
+  → give bounded, membership-authorized context to the member's connected local AI client
+  → show its cited answer in the same website chat
 ```
 
-The first search is restricted to the course's published items. After loading the matches by ID, the backend follows relevant relationships and identifies missing definitions, assumptions, methods, or task details. Granular knowledge may require several hops. Retrieval continues until the evidence covers the question or configurable processing-time, model-usage, and content limits are reached.
+The current level, rather than a whole-course search, supplies the first context. Follow relevant relationships to identify missing definitions, assumptions, methods, or task details. Keyword and semantic search can help select items or recover material outside that initial neighborhood. Retrieval stays bounded by context and time limits.
 
-Original-document search uses indexed extracted passages with document and page references to recover information that has no knowledge item yet. If evidence remains missing, backend web search supplies external sources to Bedrock. AWS provides a [web-search API](https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/web-search-api.html); the exact model and integration require validation.
+Original-document search uses indexed extracted passages with document and page references to recover information that has no knowledge item yet. Outside sources, if added later, must be labeled separately from official and supplementary course material.
 
-Answers cite evidence, distinguish official, supplementary, and external material, and flag discrepancies. Derived answers show their working and cite the methods applied. When support remains incomplete, the answer explains the unresolved part. Reaching a retrieval limit does not establish that the course material lacks an answer.
+Answers cite evidence, distinguish official and supplementary material, and flag discrepancies. Derived answers show their working and cite the methods applied. When support remains incomplete, the answer explains the unresolved part. Reaching a retrieval limit does not establish that the course material lacks an answer.
 
-Chat answers do not change the graph. A member must explicitly add an external source as supplementary material before it becomes eligible for graph generation. Follow-up questions use recent conversation supplied by the frontend; saved conversation history across visits is outside the first version.
+Chat answers do not change the graph or bypass review. The member's local AI client generates the answer; a connection between that client and the website must be selected and validated. An AI subscription alone does not guarantee that its provider permits use inside an arbitrary website. The browser must not receive another service's secret credentials. Follow-up questions may use recent conversation supplied by the frontend; saved conversation history across visits is outside the first version.
 
 ## Why PostgreSQL with pgvector and RDS
 
 | Component | Responsibility |
 |---|---|
-| Python and FastAPI | Upload, review, publication, retrieval, and chat APIs |
+| Python and FastAPI | Upload, review, publication, and membership-checked graph retrieval APIs |
 | PostgreSQL with pgvector | Items, relationships, citations, proposals, processing jobs, keyword and semantic search |
 | Amazon RDS PostgreSQL | Managed database hosting |
 | Amazon S3 | Unchanged original PDFs |
-| Amazon Bedrock | Item generation and the chat's research and answer generation |
+| Amazon Bedrock | Item generation and existing server-side research implementation; the revised level chat targets a member-connected local AI client |
+| Local AI client and connector | Generate an answer for the website chat using the member's own supported AI account and authorized level context |
 | Amazon Cognito | Existing user identity and sign-in |
 
 PostgreSQL fits both the graph and its surrounding workflow. Indexed relationships support direct navigation, and [recursive queries](https://www.postgresql.org/docs/current/queries-with.html) support deeper traversal. Keeping publication state, citations, and search records together simplifies consistency.
@@ -93,7 +94,7 @@ The existing backend should be extended. At inspected `testing` commit `f45acc3`
 
 The frontend teammate owns all frontend implementation. Upload and review screens, searchable item pages, clickable relationships, and a later visual graph remain interface proposals. The in-app chat behavior is agreed; its UI belongs to that teammate.
 
-Optional read-only MCP access lets members use the published graph and permitted course sources from their own external LLMs. It is separate from the app's chat and uses the same identity and PostgreSQL membership checks.
+The existing optional read-only MCP endpoint remains an implementation path for authorized graph retrieval, but it is no longer the intended standalone MVP experience. The product target is the website's level chat backed by a member-connected local AI client. Whether that connection reuses MCP or another supported bridge is an implementation decision; answering questions alone does not require graph write tools.
 
 ## Implementation and deployment validation
 

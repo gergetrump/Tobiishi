@@ -1,5 +1,14 @@
 # Work log
 
+## 2026-11-29 — Record level-scoped chat and local AI direction
+
+Owner: Codex
+
+- Recorded the team direction that each topic level presents its published knowledge items in prerequisite order, from theory and methods through examples to exercise tasks. A question in that level's website chat uses those items, related graph links, and cited source passages as context for a member-connected local AI client. This replaces standalone read-only MCP as the MVP user experience; it does not remove the existing optional endpoint or grant chat graph-write access.
+- Updated the three-minute judge deck and the project submission Page to match. Updated the roadmap, project summary, and architecture summary so future work follows the same product goal.
+- Files: `AGENTS.md`, `README.md`, `ROADMAP.md`, `docs/objective-knowledge-graph.md`, `docs/judge-pitch/index.html`, `docs/worklog.md`.
+- Checks: reviewed the roadmap, project summary, and graph summary together; old MVP MCP and server-chat claims were absent from these documents. The HTML parsed as six slides totaling 180 seconds with 358 speaker words; inline JavaScript syntax and Git whitespace checks passed. Open: choose and validate a supported local AI client, website-to-client connection, and account/subscription compatibility before implementation.
+
 ## 2026-11-29 — Create three-minute judge presentation
 
 Owner: Codex

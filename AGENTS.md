@@ -1,6 +1,6 @@
 # Project agent instructions
 
-This repository is for a study-group app. The current MVP centers on uploaded course material, a shared source-backed knowledge graph, a course island with topic and exercise levels, review and publication of proposed changes, and read-only MCP access for group members. The individual memory graph is out of scope for now. Architectural choices discussed in chat are proposals until implemented or recorded as decisions.
+This repository is for a study-group app. The current MVP centers on uploaded course material, a shared source-backed knowledge graph, a course island with topic and exercise levels, review and publication of proposed changes, and level-scoped website chat powered by a member's connected local AI client. The individual memory graph is out of scope for now. Architectural choices discussed in chat are proposals until implemented or recorded as decisions.
 
 Use the root [MVP roadmap](ROADMAP.md) as the source of truth for MVP scope, status, and development priorities. Update it when a change affects MVP scope or milestone status.
 
