@@ -15,6 +15,7 @@ from app.routes.course_materials import router as course_materials_router
 from app.routes.knowledge import router as knowledge_router
 from app.routes.review import router as review_router
 from app.routes.chat import router as chat_router
+from app.routes.lesson_insights import router as lesson_insights_router
 
 app = FastAPI(title="Tobiishi API", docs_url=None, redoc_url=None, openapi_url=None)
 
@@ -27,6 +28,7 @@ app.include_router(course_materials_router)
 app.include_router(knowledge_router)
 app.include_router(review_router)
 app.include_router(chat_router)
+app.include_router(lesson_insights_router)
 app.include_router(mcp_router)
 
 

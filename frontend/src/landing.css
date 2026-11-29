@@ -1024,8 +1024,7 @@ body {
   background: var(--paper-3);
 }
 
-.source-pane-header,
-.source-pane-controls {
+.source-pane-header {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -1047,3 +1046,29 @@ body {
     box-shadow: var(--shadow);
   }
 }
+
+.lesson-ask,
+.lesson-ask-form {
+  margin-block: var(--s-2);
+}
+
+.lesson-ask-form,
+.lesson-insight {
+  margin-top: var(--s-4);
+  padding: var(--s-4);
+  border-inline-start: 3px solid var(--accent);
+  border-radius: var(--r-ctl);
+  background: var(--accent-soft);
+}
+
+.lesson-insight blockquote,
+.lesson-ask-form blockquote {
+  margin: 0;
+  color: var(--ink-2);
+  font-style: italic;
+}
+
+.lesson-pdf-page { margin: 0 0 var(--s-3); }
+.lesson-pdf-page figcaption { font: var(--fs-ui)/1.4 var(--f-mono); }
+.lesson-pdf-page canvas { display: block; }
+.lesson-pdf-page canvas.pending { aspect-ratio: 1 / 1.414; }
