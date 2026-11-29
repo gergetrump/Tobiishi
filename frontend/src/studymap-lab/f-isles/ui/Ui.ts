@@ -7,8 +7,23 @@ import { LevelMarkers, MARKER_CSS, levelFraction } from "./LevelMarkers";
 
 type UiWorld = Pick<World, "map" | "view" | "picking" | "lift">;
 
+export interface UiOptions {
+  /** Element the overlay is added to (it must be a positioning context; the map host is). */
+  host: HTMLElement;
+  /** Listen for Enter (open the hovered level) and Escape (close the card) on the window. */
+  keyboard: boolean;
+  /** Zoom buttons. */
+  controls: boolean;
+  /** Sound toggle next to the zoom buttons. */
+  mute: boolean;
+  /** Show the level card on tap. Without it a tap only reports `onSelect`. */
+  card: boolean;
+}
+
+const STYLE_ID = "sm-ui-style";
+
 const CSS = `
-.sm-ui{position:fixed;inset:0;pointer-events:none;font:14px/1.45 system-ui,-apple-system,sans-serif;color:#2b2118;overflow:hidden}
+.sm-ui{position:absolute;inset:0;pointer-events:none;font:14px/1.45 system-ui,-apple-system,sans-serif;color:#2b2118;overflow:hidden}
 .sm-card{position:absolute;left:16px;bottom:68px;width:min(340px,calc(100vw - 32px));max-height:min(55vh,420px);overflow-y:auto;pointer-events:auto;padding:14px 16px;border-radius:14px;
   background:#fbf4e6;box-shadow:0 8px 28px rgba(15,25,55,.35);overflow-wrap:anywhere}
 .sm-card[hidden]{display:none}
@@ -37,29 +52,41 @@ const STATE_TEXT: Record<LevelState, string> = {
 export class Ui {
   /** Called when the person presses "Open level". */
   onOpen: (levelId: string) => void = () => {};
+  /** Called when a level that is not hidden in mist is tapped. */
+  onSelect: (levelId: string) => void = () => {};
+  /** Shown on the card of a level that cannot be opened, instead of the list of prerequisites. */
+  lockedText: string | null = null;
   onMuteToggle: () => boolean = () => false;
   /** Hook for sound effects: "hover" when a level is hovered, "select" when one is opened. */
   onSound: (kind: "hover" | "conceal" | "select") => void = () => {};
 
   private root = document.createElement("div");
-  private markers: LevelMarkers;
+  readonly markers: LevelMarkers;
   private banners: CourseBanners;
+  private opts: UiOptions;
+  private tick = () => this.update();
   private world: UiWorld;
   private hoveredTile = -1;
   private card = document.createElement("div");
   private note = document.createElement("div");
   private noteAnchor: (() => THREE.Vector3) | null = null;
   private selected = -1;
+  private selectedId: string | null = null;
   private v = new THREE.Vector3();
 
-  constructor(private ctx: Ctx, world: UiWorld) {
+  constructor(private ctx: Ctx, world: UiWorld, options: Partial<UiOptions> = {}) {
     this.world = world;
-    const style = document.createElement("style");
-    style.textContent = CSS + MARKER_CSS;
-    document.head.append(style);
+    const opts = this.opts = { host: document.body, keyboard: true, controls: true, mute: true, card: true, ...options };
+    if (!document.getElementById(STYLE_ID)) {
+      const style = document.createElement("style");
+      style.id = STYLE_ID;
+      style.textContent = CSS + MARKER_CSS;
+      document.head.append(style);
+    }
     this.root.className = "sm-ui";
     this.root.style.visibility = "hidden";
-    document.body.append(this.root);
+    if (opts.host === document.body) this.root.style.position = "fixed";
+    opts.host.append(this.root);
 
     this.markers = new LevelMarkers(ctx, world);
     this.markers.build(world.map);
@@ -74,18 +101,48 @@ export class Ui {
 
     const ctl = document.createElement("div");
     ctl.className = "sm-ctl";
-    ctl.innerHTML = '<button data-a="in" aria-label="Zoom in">+</button><button data-a="out" aria-label="Zoom out">&minus;</button><button data-a="mute" aria-label="Toggle sound">&#9835;</button>';
+    ctl.innerHTML = '<button type="button" data-a="in" aria-label="Zoom in">+</button><button type="button" data-a="out" aria-label="Zoom out">&minus;</button>' +
+      (opts.mute ? '<button type="button" data-a="mute" aria-label="Toggle sound">&#9835;</button>' : "");
     ctl.addEventListener("click", (e) => {
       const a = (e.target as HTMLElement).closest("button")?.dataset.a;
       if (a === "in") world.view.zoomBy(-0.15);
       if (a === "out") world.view.zoomBy(0.15);
       if (a === "mute") (e.target as HTMLElement).closest("button")!.style.opacity = this.onMuteToggle() ? "0.45" : "1";
     });
-    this.root.append(ctl);
+    if (opts.controls) this.root.append(ctl);
 
     this.listen(world);
-    window.addEventListener("keydown", this.onKey);
-    ctx.ticker.events.on("tick", () => this.update(), 30);
+    if (opts.keyboard) window.addEventListener("keydown", this.onKey);
+    ctx.ticker.events.on("tick", this.tick, 30);
+  }
+
+  /** The map data changed (levels, fog, islands): bring badges, rings and banners in line with it. */
+  refresh() {
+    const { map } = this.world;
+    this.hoveredTile = -1;
+    const open = this.selectedId && !this.card.hidden ? map.island.levels.find((l) => l.id === this.selectedId) : undefined;
+    this.markers.build(map);
+    this.banners.build(map);
+    const tile = open ? map.levelTile.get(open.id) : undefined;
+    if (open && tile !== undefined && !map.fogged?.has(open.id)) { this.selected = tile; this.renderCard(open, map); }
+    else this.close();
+  }
+
+  /** Close the level card. */
+  close() {
+    this.selected = -1;
+    this.selectedId = null;
+    this.card.hidden = true;
+  }
+
+  /** Remove the overlay, its listeners and its scene objects. */
+  destroy() {
+    this.unlisten();
+    window.removeEventListener("keydown", this.onKey);
+    this.ctx.ticker.events.off("tick", this.tick);
+    this.markers.dispose();
+    this.banners.dispose();
+    this.root.remove();
   }
 
   private listen(world: UiWorld) {
@@ -105,8 +162,7 @@ export class Ui {
     this.unlisten();
     this.world = world;
     this.hoveredTile = -1;
-    this.selected = -1;
-    this.card.hidden = true;
+    this.close();
     this.hideNote();
     this.markers.build(world.map);
     this.banners.build(world.map);
@@ -127,11 +183,22 @@ export class Ui {
     if (level && !this.card.hidden) this.renderCard(level, map);
   }
 
-  /** Enter opens the hovered (else selected) level, except while typing. */
+  /**
+   * Enter opens the hovered (else selected) level, Escape closes the card; never while typing. Only bound when the
+   * `keyboard` option is on, and Escape is left alone unless a card is open.
+   */
   private onKey = (e: KeyboardEvent) => {
-    if (e.key !== "Enter" || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented) return;
     const t = e.target as HTMLElement | null;
     if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT|BUTTON|A)$/.test(t.tagName))) return;
+    if (e.key === "Escape") {
+      if (this.card.hidden && this.note.hidden) return;
+      this.close();
+      this.hideNote();
+      e.preventDefault();
+      return;
+    }
+    if (e.key !== "Enter") return;
     const ti = this.hoveredTile >= 0 && this.markers.levelAt(this.hoveredTile) ? this.hoveredTile : this.selected;
     const id = ti >= 0 ? this.markers.levelAt(ti) : undefined;
     if (!id) return;
@@ -161,11 +228,13 @@ export class Ui {
     const { map } = this.world;
     const level = i >= 0 && map.tiles[i].levelId && !map.fogged?.has(map.tiles[i].levelId!) ? map.island.levels.find((l) => l.id === map.tiles[i].levelId) : undefined;
     this.hideNote();
-    if (!level) { this.selected = -1; this.card.hidden = true; return; }
+    if (!level) { this.close(); return; }
     this.selected = i;
+    this.selectedId = level.id;
     this.onSound("select");
     this.markers.pulse(i);
-    this.renderCard(level, map);
+    this.onSelect(level.id);
+    if (this.opts.card) this.renderCard(level, map);
   }
 
   private renderCard(level: Level, map: MapData) {
@@ -175,9 +244,10 @@ export class Ui {
     this.card.replaceChildren();
     const x = el("button", "sm-x", "×");
     x.setAttribute("aria-label", "Close");
-    x.onclick = () => { this.selected = -1; this.card.hidden = true; };
+    x.onclick = () => this.close();
     const h = el("h2", "", level.title);
-    const meta = el("div", "sm-meta", `${level.kind === "topic" ? "Topic" : "Exercise"} · ${level.plannedMin} min · ${STATE_TEXT[state]}`);
+    const stateText = state === "locked" && this.lockedText ? this.lockedText : STATE_TEXT[state];
+    const meta = el("div", "sm-meta", [level.kind === "topic" ? "Topic" : "Exercise", level.plannedMin ? `${level.plannedMin} min` : "", stateText].filter(Boolean).join(" · "));
     const sum = el("p", "", level.summary);
     const bar = el("div", "sm-bar");
     const fill = el("i");
@@ -187,14 +257,13 @@ export class Ui {
     btn.disabled = state === "locked";
     btn.onclick = () => this.onOpen(level.id);
     this.card.append(x, h, meta, sum, bar, btn);
-    if (state === "locked") this.card.append(el("p", "sm-meta", `Finish first: ${missing.join(", ")}`));
+    if (state === "locked" && !this.lockedText && missing.length) this.card.append(el("p", "sm-meta", `Finish first: ${missing.join(", ")}`));
     this.card.hidden = false;
   }
 
   /** Show a ship's note anchored above the ship. */
   showNote(note: ShipNote, anchor: () => THREE.Vector3) {
-    this.card.hidden = true;
-    this.selected = -1;
+    this.close();
     this.note.replaceChildren(el("b", "", `${note.author} · ${new Date(note.at).toLocaleDateString()}`), document.createTextNode(note.text));
     this.noteAnchor = anchor;
     this.note.hidden = false;
@@ -214,7 +283,6 @@ export class Ui {
   }
 
   private update() {
-    const { map, view, lift } = this.world;
     if (this.noteAnchor) {
       const p = this.noteAnchor();
       const s = this.screen(p.x, p.y + 1.6, p.z);

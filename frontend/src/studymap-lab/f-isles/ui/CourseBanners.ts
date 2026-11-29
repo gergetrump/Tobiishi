@@ -68,21 +68,24 @@ function drawBanner(title: string, index: number) {
   return tex;
 }
 
-interface Banner { mesh: THREE.Mesh; base: THREE.Vector3; phase: number }
+interface Banner { mesh: THREE.Mesh; base: THREE.Vector3; phase: number; sig: string }
 
 /** One ribbon banner floating above each course island, facing the camera, with the course title. */
 export class CourseBanners {
   private root = new THREE.Group();
   private items: Banner[] = [];
   private geometry = new THREE.PlaneGeometry(W, H);
+  private tick = () => this.update();
 
   constructor(private ctx: Ctx, private world: { view: View }) {
     ctx.scene.add(this.root);
-    ctx.ticker.events.on("tick", () => this.update(), 32);
+    ctx.ticker.events.on("tick", this.tick, 32);
   }
 
+  /** Make the banners match `map`; a banner whose title and place did not change is kept. */
   build(map: MapData) {
-    this.dispose();
+    const old = this.items;
+    this.items = [];
     (map.courses ?? []).forEach((course, i) => {
       let x = 0, z = 0, top = 0, n = 0;
       for (const id of course.levelIds) {
@@ -90,15 +93,20 @@ export class CourseBanners {
         if (!t) continue;
         x += t.x; z += t.z; n++; top = Math.max(top, t.height);
       }
+      if (!n && course.at) { x = course.at.x; z = course.at.z; top = course.at.top; n = 1; }
       if (!n) return;
+      const sig = `${course.title}|${i}|${(x / n).toFixed(2)}|${(z / n).toFixed(2)}|${top}`;
+      const kept = old.find((b) => b.sig === sig);
+      if (kept) { old.splice(old.indexOf(kept), 1); this.items.push(kept); return; }
       const material = new THREE.MeshBasicMaterial({ map: drawBanner(course.title, i), transparent: true, alphaTest: 0.05, side: THREE.DoubleSide, toneMapped: false });
       const mesh = new THREE.Mesh(this.geometry, material);
       mesh.renderOrder = 5;
       const base = new THREE.Vector3(x / n, top + FLOAT_ABOVE + H / 2, z / n);
       mesh.position.copy(base);
       this.root.add(mesh);
-      this.items.push({ mesh, base, phase: i * 1.7 });
+      this.items.push({ mesh, base, phase: i * 1.7, sig });
     });
+    this.drop(old);
   }
 
   private update() {
@@ -112,11 +120,15 @@ export class CourseBanners {
   }
 
   dispose() {
-    for (const b of this.items) {
+    this.drop(this.items);
+    this.items = [];
+  }
+
+  private drop(list: Banner[]) {
+    for (const b of list) {
       this.root.remove(b.mesh);
       (b.mesh.material as THREE.MeshBasicMaterial).map?.dispose();
       (b.mesh.material as THREE.Material).dispose();
     }
-    this.items = [];
   }
 }

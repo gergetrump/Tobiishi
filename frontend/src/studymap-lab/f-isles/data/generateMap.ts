@@ -1,6 +1,6 @@
 import { createNoise2D } from "simplex-noise";
-import { DIRS, distance, fromPixel, key, neighbors, toPixel, type Hex } from "../../core/hex";
-import { rng } from "../../core/rng";
+import { disk, distance, fromPixel, key, neighbors, toPixel, type Hex } from "../../core/hex";
+import { hashStr, rng } from "../../core/rng";
 import { HEX_SIZE, MAX_STEP, STEP_HEIGHT } from "../constants";
 import { NOTES } from "./exampleMap";
 import type { Biome, Island, Level, LevelProgress, MapData, ProgressByLevel, RoadPath, Tile } from "./types";
@@ -62,7 +62,7 @@ function buildCourse(index: number, rand: () => number): { id: string; title: st
 }
 
 /** Progress from a percentage: lectures fill in order (the next one partly), exercises lag one lecture behind. */
-function progressFor(levels: Level[], pct: number): ProgressByLevel {
+export function progressFor(levels: Level[], pct: number): ProgressByLevel {
   const lectures = levels.filter((l) => l.kind === "topic");
   const x = (Math.max(0, Math.min(100, pct)) / 100) * lectures.length;
   const out: ProgressByLevel = {};
@@ -131,7 +131,11 @@ function generateIsland(levels: Level[], seed: number, T0: number): Island1 {
 
   /* 1. layout in graph space: lectures along u with a meandering v, exercises beside their lecture */
   const pos = new Map<string, P>();
-  const lectures = levels.filter((l) => l.kind === "topic");
+  // Levels on the main chain: lectures, plus anything without a prerequisite to branch off.
+  const lectures = levels.filter((l) => l.kind === "topic" || !l.requires.length);
+  const onChain = new Set(lectures.map((l) => l.id));
+  // Randomness per level comes from its id, so appending a level leaves the ones before it where they were.
+  const own = (id: string, salt: number) => rng((hashStr(id) ^ Math.imul(seed + salt, 2654435761)) >>> 0);
   // Each course walks in its own direction: it trends towards the right of the screen but curves, and may climb,
   // drop or double back a little (heading is pulled back to the course's own base direction at every step).
   const base = SCREEN_RIGHT + (rand() * 2 - 1) * 0.95;
@@ -140,19 +144,18 @@ function generateIsland(levels: Level[], seed: number, T0: number): Island1 {
   const heading = new Map<string, number>();
   lectures.forEach((l, i) => {
     if (i > 0) {
-      h += (base - h) * 0.3 + (rand() * 2 - 1) * 0.7;
+      h += (base - h) * 0.3 + (own(l.id, 1)() * 2 - 1) * 0.7;
       cur = { x: cur.x + Math.cos(h) * STEP_U, y: cur.y + Math.sin(h) * STEP_U };
     }
     pos.set(l.id, { ...cur });
     heading.set(l.id, h);
   });
-  let side = rand() < 0.5 ? 1 : -1;
   for (const l of levels) {
-    if (l.kind !== "exercise") continue;
-    const parent = l.requires[0];
-    const pp = pos.get(parent)!, hh = heading.get(parent)!;
-    side = -side;
-    const off = side * (2.4 + rand() * 0.6);
+    if (onChain.has(l.id)) continue;
+    const parent = pos.has(l.requires[0]) ? l.requires[0] : lectures[0].id;
+    const pp = pos.get(parent)!, hh = heading.get(parent) ?? base;
+    const r = own(l.id, 2);
+    const off = (r() < 0.5 ? 1 : -1) * (2.4 + r() * 0.6);
     pos.set(l.id, { x: pp.x + Math.cos(hh) * 0.5 + Math.cos(hh + Math.PI / 2) * off, y: pp.y + Math.sin(hh) * 0.5 + Math.sin(hh + Math.PI / 2) * off });
   }
   // snap to hexes, keeping at least 2 hexes between levels
@@ -174,10 +177,11 @@ function generateIsland(levels: Level[], seed: number, T0: number): Island1 {
   }
 
   const edges: [P, P][] = [];
-  for (const l of levels) for (const r of l.requires) edges.push([pos.get(r)!, pos.get(l.id)!]);
+  for (const l of levels) for (const r of l.requires) if (pos.has(r)) edges.push([pos.get(r)!, pos.get(l.id)!]);
 
   /* 2. landmass around the skeleton */
-  const pts = [...pos.values()];
+  // an island without levels yet is a small islet around the origin
+  const pts = levels.length ? [...pos.values()] : [{ x: 0, y: 0 }];
   const pad = R_COAST + 5;
   const minX = Math.min(...pts.map((p) => p.x)) - pad, maxX = Math.max(...pts.map((p) => p.x)) + pad;
   const minY = Math.min(...pts.map((p) => p.y)) - pad, maxY = Math.max(...pts.map((p) => p.y)) + pad;
@@ -202,6 +206,7 @@ function generateIsland(levels: Level[], seed: number, T0: number): Island1 {
   // force land along every road corridor and around every level
   const force = (h: Hex) => { const k = key(h); land.add(k); if (!e0.has(k)) e0.set(k, WATER_T + 0.05); hexes.set(k, h); };
   for (const h of anchors.values()) { force(h); neighbors(h).forEach(force); }
+  if (!levels.length) { force({ q: 0, r: 0 }); neighbors({ q: 0, r: 0 }).forEach(force); }
   for (const [a, b] of edges) {
     const n = Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) * 3);
     for (let i = 0; i <= n; i++) force(H({ x: a.x + ((b.x - a.x) * i) / n, y: a.y + ((b.y - a.y) * i) / n }));
@@ -210,7 +215,7 @@ function generateIsland(levels: Level[], seed: number, T0: number): Island1 {
   // fill one-tile bays
   for (const [k, h] of hexes) if (!land.has(k) && neighbors(h).filter((n) => land.has(key(n))).length >= 5) land.add(k);
   // keep the component of the first level
-  const root = key(anchors.get(levels[0].id)!);
+  const root = key(levels.length ? anchors.get(levels[0].id)! : { q: 0, r: 0 });
   const keep = new Set<string>([root]);
   const stack = [root];
   while (stack.length) {
@@ -301,6 +306,7 @@ function generateIsland(levels: Level[], seed: number, T0: number): Island1 {
   const anchorKeys = new Set([...anchors.values()].map(key));
   for (const l of levels) {
     for (const req of l.requires) {
+      if (!anchors.has(req)) continue;
       const path = route(anchors.get(req)!, anchors.get(l.id)!);
       if (!path) continue;
       path.forEach((h) => roadTiles.add(key(h)));
@@ -343,8 +349,78 @@ function generateIsland(levels: Level[], seed: number, T0: number): Island1 {
 
 /* ---------- archipelago ---------- */
 
-interface Placed { isl: Island1; dq: number; dr: number; T0: number }
+/** One course = one island: its levels in order, prerequisites in `requires`. */
+export interface CourseSpec { id: string; title: string; levels: Level[] }
 
+/**
+ * One generated island. It carries a map of its own (tiles indexed from 0, already at their world position), so its
+ * meshes can be built, replaced and disposed without touching the other islands.
+ */
+export interface IslandPiece {
+  id: string;
+  title: string;
+  levels: Level[];
+  /** Offset of the island in hexes and its base temperature (kept when the island is regenerated). */
+  dq: number;
+  dr: number;
+  T0: number;
+  /** Level circles at their placed position (hex-width space), used to keep islands apart. */
+  circles: { c: P; r: number }[];
+  /** Changes when the level graph changes (ids, kinds, prerequisites); titles do not count. */
+  signature: string;
+  map: MapData;
+  /** Index of the island's first tile in the merged map (set by `mergePieces`). */
+  start: number;
+  /** First slot of the island in the hover-lift texture, or -1 while it has none (set by the engine). */
+  liftBase: number;
+}
+
+const signatureOf = (levels: Level[]) => levels.map((l) => `${l.id}:${l.kind}:${l.requires.join("+")}`).join("|");
+const islandSeed = (seed: number, id: string) => (Math.imul(seed, 131) + (hashStr(id) % 100003) + 3) >>> 0;
+const midOf = (isl: Island1): P => ({ x: isl.circles.reduce((a, c) => a + c.c.x, 0) / isl.circles.length, y: isl.circles.reduce((a, c) => a + c.c.y, 0) / isl.circles.length });
+
+function baseTemperature(seed: number, id: string, dq: number, dr: number) {
+  const tempNoise = createNoise2D(rng(seed + 5));
+  return clamp(0.52 + 0.3 * tempNoise(dq * 0.03 + 3, dr * 0.03) + 0.22 * (rng(seed + (hashStr(id) % 9973) + 2)() * 2 - 1));
+}
+
+function makePiece(course: CourseSpec, seed: number, T0: number, dq: number, dr: number): IslandPiece {
+  const isl = generateIsland(course.levels, islandSeed(seed, course.id), T0);
+  const tiles: Tile[] = [];
+  const byKey = new Map<string, number>();
+  const levelTile = new Map<string, number>();
+  for (const lt of [...isl.tiles.values()].sort((a, b) => a.hex.r - b.hex.r || a.hex.q - b.hex.q)) {
+    const h = { q: lt.hex.q + dq, r: lt.hex.r + dr };
+    const px = toPixel(h, HEX_SIZE);
+    const idx = tiles.length;
+    byKey.set(key(h), idx);
+    tiles.push({ index: idx, hex: h, x: px.x, z: px.y, step: lt.step, height: lt.step * STEP_HEIGHT, biome: lt.biome, coast: lt.coast, landmass: 0, levelId: lt.levelId, shore: lt.shore });
+    if (lt.levelId) levelTile.set(lt.levelId, idx);
+  }
+  const roads: RoadPath[] = isl.roads.map((r) => ({ from: r.from, to: r.to, tiles: r.hexes.map((h) => byKey.get(key({ q: h.q + dq, r: h.r + dr }))!) }));
+  const shift = P({ q: dq, r: dr });
+  const map: MapData = {
+    tiles, byKey, levelTile, roads,
+    island: { id: course.id, title: course.title, subtitle: "", levels: course.levels },
+    courses: [{ id: course.id, title: course.title, levelIds: course.levels.map((l) => l.id) }],
+    progress: {}, available: new Set(), ships: [], fogZones: [], bounds: boundsOf(tiles),
+  };
+  return {
+    id: course.id, title: course.title, levels: course.levels, dq, dr, T0, map, start: 0, liftBase: -1,
+    circles: isl.circles.map((c) => ({ c: { x: c.c.x + shift.x, y: c.c.y + shift.y }, r: c.r })),
+    signature: signatureOf(course.levels),
+  };
+}
+
+function boundsOf(tiles: Tile[]): MapData["bounds"] {
+  if (!tiles.length) return { minX: -20, maxX: 20, minZ: -20, maxZ: 20 };
+  let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+  for (const t of tiles) { minX = Math.min(minX, t.x); maxX = Math.max(maxX, t.x); minZ = Math.min(minZ, t.z); maxZ = Math.max(maxZ, t.z); }
+  const m = HEX_SIZE * 4;
+  return { minX: minX - m, maxX: maxX + m, minZ: minZ - m, maxZ: maxZ + m };
+}
+
+/** First placement of all islands: clusters with gaps and an outlier. */
 function arrange(isles: Island1[], seed: number): { dq: number; dr: number }[] {
   const n = isles.length;
   const rand = rng(seed + 999);
@@ -360,7 +436,7 @@ function arrange(isles: Island1[], seed: number): { dq: number; dr: number }[] {
   const outlier = n >= 5 ? n - 1 : -1;
   const off: P[] = isles.map((_, i) => ({ x: centres[cluster[i]].x + (rand() * 2 - 1) * 8, y: centres[cluster[i]].y + (rand() * 2 - 1) * 8 }));
   // island centres in own space so offsets act on their middle
-  const mid = isles.map((s) => ({ x: s.circles.reduce((a, c) => a + c.c.x, 0) / s.circles.length, y: s.circles.reduce((a, c) => a + c.c.y, 0) / s.circles.length }));
+  const mid = isles.map(midOf);
   const gapBetween = (i: number, j: number) => {
     let g = Infinity;
     for (const a of isles[i].circles) for (const b of isles[j].circles) {
@@ -393,89 +469,175 @@ function arrange(isles: Island1[], seed: number): { dq: number; dr: number }[] {
   });
 }
 
-/* ---------- map ---------- */
+/** True when a tile of `piece` lies within two hexes of another island (islands must stay separated by water). */
+function collides(hexes: Iterable<Hex>, others: IslandPiece[]) {
+  if (!others.length) return false;
+  for (const h of hexes) for (const n of disk(h, 2)) { const k = key(n); for (const o of others) if (o.map.byKey.has(k)) return true; }
+  return false;
+}
 
-export function generateMap(params: GenParams): MapData {
-  const { seed } = params;
-  const count = Math.max(1, Math.min(12, Math.round(params.courses)));
-  const rand = rng(seed);
-  const tempNoise = createNoise2D(rng(seed + 5));
-  const courses = Array.from({ length: count }, (_, i) => buildCourse(i, rng(seed * 31 + i * 7 + 1)));
-  void rand;
+/** Place one island next to the islands that already exist, without moving them: the nearest free spot wins. */
+function placeBeside(course: CourseSpec, seed: number, others: IslandPiece[]): IslandPiece {
+  if (!others.length) return makePiece(course, seed, baseTemperature(seed, course.id, 0, 0), 0, 0);
+  const isl = generateIsland(course.levels, islandSeed(seed, course.id), 0.5);
+  const mid = midOf(isl);
+  const all = others.flatMap((o) => o.circles);
+  const centre = { x: all.reduce((a, c) => a + c.c.x, 0) / all.length, y: all.reduce((a, c) => a + c.c.y, 0) / all.length };
+  const phase = rng(seed + hashStr(course.id))() * Math.PI * 2;
+  for (let rad = 0; rad < 400; rad += 2.5) {
+    const steps = Math.max(1, Math.round(rad * 1.2));
+    for (let k = 0; k < steps; k++) {
+      const a = phase + (k / steps) * Math.PI * 2;
+      // wider across the screen than up and down, as in the first placement
+      const sx = Math.cos(a) * rad * 1.4, sy = Math.sin(a) * rad * 0.8;
+      const o = { x: centre.x + (sx + sy) * Math.SQRT1_2 - mid.x, y: centre.y + (sy - sx) * Math.SQRT1_2 - mid.y };
+      let gap = Infinity;
+      for (const c of isl.circles) for (const b of all) gap = Math.min(gap, Math.hypot(c.c.x + o.x - b.c.x, c.c.y + o.y - b.c.y) - c.r - b.r);
+      if (gap < 3.5) continue;
+      const { q: dq, r: dr } = H(o);
+      const shifted = [...isl.tiles.values()].map((t) => ({ q: t.hex.q + dq, r: t.hex.r + dr }));
+      if (collides(shifted, others)) continue;
+      return makePiece(course, seed, baseTemperature(seed, course.id, dq, dr), dq, dr);
+    }
+  }
+  return makePiece(course, seed, 0.5, 4000, 0);
+}
 
-  const isles = courses.map((c, i) => generateIsland(c.levels, seed * 131 + i * 17 + 3, 0.5));
-  const offsets = arrange(isles, seed);
-  const placed: Placed[] = isles.map((isl, i) => ({ isl, ...offsets[i], T0: 0.5 }));
-  // base temperature from a smooth archipelago-wide field, sampled at each island's position
-  const T0s = placed.map((p, i) => clamp(0.52 + 0.3 * tempNoise(p.dq * 0.03 + 3, p.dr * 0.03) + 0.22 * (rng(seed + i * 5 + 2)() * 2 - 1)));
-  // regenerate with the final base temperature (placement does not depend on climate)
-  const final = courses.map((c, i) => generateIsland(c.levels, seed * 131 + i * 17 + 3, T0s[i]));
+export interface Layout {
+  pieces: IslandPiece[];
+  /** Ids of islands that were generated in this call (new, or their level graph changed). */
+  changed: string[];
+  /** Ids of islands of `prev` that no longer exist. */
+  removed: string[];
+}
 
+/**
+ * Lay out the islands for `courses`. Without `prev` everything is generated and arranged. With `prev`, islands
+ * whose level graph did not change are reused as they are, a changed island is regenerated where it stands (it only
+ * moves when its new shape would touch a neighbour) and a new island is put beside the existing ones.
+ */
+export function layoutArchipelago(courses: CourseSpec[], seed: number, prev: IslandPiece[] = []): Layout {
+  if (!prev.length) {
+    const isles = courses.map((c) => generateIsland(c.levels, islandSeed(seed, c.id), 0.5));
+    const offsets = arrange(isles, seed);
+    // islands are generated again with their final base temperature (placement does not depend on climate)
+    const pieces = courses.map((c, i) => makePiece(c, seed, baseTemperature(seed, c.id, offsets[i].dq, offsets[i].dr), offsets[i].dq, offsets[i].dr));
+    return { pieces, changed: courses.map((c) => c.id), removed: [] };
+  }
+  const wanted = new Set(courses.map((c) => c.id));
+  const current = new Map(prev.filter((p) => wanted.has(p.id)).map((p) => [p.id, p]));
+  const changed: string[] = [];
+  for (const course of courses) {
+    const old = current.get(course.id);
+    if (old && old.signature === signatureOf(course.levels)) {
+      old.title = course.title;
+      old.levels = course.levels;
+      old.map.island.title = course.title;
+      old.map.island.levels = course.levels;
+      old.map.courses![0].title = course.title;
+      continue;
+    }
+    const others = [...current.values()].filter((p) => p.id !== course.id);
+    let piece = old ? makePiece(course, seed, old.T0, old.dq, old.dr) : placeBeside(course, seed, others);
+    if (old && collides(piece.map.tiles.map((t) => t.hex), others)) piece = placeBeside(course, seed, others);
+    current.set(course.id, piece);
+    changed.push(course.id);
+  }
+  return { pieces: courses.map((c) => current.get(c.id)!), changed, removed: prev.filter((p) => !wanted.has(p.id)).map((p) => p.id) };
+}
+
+/**
+ * Join the islands into one map (tile indices run through all islands in order). Pass the previous map as `into`
+ * to update it in place: progress, unlocks, fog and ships are kept, everything positional is replaced.
+ */
+export function mergePieces(pieces: IslandPiece[], into?: MapData): MapData {
   const tiles: Tile[] = [];
   const byKey = new Map<string, number>();
   const levelTile = new Map<string, number>();
   const roads: RoadPath[] = [];
-  const allLevels: Level[] = [];
-  const progress: ProgressByLevel = {};
-
-  final.forEach((isl, i) => {
-    const { dq, dr } = offsets[i];
-    for (const lt of [...isl.tiles.values()].sort((a, b) => a.hex.r - b.hex.r || a.hex.q - b.hex.q)) {
-      const h = { q: lt.hex.q + dq, r: lt.hex.r + dr };
-      const px = toPixel(h, HEX_SIZE);
-      const idx = tiles.length;
-      byKey.set(key(h), idx);
-      tiles.push({ index: idx, hex: h, x: px.x, z: px.y, step: lt.step, height: lt.step * STEP_HEIGHT, biome: lt.biome, coast: false, landmass: i, levelId: lt.levelId, shore: lt.shore });
-      if (lt.levelId) levelTile.set(lt.levelId, idx);
+  const levels: Level[] = [];
+  const courses: NonNullable<MapData["courses"]> = [];
+  pieces.forEach((p, i) => {
+    p.start = tiles.length;
+    let x = 0, z = 0, top = 0, n = 0;
+    for (const t of p.map.tiles) {
+      const g: Tile = { ...t, index: p.start + t.index, landmass: i, liftIndex: p.liftBase >= 0 ? p.liftBase + t.index : undefined };
+      tiles.push(g);
+      byKey.set(key(g.hex), g.index);
+      if (g.levelId) levelTile.set(g.levelId, g.index);
+      // banner anchor: over the levels, or over the whole islet while it has none
+      if (g.levelId || !p.levels.length) { x += g.x; z += g.z; n++; top = Math.max(top, g.height); }
     }
-    allLevels.push(...courses[i].levels);
-    Object.assign(progress, progressFor(courses[i].levels, params.progressPct[i] ?? 0));
-    for (const r of isl.roads) {
-      const idxs = r.hexes.map((h) => byKey.get(key({ q: h.q + dq, r: h.r + dr }))!);
-      roads.push({ from: r.from, to: r.to, tiles: idxs });
-    }
+    for (const r of p.map.roads) roads.push({ from: r.from, to: r.to, tiles: r.tiles.map((t) => t + p.start) });
+    levels.push(...p.levels);
+    courses.push({ id: p.id, title: p.title, levelIds: p.levels.map((l) => l.id), at: n ? { x: x / n, z: z / n, top } : undefined });
   });
-  for (const t of tiles) t.coast = neighbors(t.hex).some((nb) => !byKey.has(key(nb)));
-
-  const available = new Set<string>();
-  for (const l of allLevels) if (l.requires.every((r) => progress[r]?.done)) available.add(l.id);
-
-  let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
-  for (const t of tiles) { minX = Math.min(minX, t.x); maxX = Math.max(maxX, t.x); minZ = Math.min(minZ, t.z); maxZ = Math.max(maxZ, t.z); }
-  const m = HEX_SIZE * 4;
-  const island: Island = { id: "archipelago", title: "Study archipelago", subtitle: `${count} courses`, levels: allLevels };
-  const result: MapData = {
-    tiles, byKey, island,
-    courses: courses.map((c) => ({ id: c.id, title: c.title, levelIds: c.levels.map((l) => l.id) })),
-    progress, available, levelTile, roads, ships: NOTES, fogZones: [],
-    bounds: { minX: minX - m, maxX: maxX + m, minZ: minZ - m, maxZ: maxZ + m },
-  };
-  applyFog(result, params.fogPct ?? 0);
-  return result;
+  const island: Island = { id: "archipelago", title: "Study archipelago", subtitle: `${pieces.length} courses`, levels };
+  const map: MapData = into ?? { tiles, byKey, island, courses, progress: {}, available: new Set(), levelTile, roads, ships: [], fogZones: [], bounds: boundsOf(tiles) };
+  Object.assign(map, { tiles, byKey, island, courses, levelTile, roads, bounds: boundsOf(tiles) });
+  sharePieceState(map, pieces);
+  return map;
 }
 
+/** The islands' own maps read progress, unlocks and fog from the merged map. Call after replacing any of them. */
+export function sharePieceState(map: MapData, pieces: IslandPiece[]) {
+  for (const p of pieces) {
+    p.map.progress = map.progress;
+    p.map.available = map.available;
+    p.map.fogged = map.fogged;
+  }
+}
+
+/* ---------- generated demo map ---------- */
+
+export function sampleCourses(params: GenParams): CourseSpec[] {
+  const count = Math.max(1, Math.min(12, Math.round(params.courses)));
+  return Array.from({ length: count }, (_, i) => buildCourse(i, rng(params.seed * 31 + i * 7 + 1)));
+}
+
+/** The demo archipelago of sample courses, with its islands. */
+export function generateArchipelago(params: GenParams): { map: MapData; pieces: IslandPiece[] } {
+  const courses = sampleCourses(params);
+  const { pieces } = layoutArchipelago(courses, params.seed);
+  const map = mergePieces(pieces);
+  courses.forEach((c, i) => Object.assign(map.progress, progressFor(c.levels, params.progressPct[i] ?? 0)));
+  for (const l of map.island.levels) if (l.requires.every((r) => map.progress[r]?.done)) map.available.add(l.id);
+  map.ships = NOTES;
+  applyFog(map, params.fogPct ?? 0);
+  sharePieceState(map, pieces);
+  return { map, pieces };
+}
+
+export function generateMap(params: GenParams): MapData {
+  return generateArchipelago(params).map;
+}
+
+/* ---------- fog ---------- */
+
 /**
- * Hide the last `pct` percent of every course's chapters in mist: they exist but are not generated yet. Updates
- * `map.fogged` and `map.fogZones` (the first chapter of a course always stays visible). Call `Mist.setHexRegion` and
- * rebuild the markers afterwards when changing it at runtime.
+ * Hide exactly the given levels in mist (they exist but are not generated yet). Updates `map.fogged` and
+ * `map.fogZones`, one soft patch per level. Call `Mist.setHexRegion` and refresh the markers afterwards.
  */
-export function applyFog(map: MapData, pct: number) {
-  const fogged = new Set<string>();
+export function setFogged(map: MapData, ids: Iterable<string>, radius = 11, core = 0.55) {
+  const fogged = new Set(ids);
   const zones: MapData["fogZones"] = [];
-  for (const c of map.courses ?? []) {
-    const k = Math.min(c.levelIds.length - 1, Math.round((Math.max(0, Math.min(100, pct)) / 100) * c.levelIds.length));
-    for (const id of c.levelIds.slice(c.levelIds.length - k)) {
-      fogged.add(id);
-      const t = map.tiles[map.levelTile.get(id)!];
-      if (t) {
-        // a solid, thinner bank plus a dense drifting veil on top of it: reads as one soft cloud over the stretch
-        zones.push({ x: t.x, z: t.z, radius: 15, peak: 0.93, core: 0.6 });
-        zones.push({ x: t.x, z: t.z, radius: 15, core: 0.6, veil: true });
-      }
-    }
+  for (const id of fogged) {
+    const t = map.tiles[map.levelTile.get(id) ?? -1];
+    if (t) zones.push({ x: t.x, z: t.z, radius, peak: 0.93, core });
   }
   map.fogged = fogged;
   map.fogZones = zones;
 }
 
-void DIRS;
+/**
+ * Demo control: hide the last `pct` percent of every course's chapters in mist (the first chapter of a course
+ * always stays visible). The app sets fog per level with `setFogged`.
+ */
+export function applyFog(map: MapData, pct: number) {
+  const ids: string[] = [];
+  for (const c of map.courses ?? []) {
+    const k = Math.min(c.levelIds.length - 1, Math.round((Math.max(0, Math.min(100, pct)) / 100) * c.levelIds.length));
+    ids.push(...c.levelIds.slice(c.levelIds.length - k));
+  }
+  setFogged(map, ids, 15, 0.6);
+}

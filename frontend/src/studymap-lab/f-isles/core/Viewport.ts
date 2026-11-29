@@ -1,6 +1,6 @@
 import { Events } from "./Events";
 
-/** Size and pixel ratio of the canvas; `change` fires on every resize, `throttleChange` after resizing settles. */
+/** Size and pixel ratio of the map's host element; `change` fires on every resize, `throttleChange` after resizing settles. */
 export class Viewport {
   events = new Events();
   width = 1;
@@ -12,16 +12,25 @@ export class Viewport {
   /** 0.6..1, lowered at runtime by `Rendering` when frames are slow. */
   adaptiveScale = 1;
   pixelRatio = 1;
+  private timeout: number | undefined;
+  private observer: ResizeObserver | null = null;
+  private onResize = () => {
+    const { width, height, pixelRatio } = this;
+    this.measure();
+    if (width === this.width && height === this.height && pixelRatio === this.pixelRatio) return;
+    this.events.trigger("change");
+    clearTimeout(this.timeout);
+    this.timeout = window.setTimeout(() => this.events.trigger("throttleChange"), 400);
+  };
 
+  /** `domElement` is the element the canvas fills (the canvas itself gets a pixel size from the renderer). */
   constructor(public domElement: HTMLElement) {
     this.measure();
-    let timeout: number | undefined;
-    addEventListener("resize", () => {
-      this.measure();
-      this.events.trigger("change");
-      clearTimeout(timeout);
-      timeout = window.setTimeout(() => this.events.trigger("throttleChange"), 400);
-    });
+    addEventListener("resize", this.onResize);
+    if (typeof ResizeObserver === "function") {
+      this.observer = new ResizeObserver(this.onResize);
+      this.observer.observe(domElement);
+    }
   }
 
   /** Pixel ratio the device and the pixel budget allow at the current size (before adaptive scaling). */
@@ -36,5 +45,11 @@ export class Viewport {
     this.height = Math.max(1, b.height);
     this.ratio = this.width / this.height;
     this.pixelRatio = this.allowedRatio * this.adaptiveScale;
+  }
+
+  dispose() {
+    removeEventListener("resize", this.onResize);
+    this.observer?.disconnect();
+    clearTimeout(this.timeout);
   }
 }

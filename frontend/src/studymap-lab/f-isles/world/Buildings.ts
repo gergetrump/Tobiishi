@@ -4,7 +4,7 @@ import type { Ctx } from "../context";
 import { levelState, type LevelState, type MapData } from "../data/types";
 import { DefaultMaterial } from "../material/DefaultMaterial";
 import { bigHouseGeometry, flagGeometry, lanternPostGeometry, smallHouseGeometry } from "./geometry/houses";
-import type { TileLift } from "./TileLift";
+import type { Lift } from "./TileLift";
 
 const TINT: Record<LevelState, [number, number, number]> = {
   locked: [0.62, 0.66, 0.78],
@@ -15,24 +15,33 @@ const TINT: Record<LevelState, [number, number, number]> = {
 /** How strongly windows and lanterns glow at night. */
 const LIT: Record<LevelState, number> = { locked: 0, available: 0.75, learning: 1, done: 1 };
 
-interface Instance { tile: number; matrix: THREE.Matrix4; tint: [number, number, number]; lit: number }
+type Part = "house" | "flag" | "lantern";
+interface Slot { part: Part; levelId: string; tile: number; matrix: THREE.Matrix4 }
+interface Batch { mesh: THREE.InstancedMesh; slots: Slot[]; lit: THREE.InstancedBufferAttribute }
+
+const HIDDEN = new THREE.Matrix4().makeScale(0, 0, 0);
 
 /**
  * Level buildings: topic levels are big houses, exercise levels small houses. State shows in the look: locked
  * houses are muted and dark, open ones have lit windows and a lantern at night, finished ones fly a flag.
+ *
+ * Every level owns a house, a flag and a lantern instance from the start; `refresh()` only rewrites instance
+ * matrices, tints and glow, so a state change costs no rebuild and no shader compile.
  */
 export class Buildings {
   readonly meshes: THREE.InstancedMesh[] = [];
+  private batches: Batch[] = [];
+  private map: MapData;
 
-  constructor(private ctx: Ctx, world: { map: MapData; lift: TileLift }) {
+  constructor(private ctx: Ctx, world: { map: MapData; lift: Lift }) {
     const { map, lift } = world;
-    const big: Instance[] = [], small: Instance[] = [], flags: Instance[] = [], lanterns: Instance[] = [];
+    this.map = map;
+    const big: Slot[] = [], small: Slot[] = [], flags: Slot[] = [], lanterns: Slot[] = [];
 
     for (const level of map.island.levels) {
       const ti = map.levelTile.get(level.id);
       if (ti === undefined) continue;
       const t = map.tiles[ti];
-      const state = levelState(map, level.id);
       const yaw = doorYaw(map, ti);
       const at = (lx: number, lz: number, scale = 1) => {
         const m = new THREE.Matrix4().makeRotationY(yaw).scale(new THREE.Vector3(scale, scale, scale));
@@ -41,32 +50,50 @@ export class Buildings {
         m.setPosition(t.x + lx * c + lz * s, t.height, t.z - lx * s + lz * c);
         return m;
       };
-      const base = { tile: ti, tint: TINT[state], lit: LIT[state] };
-      (level.kind === "topic" ? big : small).push({ ...base, matrix: at(0, 0, 1.3) });
-      if (state === "done") flags.push({ ...base, matrix: at(1.0, -0.6), lit: 0 });
-      if (state === "available" || state === "learning") lanterns.push({ ...base, matrix: at(0.95, 1.0), lit: 1 });
+      const base = { levelId: level.id, tile: ti };
+      (level.kind === "topic" ? big : small).push({ ...base, part: "house", matrix: at(0, 0, 1.3) });
+      flags.push({ ...base, part: "flag", matrix: at(1.0, -0.6) });
+      lanterns.push({ ...base, part: "lantern", matrix: at(0.95, 1.0) });
     }
 
     this.build(bigHouseGeometry(), big, lift);
     this.build(smallHouseGeometry(), small, lift);
     this.build(flagGeometry(), flags, lift);
     this.build(lanternPostGeometry(), lanterns, lift);
+    this.refresh();
   }
 
-  private build(geometry: THREE.BufferGeometry, items: Instance[], lift: TileLift) {
-    if (!items.length) return;
+  /** Re-read every level's state from the map: tint, lit windows, flag and lantern. */
+  refresh() {
+    const color = new THREE.Color();
+    for (const { mesh, slots, lit } of this.batches) {
+      slots.forEach((slot, i) => {
+        const state = levelState(this.map, slot.levelId);
+        const shown = slot.part === "house" || (slot.part === "flag" ? state === "done" : state === "available" || state === "learning");
+        mesh.setMatrixAt(i, shown ? slot.matrix : HIDDEN);
+        mesh.setColorAt(i, color.setRGB(...TINT[state]));
+        lit.array[i] = slot.part === "house" ? LIT[state] : slot.part === "lantern" ? 1 : 0;
+      });
+      mesh.instanceMatrix.needsUpdate = true;
+      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+      lit.needsUpdate = true;
+    }
+  }
+
+  private build(geometry: THREE.BufferGeometry, slots: Slot[], lift: Lift) {
+    if (!slots.length) return;
     const { ctx } = this;
-    const n = items.length;
-    const tileIdx = new Float32Array(n), lit = new Float32Array(n);
+    const n = slots.length;
+    const tileIdx = new Float32Array(n);
     const mesh = new THREE.InstancedMesh(geometry, undefined as any, n);
-    items.forEach((it, i) => {
+    slots.forEach((it, i) => {
       mesh.setMatrixAt(i, it.matrix);
-      mesh.setColorAt(i, new THREE.Color(...it.tint));
+      mesh.setColorAt(i, new THREE.Color(1, 1, 1));
       tileIdx[i] = it.tile;
-      lit[i] = it.lit;
     });
+    const lit = new THREE.InstancedBufferAttribute(new Float32Array(n), 1);
     const idx = instancedBufferAttribute(new THREE.InstancedBufferAttribute(tileIdx, 1), "float");
-    const litNode = instancedBufferAttribute(new THREE.InstancedBufferAttribute(lit, 1), "float");
+    const litNode = instancedBufferAttribute(lit, "float");
 
     const emissive = (vec3(1, 0.78, 0.4) as any).mul(attribute("glow", "float") as any).mul(litNode as any).mul(ctx.night).mul(2.6);
     const material = new DefaultMaterial(ctx, { vertexColors: true, instanceColors: true, emissiveNode: emissive });
@@ -76,8 +103,22 @@ export class Buildings {
     mesh.material = material;
     mesh.castShadow = true;
     mesh.receiveShadow = true;
+    // zero-scaled (hidden) instances would shrink three's own bounds
+    mesh.frustumCulled = false;
     ctx.scene.add(mesh);
     this.meshes.push(mesh);
+    this.batches.push({ mesh, slots, lit });
+  }
+
+  dispose() {
+    for (const m of this.meshes) {
+      this.ctx.scene.remove(m);
+      m.geometry.dispose();
+      (m.material as THREE.Material).dispose();
+      m.dispose();
+    }
+    this.meshes.length = 0;
+    this.batches = [];
   }
 }
 

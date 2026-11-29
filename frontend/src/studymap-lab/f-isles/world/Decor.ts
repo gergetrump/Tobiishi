@@ -11,7 +11,7 @@ import type { MapData, Tile } from "../data/types";
 import { DefaultMaterial } from "../material/DefaultMaterial";
 import { bushGeometry, pineGeometry, rockGeometry, roundTreeTrunkGeometry } from "./geometry/nature";
 import { MeshBuilder, col } from "./geometry/meshBuilder";
-import type { TileLift } from "./TileLift";
+import type { Lift } from "./TileLift";
 import type { World } from "./World";
 
 /* ---------- tunables ---------- */
@@ -120,8 +120,14 @@ export class Decor {
   private frustum = new THREE.Frustum();
   private tmpMatrix = new THREE.Matrix4();
 
-  constructor(private ctx: Ctx, world: Pick<World, "map" | "lift" | "land" | "view">) {
+  private materials: Record<Kind, THREE.Material>;
+  private view: World["view"];
+  private tick = () => this.update();
+  private onArea = () => { this.lastCam.set(Infinity, 0, 0); };
+
+  constructor(private ctx: Ctx, world: { map: MapData; lift: Lift; view: World["view"] }) {
     const { map, lift, view } = world;
+    this.view = view;
 
     const facing = new THREE.Quaternion().setFromUnitVectors(
       new THREE.Vector3(0, 0, 1),
@@ -135,7 +141,7 @@ export class Decor {
       rock: [rockGeometry(3)],
       flower: [flowerGeometry()],
     };
-    const materials = this.makeMaterials(ctx, lift);
+    const materials = this.materials = this.makeMaterials(ctx, lift);
 
     // chunk the placed instances by axial coordinates
     const byChunk = new Map<string, Chunk>();
@@ -164,8 +170,26 @@ export class Decor {
       this.chunks.push(chunk);
     }
 
-    ctx.ticker.events.on("tick", () => this.update(), 10);
-    view.events.on("areaChange", () => { this.lastCam.set(Infinity, 0, 0); });
+    ctx.ticker.events.on("tick", this.tick, 10);
+    view.events.on("areaChange", this.onArea);
+  }
+
+  /** All meshes (to hide them until their shaders are compiled). */
+  get meshes() {
+    return this.chunks.flatMap((c) => c.meshes.map((m) => m.mesh));
+  }
+
+  dispose() {
+    this.ctx.ticker.events.off("tick", this.tick);
+    this.view.events.off("areaChange", this.onArea);
+    for (const chunk of this.chunks) for (const m of chunk.meshes) {
+      this.ctx.scene.remove(m.mesh);
+      // the base geometries are shared by the lods; only the per-chunk instance buffers are this chunk's own
+      for (const g of m.lods) g.dispose();
+      m.mesh.dispose();
+    }
+    this.chunks = [];
+    for (const m of Object.values(this.materials)) m.dispose();
   }
 
   /* ----- placement of one tile ----- */
@@ -194,7 +218,8 @@ export class Decor {
   }
 
   private place(map: MapData, t: Tile, out: Record<Kind, Inst[]>) {
-    const rnd = rng(t.index * 7919 + 17);
+    // seeded by the hex, not the tile index: a tile keeps its trees when its island is rebuilt around it
+    const rnd = rng((Math.imul(t.hex.q, 73856093) ^ Math.imul(t.hex.r, 19349663)) >>> 0);
     const between = (a: number, b: number) => a + rnd() * (b - a);
     const count = (a: number, b: number) => Math.floor(between(a, b + 1));
     const segs = this.segmentsOf(map, t.index);
@@ -291,7 +316,7 @@ export class Decor {
 
   /* ----- materials ----- */
 
-  private makeMaterials(ctx: Ctx, lift: TileLift) {
+  private makeMaterials(ctx: Ctx, lift: Lift) {
     const a = attribute("iPos", "vec4"); // x, y (tile height), z, tile index
     const b = attribute("iMod", "vec2"); // scale, yaw
     const c = attribute("iCol", "vec3"); // per-instance colour
@@ -316,7 +341,9 @@ export class Decor {
     const plain = () => make({ colorNode: c, vertexColors: true });
 
     // Leaves: alpha from the SDF texture (rotated by the wind), colour from the lit side of the sphere normal
-    const sdf = new THREE.TextureLoader().load("/studymap-lab/f/foliageSDF.png");
+    // one texture per renderer, shared by the decor of every island
+    let sdf = ctx.cache.get("foliageSDF") as THREE.Texture | undefined;
+    if (!sdf) ctx.cache.set("foliageSDF", (sdf = new THREE.TextureLoader().load("/studymap-lab/f/foliageSDF.png")));
     const leafAlpha = texture(sdf, rotateUV(uv(), ctx.wind.offsetNode(a.xz).length().mul(2.2), vec2(0.5))).r;
     const lit = normalWorld.dot(ctx.lighting.directionUniform).smoothstep(0, 1);
     const light = c.mul(vec3(1.25, 1.2, 0.9)).add(0.03);

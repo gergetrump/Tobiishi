@@ -11,6 +11,8 @@ export default defineConfig({
         prototypeLesson: "prototype-lesson.html",
         // The hex isles map page, until it is mounted inside the app shell.
         studymapIsles: "studymap-f.html",
+        // Demo of the mountable map module with mock data.
+        studymapMount: "studymap-mount.html",
       },
     },
   },
