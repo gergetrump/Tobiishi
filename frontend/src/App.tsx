@@ -7,6 +7,7 @@ import { cognitoUserPoolsTokenProvider } from "aws-amplify/auth/cognito";
 import { defaultStorage } from "aws-amplify/utils";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import AccountDetails from "./AccountDetails";
+import placeholder from "./assets/default-avatar.png";
 import Profile from "./Profile";
 import Groups from "./features/groups/Groups";
 
@@ -64,39 +65,83 @@ function StudyPreview() {
   );
 }
 
-function Workspace({ subject, inviteToken, clearInvite }: {
+function Workspace({ subject, claims, inviteToken, clearInvite, busy, onSignOut }: {
   subject: string;
+  claims: Claims;
   inviteToken: string;
   clearInvite: () => void;
+  busy: boolean;
+  onSignOut: () => void;
 }) {
   const [profileComplete, setProfileComplete] = useState<boolean>();
+  const [picture, setPicture] = useState("");
   const hasInvite = Boolean(inviteToken) || new URLSearchParams(location.search).has("invite");
+  const [view, setView] = useState<"map" | "profile" | "groups">(hasInvite ? "groups" : "map");
+  const menu = useRef<HTMLDetailsElement>(null);
+  const visibleView = profileComplete ? view : "profile";
 
-  const [view, setView] = useState<"profile" | "groups">("profile");
   useEffect(() => {
     if (hasInvite) setView("groups");
   }, [hasInvite]);
 
+  function navigate(next: typeof view) {
+    if (menu.current) menu.current.open = false;
+    setView(next);
+  }
+
   return (
-    <div className="demo-workspace">
-      {profileComplete && (
-        <nav className="workspace-nav" aria-label="Workspace">
-          <button type="button" aria-pressed={view === "profile"} onClick={() => setView("profile")}>Profile</button>
-          <button type="button" aria-pressed={view === "groups"} onClick={() => setView("groups")}>Study groups</button>
-          <a href="/prototype.html">Sample course map <span aria-hidden="true">↗</span></a>
-        </nav>
-      )}
-      <div className="workspace-panel">
-        <div hidden={profileComplete && view === "groups"}>
-          <Profile onLoad={setProfileComplete} onSave={() => setProfileComplete(true)} hasInvite={hasInvite} />
+    <>
+      <header className="brand workspace-header">
+        <span className="wordmark"><span className="brand-mark" aria-hidden="true" />Tobiishi</span>
+        {profileComplete && (
+          <nav className="workspace-nav" aria-label="Workspace">
+            <button type="button" aria-pressed={visibleView === "map"} onClick={() => navigate("map")}>Study map</button>
+            <button type="button" aria-pressed={visibleView === "groups"} onClick={() => navigate("groups")}>Study groups</button>
+          </nav>
+        )}
+        <details ref={menu} className="profile-menu" onKeyDown={event => {
+          if (event.key === "Escape" && event.currentTarget.open) {
+            event.currentTarget.open = false;
+            event.currentTarget.querySelector("summary")?.focus();
+          }
+        }}>
+          <summary aria-label="Account menu">
+            <img src={picture.startsWith("data:image/jpeg;base64,") ? picture : placeholder} alt="" width="36" height="36" />
+            <span aria-hidden="true">⌄</span>
+          </summary>
+          <div className="profile-menu-panel">
+            <button type="button" onClick={() => {
+              navigate("profile");
+              requestAnimationFrame(() => document.getElementById("landing-title")?.focus());
+            }}>Your profile</button>
+            <button type="button" disabled={busy} onClick={onSignOut}>Sign out</button>
+          </div>
+        </details>
+      </header>
+      <div className="landing-layout">
+        <div className="workspace-panel" hidden={visibleView !== "profile"}>
+          <AccountDetails claims={claims} />
+          <Profile onLoad={(complete, photo) => {
+            setProfileComplete(complete);
+            setPicture(photo);
+          }} hasInvite={hasInvite} />
         </div>
         {profileComplete && (
-          <div hidden={view !== "groups"}>
+          <div className="workspace-panel" hidden={visibleView !== "groups"}>
             <Groups subject={subject} inviteToken={inviteToken} clearInvite={clearInvite} />
           </div>
         )}
+        {visibleView === "map" && (
+          <section className="workspace-panel map-workspace" aria-labelledby="map-title">
+            <h1 id="map-title">Study map</h1>
+            <div className="map-placeholder">
+              <span className="level-ring current" aria-hidden="true" />
+              <p>The interactive map is in development.</p>
+            </div>
+          </section>
+        )}
       </div>
-    </div>
+    </>
   );
 }
 
@@ -280,29 +325,32 @@ export default function App() {
   const newPassword = screen === "signup" || screen === "reset" || screen === "temporary";
   const needsPassword = screen === "login" || newPassword;
 
+  if (claims && typeof claims.sub === "string") {
+    return (
+      <main className="landing">
+        <Workspace key={claims.sub} subject={claims.sub} claims={claims} inviteToken={inviteToken}
+          clearInvite={() => setInviteToken("")} busy={busy} onSignOut={() => void run(async () => {
+            await signOut();
+            setClaims(undefined);
+            go("login", "You’re signed out.");
+          })} />
+        {error && <p className="workspace-feedback feedback" role="alert">{error}</p>}
+      </main>
+    );
+  }
+
   return (
     <main className="landing">
       <header className="brand">
         <a href="/" className="wordmark"><span className="brand-mark" aria-hidden="true" />Tobiishi</a>
-        {claims && <button type="button" className="secondary" disabled={busy} onClick={() => run(async () => {
-          await signOut();
-          setClaims(undefined);
-          go("login", "You’re signed out.");
-        })}>Sign out</button>}
+
       </header>
-      <div className={claims || restoring ? "landing-layout" : "landing-layout welcome-layout"}>
+      <div className={restoring ? "landing-layout" : "landing-layout welcome-layout"}>
         <section className="landing-content" aria-labelledby="landing-title">
           {restoring ? (
             <>
               <h1 id="landing-title">Tobiishi</h1>
               <p role="status">Restoring your session…</p>
-            </>
-          ) : claims ? (
-            <>
-              <AccountDetails claims={claims} />
-              {typeof claims.sub === "string" && (
-                <Workspace key={claims.sub} subject={claims.sub} inviteToken={inviteToken} clearInvite={() => setInviteToken("")} />
-              )}
             </>
           ) : (
             <>
@@ -367,7 +415,7 @@ export default function App() {
           {notice && <p className="feedback" role="status">{notice}</p>}
           {busy && <p className="feedback" role="status">Working…</p>}
         </section>
-        {!claims && !restoring && <StudyPreview />}
+        {!restoring && <StudyPreview />}
       </div>
     </main>
   );
