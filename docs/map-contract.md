@@ -41,6 +41,7 @@ interface MapInput { islands; members; selectedIslandId?; interactive?; seed? }
 | `uploadMaterial(islandId, file, onProgress, {kind, requestId})` | Direct-S3 flow (below), then one `GET /materials` to return the new row. |
 | `getTopicLesson(islandId, topicId)` | `GET /configuration`, the topic with its `lesson` (rejects when it has none). Feeds the lesson reader. |
 | `listPublicGroups()` | `GET /api/groups/public` → `[{id, name, description\|null, member_count, joined}]`. 404 or 501 (backend not deployed) rejects with `PublicGroupsUnavailable`; the UI shows "no public groups available yet". Non-members see only the member count. |
+| `leaveGroup(groupId)` | `POST /api/groups/{id}/leave` (204; 409 for the owner, 404 for a non-member). Deletes the leaver's progress and notes in that group; the UI confirms first. Reloads the map. |
 | `joinPublicGroup(groupId)` | `POST /api/groups/{id}/join` (204; 404 if not joinable), then the map reloads and the shell focuses the new island. |
 | `requestGeneration`, `getGenerationJob` | No backend. Reject with `NotImplementedInBackend` (`feature`, `proposedEndpoint`); the UI shows "not available yet". |
 | `markComplete(islandId, topicId)` | `PUT /api/groups/{id}/topics/{topic}/completion` (204). |

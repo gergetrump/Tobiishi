@@ -1,10 +1,13 @@
 /* The main screen: the hex isles map filling the viewport, fed by the map API, with the lanes' slot layers on top. */
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { MapApi, MapInput } from "../map";
+import { PublicGroupsUnavailable } from "../map";
+import { discoverGroups, discoverInput, discoverIslandId, type DiscoverGroup } from "./discover";
 import type { MapHandle } from "../map/contract";
 import { mountMap } from "../studymap-lab/f-isles/mount";
 import AvatarLayer from "./slots/AvatarLayer";
 import DropZoneLayer from "./slots/DropZoneLayer";
+import DiscoverLayer from "./slots/DiscoverLayer";
 import EdgeUi from "./slots/EdgeUi";
 import GenerationLayer from "./slots/GenerationLayer";
 import { transitions } from "./transitions";
@@ -26,11 +29,17 @@ export interface MapScreenProps {
   onOpenLesson(islandId: string, topicId: string): void;
   /** Fly to this island as soon as it is on the map (e.g. just joined). A new object requests a new fly-to. */
   focusIsland?: { islandId: string };
+  /** Map-native Discover mode: your islands sink and small public islands rise, each with Join or Leave. */
+  discover?: boolean;
+  /** Leave the mode (Back); `joinedId` is a group joined meanwhile, to focus once your islands are back. */
+  onExitDiscover?(joinedId?: string): void;
+  /** The mode cannot run (list failed, empty, engine error): the host falls back to the Discover page. */
+  onDiscoverFail?(): void;
 }
 
 type Data = { state: "loading" } | { state: "error"; message: string } | { state: "ready"; input: MapInput };
 
-export default function MapScreen({ api, active, reloadKey, onInput, onOpenSettings, onCreateGroup, onJoinGroup, onDiscover, onOpenLesson, focusIsland }: MapScreenProps) {
+export default function MapScreen({ api, active, reloadKey, onInput, onOpenSettings, onCreateGroup, onJoinGroup, onDiscover, onOpenLesson, focusIsland, discover = false, onExitDiscover, onDiscoverFail }: MapScreenProps) {
   const host = useRef<HTMLDivElement>(null);
   const [data, setData] = useState<Data>({ state: "loading" });
   const [retry, setRetry] = useState(0);
@@ -95,23 +104,67 @@ export default function MapScreen({ api, active, reloadKey, onInput, onOpenSetti
     };
   }, [canMount]);
 
+
+  const pendingFocus = useRef<string>(undefined);
+  // Discover mode: load the public groups; on any problem hand over to the Discover page.
+  const [groups, setGroups] = useState<DiscoverGroup[] | null>(null);
+  const [discoverShown, setDiscoverShown] = useState(false);
+  const joinedMeanwhile = useRef<string>(undefined);
+  const failRef = useRef(onDiscoverFail);
+  failRef.current = onDiscoverFail;
   useEffect(() => {
-    if (!handle || !input || input === applied.current) return;
-    applied.current = input;
-    handle.update(input);
-  }, [handle, input]);
+    if (!discover) { setGroups(null); return; }
+    let live = true;
+    joinedMeanwhile.current = undefined;
+    api.listPublicGroups().then(list => {
+      if (!live) return;
+      const all = discoverGroups(list, latestInput.current);
+      if (all.length === 0) failRef.current?.(); else setGroups(all);
+    }, (failure: unknown) => {
+      if (!live) return;
+      if (!(failure instanceof PublicGroupsUnavailable)) console.warn("Discover: could not load public groups", failure);
+      failRef.current?.();
+    });
+    return () => { live = false; };
+  }, [api, discover]);
+  const inDiscover = discover && groups !== null;
+  const discoverMapInput = useMemo(() => groups ? discoverInput(groups) : undefined, [groups?.map(group => group.id).join("\u0001"), groups?.map(group => group.name).join("\u0001")]); // eslint-disable-line react-hooks/exhaustive-deps
+  /** What the engine shows: your islands, or in Discover mode the small public ones. */
+  const shownInput = inDiscover && discoverMapInput ? discoverMapInput : input;
+  const wasDiscover = useRef(false);
+  useEffect(() => {
+    if (!handle) return;
+    setDiscoverShown(false);
+    const leaving = wasDiscover.current && !inDiscover;
+    wasDiscover.current = inDiscover;
+    if (!inDiscover && !leaving) return;
+    let live = true;
+    const unsubscribe = handle.on(event => { if (event.type === "error" && live && inDiscover) failRef.current?.(); });
+    // The update that swaps the islands starts in the next effect; wait for it, then for the rise to finish.
+    void new Promise(resolve => setTimeout(resolve, 60)).then(() => handle.settled?.()).then(() => new Promise(resolve => setTimeout(resolve, inDiscover ? 900 : 300))).then(() => {
+      if (!live) return;
+      if (inDiscover) { handle.frameAll(); setDiscoverShown(true); }
+      else if (!pendingFocus.current) handle.frameAll();
+    });
+    return () => { live = false; unsubscribe(); };
+  }, [handle, inDiscover]);
+
+  useEffect(() => {
+    if (!handle || !shownInput || shownInput === applied.current) return;
+    applied.current = shownInput;
+    handle.update(shownInput);
+  }, [handle, shownInput]);
 
   // Focus a requested island once it is on the map: a joined group appears after the reload that follows the join.
-  const pendingFocus = useRef<string>(undefined);
   useEffect(() => { pendingFocus.current = focusIsland?.islandId; }, [focusIsland]);
   useEffect(() => {
     const id = pendingFocus.current;
-    if (!id || !handle || !input || input !== applied.current || !input.islands.some(island => island.id === id)) return;
+    if (!id || !handle || inDiscover || !input || input !== applied.current || !input.islands.some(island => island.id === id)) return;
     pendingFocus.current = undefined;
     // The engine rebuilds for the new island and the page that covered the map fades out first: fly once both are done.
     const timer = window.setTimeout(() => handle.flyToIsland(id), 700);
     return () => window.clearTimeout(timer);
-  }, [handle, input, focusIsland]);
+  }, [handle, input, focusIsland, inDiscover]);
 
   // Pages over the map: the islands dip while covered and come back afterwards (animation only, never awaited).
   const shownActive = useRef(true);
@@ -158,10 +211,24 @@ export default function MapScreen({ api, active, reloadKey, onInput, onOpenSetti
       <div ref={host} className="shell-map-host" tabIndex={-1} />
       {handle && input && (
         <div className="shell-layers">
-          <AvatarLayer handle={handle} input={input} api={api} />
-          <DropZoneLayer handle={handle} input={input} api={api} />
-          <GenerationLayer handle={handle} input={input} api={api} onOpenLesson={onOpenLesson} />
-          <EdgeUi handle={handle} input={input} onOpenSettings={onOpenSettings} onDiscover={onDiscover} api={api} />
+          {inDiscover ? discoverShown && groups && (
+            <DiscoverLayer handle={handle} api={api} groups={groups}
+              onChanged={(groupId, joined) => {
+                if (joined) joinedMeanwhile.current = groupId;
+                else if (joinedMeanwhile.current === groupId) joinedMeanwhile.current = undefined;
+                setGroups(current => current && current.flatMap(group => group.id !== groupId ? [group]
+                  : !joined && group.ownOnly ? []
+                  : [{ ...group, joined, memberCount: group.memberCount === null ? null : Math.max(0, group.memberCount + (joined ? 1 : -1)) }]));
+              }}
+              onBack={() => onExitDiscover?.(joinedMeanwhile.current)} />
+          ) : (
+            <>
+              <AvatarLayer handle={handle} input={input} api={api} />
+              <DropZoneLayer handle={handle} input={input} api={api} />
+              <GenerationLayer handle={handle} input={input} api={api} onOpenLesson={onOpenLesson} />
+              <EdgeUi handle={handle} input={input} onOpenSettings={onOpenSettings} onDiscover={onDiscover} api={api} />
+            </>
+          )}
         </div>
       )}
       {message && <div className="shell-map-message">{message}</div>}

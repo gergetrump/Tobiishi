@@ -34,6 +34,8 @@ export default function AppShell({ subject, claims, inviteToken, clearInvite, bu
   const [lessonTarget, setLessonTarget] = useState<{ islandId: string; topicId: string }>();
   /** Asks the map to fly to an island once it is shown (set after joining a public group). */
   const [focusIsland, setFocusIsland] = useState<{ islandId: string }>();
+  /** Map-native Discover mode is on (your islands sink, public islands rise). */
+  const [discoverMode, setDiscoverMode] = useState(false);
   const panelTrigger = useRef<HTMLElement>(null);
   const groupsTrigger = useRef<HTMLElement>(null);
 
@@ -44,6 +46,8 @@ export default function AppShell({ subject, claims, inviteToken, clearInvite, bu
     setGroupsPanel("join");
   }, [hasInvite]);
 
+  const discoverModeRef = useRef(false);
+  discoverModeRef.current = discoverMode;
   const currentView = useRef(view);
   currentView.current = view;
 
@@ -67,6 +71,21 @@ export default function AppShell({ subject, claims, inviteToken, clearInvite, bu
     // A page closed again before this frame must not take the focus back.
     if (next === "settings") requestAnimationFrame(() => { if (currentView.current === "settings") document.getElementById("settings-title")?.focus(); });
     if (next === "profile") requestAnimationFrame(() => { if (currentView.current === "profile") document.getElementById("landing-title")?.focus(); });
+  }
+
+  /** Discover study groups: on the map when it can animate, else the page (reduced motion, narrow screen, no map yet, or a failure). */
+  function startDiscover() {
+    const reduced = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+    // Phones: the cards would overlap on the small map, so the page is the better list.
+    const narrow = typeof matchMedia === "function" && matchMedia("(max-width: 600px)").matches;
+    if (reduced || narrow || !mapInput || mapInput.islands.length === 0) { navigate("discover"); return; }
+    if (currentView.current !== "map") closePanel();
+    setDiscoverMode(true);
+  }
+
+  function exitDiscover(joinedId?: string) {
+    setDiscoverMode(false);
+    if (joinedId) setFocusIsland({ islandId: joinedId });
   }
 
   function openLesson(islandId: string, topicId: string) {
@@ -117,6 +136,7 @@ export default function AppShell({ subject, claims, inviteToken, clearInvite, bu
   useEffect(() => {
     function onEscape(event: KeyboardEvent) {
       if (event.key !== "Escape" || event.defaultPrevented || event.isComposing) return;
+      if (discoverModeRef.current && currentView.current === "map") { event.preventDefault(); exitDiscover(); return; }
       if (profileComplete && currentView.current !== "map") {
         event.preventDefault();
         closePanel();
@@ -149,7 +169,10 @@ export default function AppShell({ subject, claims, inviteToken, clearInvite, bu
           onOpenSettings={() => navigate("settings")}
           onCreateGroup={() => navigate("groups", "create")}
           onJoinGroup={() => navigate("groups", "join")}
-          onDiscover={() => navigate("discover")}
+          onDiscover={startDiscover}
+          discover={discoverMode}
+          onExitDiscover={exitDiscover}
+          onDiscoverFail={() => { setDiscoverMode(false); navigate("discover"); }}
           onOpenLesson={openLesson}
           focusIsland={focusIsland} />
       </StrictMode>
@@ -158,7 +181,7 @@ export default function AppShell({ subject, claims, inviteToken, clearInvite, bu
         <div className="shell-overlay-host">
           <SettingsView claims={claims} api={api} islands={mapInput?.islands} busy={busy} onClose={closePanel} onSignOut={onSignOut}
             onOpen={(target: SettingsTarget) => target === "profile" ? navigate("profile")
-              : target === "discover" ? navigate("discover")
+              : target === "discover" ? startDiscover()
               : navigate("groups", target === "groups" ? undefined : target)} />
         </div>
       )}
