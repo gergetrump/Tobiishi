@@ -1,0 +1,90 @@
+# Map data contract
+
+The hex map engine draws what the app gives it; the React app owns authentication, requests, uploads and progress writes. This document defines the data that crosses that boundary, how it is filled from today's backend, and what the backend would need to add. Statements marked *(unverified)* were not checked against code or a running system.
+
+Code: `frontend/src/map/` (`contract.ts` types, `api.ts` interface, `mapping.ts` pure translation, `realApi.ts`, `mockApi.ts`, `index.ts` factory). The engine keeps an identical copy of the types in `frontend/src/studymap-lab/f-isles/mountTypes.ts`; change both together.
+
+## Types
+
+```ts
+type LevelStatus = 'fogged' | 'known' | 'generated' | 'done';
+interface MapTopic { id; title; kind: 'topic' | 'exercise'; status: LevelStatus;
+  progress?: { reading; answered; total; firstTry; done } }
+interface MapIsland { id; title; topics: MapTopic[] }   // island = study group = course
+interface MapMember { id; name; avatarUrl?; islandId; topicId: string | null; completedTopicIds: string[] }
+interface MapInput { islands; members; selectedIslandId?; interactive?; seed? }
+```
+
+| Status | Meaning | Map look |
+| --- | --- | --- |
+| `fogged` | The topic probably exists, nothing is uploaded or generated for it. | Under fog. |
+| `known` | Material or an outline exists, content is not generated yet. Any member may start generation. | Visible outline, not enterable. |
+| `generated` | Level content exists. | Normal building, enterable. |
+| `done` | The **current user** completed it. Status is per viewer: the same topic can be `done` for one member and `generated` for another. | Completed building. |
+
+- Islands keep the backend order of `GET /api/groups` (by name, then ID). Topics keep the owner's saved order; the path runs `topics[i] → topics[i+1]`.
+- `MapMember.id` is the Cognito subject. A person in several groups appears once **per island**, so the unique key is `(islandId, id)`.
+- `topicId` is where the avatar stands: the member's most recently completed topic; `null` means the island's arrival area.
+- `avatarUrl` is a JPEG data URL from the profile document, or absent (the app shows its fallback avatar). The mock uses small SVG data URLs.
+- `progress` is optional. The real backend has no reading or answer tracking, so the real client never sets it; the mock does, using the prototype's `LevelProgress` shape.
+- A newly created group has no topics until the owner configures them; the engine must accept an island with an empty `topics` list.
+
+## MapApi
+
+`createMapApi()` returns one shared instance per page: the mock when the URL has `?mock=1` or the build sets `VITE_MAP_API=mock`, otherwise the real client. `subscribe(listener)` delivers a fresh `MapInput` after changes made through the same instance (upload, completion, generation, profile, create/join). Changes by other members are only seen on the next `loadMap()`; there is no push channel.
+
+| Method | Real backend today |
+| --- | --- |
+| `currentUserId()` | `GET /api/me` → `sub` (or an injected `getSubject`, e.g. the claim the app already holds). |
+| `loadMap()` | `GET /api/groups`; per group `GET /configuration`, all pages of `GET /members?after=`, `GET /materials` (only to count lectures); per member `GET /members/{sub}/progress`. That is 3 + pages + members requests per group, with no batching. |
+| `listMaterials(islandId)` | `GET /api/groups/{id}/materials`. |
+| `uploadMaterial(islandId, file, onProgress, {kind, requestId})` | Direct-S3 flow (below), then one `GET /materials` to return the new row. |
+| `requestGeneration`, `getGenerationJob` | No backend. Reject with `NotImplementedInBackend` (`feature`, `proposedEndpoint`); the UI shows "not available yet". |
+| `markComplete(islandId, topicId)` | `PUT /api/groups/{id}/topics/{topic}/completion` (204). |
+| `getProfile`, `putProfile` | `GET`/`PUT /api/me/documents/profile` with `revision`; `displayName` and `picture` (JPEG data URL, at most 120 000 characters to be shown to others) are read from and merged into the document, other fields (bio) are kept. Stale revision → 409. |
+| `listGroups`, `createGroup(name)` | `GET`/`POST /api/groups`. |
+| `acceptInvite(token)` | `POST /api/invites/accept` with `{token}` and the Cognito **ID** token (email check). |
+
+Authentication stays client-side (Amplify). The real client takes an optional `request` function, defaulting to `api()` in `src/api/client.ts`, which attaches the session token.
+
+### Placeholder topic status (real client)
+
+The backend stores no per-topic status. Until it does, `deriveTopicStatus` in `mapping.ts` derives one deterministically:
+
+1. `done` if the current user completed the topic;
+2. `generated` if any member completed it, or it is the first topic (an island always has a way in);
+3. `known` if its index is below the number of lecture PDFs in the group (lecture *N* is assumed to cover topic *N*);
+4. otherwise `fogged`.
+
+This is a stand-in, not a model of generated content: rule 2 marks a topic generated only because someone pressed "Mark complete", and rule 3 ignores which topic a lecture actually covers. Every configured topic is `kind: 'topic'`; the backend has no exercise levels yet. The mock follows its own simpler rule: uploading a lecture lifts the first fogged topic to `known`, and a generation job lifts its topic to `generated` after about 3 s.
+
+## Upload paths
+
+| | Group materials (direct S3) | Course-scoped knowledge pipeline |
+| --- | --- | --- |
+| Routes | `POST /api/groups/{g}/materials/uploads` `{request_id, filename, kind: lecture\|exercise\|exam, size_bytes}` → presigned S3 POST; browser posts the file; `POST …/uploads/{id}/complete` | `POST /api/groups/{g}/courses/{c}/materials/uploads` with `Idempotency-Key`, `{filename, document_type, origin, byte_size, sha256}` → signed S3 PUT; `POST …/materials/{id}/complete`; then `/batches` review and publish |
+| Limits | 50 MiB, PDF signature checked on completion | 50 MiB / 500 pages; checksum-bound |
+| Needs | Group membership | A course in the group (one per group), origin labels, SHA-256 in the browser |
+| Result | Row in the group explorer, queued job; **not processed** until assigned to a course (`POST …/courses/{c}/materials/{id}/assign`) | Processed into knowledge-graph proposals |
+| Used by | `GroupMaterials.tsx` and the map client (shared helper `src/api/groupMaterials.ts`) | `features/knowledge/GraphPreview.tsx`, shown only when `VITE_PREVIEW=true` |
+
+The map client uses the direct-S3 group path because it is what the current app ships, needs no course or origin labels at drop time, and is already live-tested up to 50 MiB (ROADMAP). Moving drops onto the course-scoped path (or assigning them afterwards) is a decision for the generation phase.
+
+## Proposed backend extensions
+
+Proposals only; none of these exist.
+
+1. **Per-topic status.** Add `status: 'fogged' | 'known' | 'generated'` to each configuration topic (or a separate `GET /api/groups/{g}/topics` view). `done` stays derived per viewer from progress. Replaces the placeholder rule.
+2. **Source materials per topic.** A topic ↔ material link (`topic.material_ids[]`, set at upload or by the lecture processor), so `known` means "a lecture for this topic is uploaded" and uploads can target a topic.
+3. **Generation trigger and job polling.** `POST /api/groups/{g}/topics/{t}/generate` with `Idempotency-Key` → `202 {job_id}`; `GET /api/groups/{g}/generation-jobs/{job_id}` → `{status: queued|running|succeeded|failed, progress?, error?, topic_id}`. Same lease/retry pattern as the existing processing and research jobs. Repeating the trigger while a job runs returns the running job.
+4. **Permission rule.** Any current group member may trigger generation of a topic that is `known` (unfogged but not generated). `fogged` topics need material first; `generated` topics need an explicit regenerate (owner or reviewer, to be decided). Non-members get 404 as elsewhere.
+5. **Generation output.** Reuse the prototype's `lesson/1` schema (`frontend/src/prototype/api/types.ts`: chapters of `lesson` blocks and question sets). Every block and question carries provenance `{material_id, page, quote?}` (the existing `SourceRef` has `img`, `page`, `label`; add `material_id`), plus `model`, `prompt_version` and `generated_at` on the lesson, so quality can be evaluated against the source later. Output should go through the existing review flow before members see it *(the review/publish coupling is a proposal)*.
+6. **Chapter-level completion.** The avatar tag wants "X % of this chapter". Today only completed topic IDs exist. Needs per-member, per-topic progress (`reading`, `answered`, `total`, `firstTry`, matching `MapTopic.progress`), ideally returned in bulk: `GET /api/groups/{g}/progress` for all members in one call, which also removes the per-member request fan-out in `loadMap()`.
+7. **Current vs. last topic.** `last_topic_id` is the most recently *completed* topic, so a member who opened topic 5 still stands on topic 4. Decide whether the map needs a separate `current_topic_id` (last opened) for "where my friends are now"; v1 uses `last_topic_id`.
+8. **Exercise levels.** Topics need a `kind` (`topic` / `exercise`) once the exercise processor places exercise levels.
+
+## Not verified
+
+- The real client has not been run against the testing backend (no credentials were used); request shapes are taken from `backend/app/routes/groups.py`, `materials.py`, `material_uploads.py`, `profile.py` and `main.py`, and from the existing frontend calls.
+- Load time of `loadMap()` for large groups (one progress request per member).
+- That the engine renders SVG data URLs as avatar textures (mock only).

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { api } from "../../api/client";
+import { fileError, uploadGroupMaterial, type MaterialKind, type UploadProgress } from "../../api/groupMaterials";
 
 const categories = {
   lecture: "Lecture",
@@ -7,49 +8,9 @@ const categories = {
   exam: "Exam",
 };
 
-type Kind = keyof typeof categories;
+type Kind = MaterialKind;
 type Material = { id: string; filename: string; kind: Kind; status: string; can_delete: boolean };
 type Topic = { id: string; name: string };
-
-const maxUploadSize = 50 * 1024 * 1024;
-type SignedUpload = { url: string; fields: Record<string, string> };
-type UploadProgress = { label: string; percent?: number };
-
-function fileError(file: File): string {
-  if (file.size > maxUploadSize) {
-    return `${file.name} is ${(file.size / 1024 / 1024).toFixed(1)} MiB. The upload limit is 50 MiB.`;
-  }
-  return file.size ? "" : "Choose a nonempty PDF.";
-}
-
-function uploadToS3(ticket: SignedUpload, file: File, progress: (state: UploadProgress) => void) {
-  return new Promise<void>((resolve, reject) => {
-    const form = new FormData();
-    for (const [key, value] of Object.entries(ticket.fields)) form.append(key, value);
-    form.append("file", file);
-
-    const request = new XMLHttpRequest();
-    request.open("POST", ticket.url);
-    request.timeout = 15 * 60 * 1000;
-    request.upload.onprogress = event => {
-      const percent = event.lengthComputable ? Math.min(100, Math.floor(event.loaded / event.total * 100)) : undefined;
-      progress({ label: "Uploading to S3…", percent });
-    };
-    request.upload.onload = () => progress({ label: "Waiting for S3 to confirm the upload…" });
-    request.onload = () => {
-      if (request.status >= 200 && request.status < 300) {
-        resolve();
-      } else if (request.status === 413 || request.responseText.includes("<Code>EntityTooLarge</Code>")) {
-        reject(new Error("S3 rejected the file size. Choose a PDF of 50 MiB or less."));
-      } else {
-        reject(new Error(`S3 couldn’t accept the upload (HTTP ${request.status}). Try again.`));
-      }
-    };
-    request.onerror = () => reject(new Error("The upload connection failed. Try again."));
-    request.ontimeout = () => reject(new Error("The upload timed out. Try again on a faster connection."));
-    request.send(form);
-  });
-}
 
 export default function GroupMaterials({ groupId, section }: { groupId: string; section: "files" | "upload" }) {
   const path = `/groups/${groupId}/materials`;
@@ -98,16 +59,7 @@ export default function GroupMaterials({ groupId, section }: { groupId: string; 
       if (problem) throw new Error(problem);
       uploadKey.current ||= crypto.randomUUID();
       try {
-        setProgress({ label: "Preparing upload…" });
-        const { id, upload } = await api<{ id: string; upload: SignedUpload | null }>(`${path}/uploads`, "POST", {
-          request_id: uploadKey.current, filename: file.name, kind, size_bytes: file.size,
-        });
-        if (upload) {
-          setProgress({ label: "Uploading to S3…", percent: 0 });
-          await uploadToS3(upload, file, setProgress);
-        }
-        setProgress({ label: "Verifying file and adding it to the explorer…" });
-        await api(`${path}/uploads/${id}/complete`, "POST");
+        await uploadGroupMaterial(groupId, file, kind, uploadKey.current, setProgress);
         setFile(undefined);
         uploadKey.current = "";
         if (fileInput.current) fileInput.current.value = "";
