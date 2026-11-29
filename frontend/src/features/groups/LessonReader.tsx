@@ -5,7 +5,7 @@ import ScrollProgressBar from "./ScrollProgressBar";
 import IslandTileButton from "./IslandTileButton";
 import StudyBookShell from "./StudyBookShell";
 import FormulaHoverCard, { useGlossaryMarks, useGlossaryWords } from "./FormulaHover";
-import { readingStorageKey, useReadingProgress, type ProgressItem } from "./useReadingProgress";
+import { readingStorageKey, useReadingProgress, type ProgressItem, type ReadingSync } from "./useReadingProgress";
 import type { OutlineEntry } from "./OutlineRail";
 import LessonQuiz from "./LessonQuiz";
 import { LessonTutor, useLessonInsights } from "./LessonTutor";
@@ -75,13 +75,15 @@ export type LessonCompletion = {
  * The lesson of one topic: sections with the margin AI tutor, the PDF source pane, the quiz and "Mark complete".
  * Used by the island view of the study-group pages and by the map shell. Fills its positioned parent.
  */
-export default function LessonReader({ groupId, groupName, topic, closeLabel, completion, tutor = true, onClose }: {
+export default function LessonReader({ groupId, groupName, topic, closeLabel, completion, readingSync, tutor = true, onClose }: {
   groupId: string;
   groupName: string;
   topic: Topic;
   /** Text of the buttons that leave the reader, e.g. "Back to map". */
   closeLabel: string;
   completion?: LessonCompletion;
+  /** Reports the reading percent to the server and merges the server's percent into the rail. Leave it out for local-only progress. */
+  readingSync?: ReadingSync;
   /** False when there is no backend for the margin AI tutor (offline demo): no notes are loaded, asking says so. */
   tutor?: boolean;
   onClose: () => void;
@@ -118,7 +120,7 @@ export default function LessonReader({ groupId, groupName, topic, closeLabel, co
   ], [lesson, hasQuestions]);
   const progress = useReadingProgress({
     scrollerRef: scroller, items, questionsKey: lesson?.questions?.length ? "questions" : undefined,
-    storageKey: user ? readingStorageKey(user, groupId, topic.id) : undefined,
+    storageKey: user ? readingStorageKey(user, groupId, topic.id) : undefined, sync: readingSync,
   });
   const entries: OutlineEntry[] = items.map((item, index) => {
     const isQuestions = item.key === "questions";
@@ -241,7 +243,12 @@ export default function LessonReader({ groupId, groupName, topic, closeLabel, co
           {lesson ? (
             <StudyBookShell title={topic.name} goalMinutes={lesson.goalMinutes} entries={entries} percent={progress.percent}
               formulas={lesson.keyFormulas} formulasId={formulasId} onGo={goTo}
-              footer={completion ? <div className="sb-complete">{completeButton}{completion.error && <p role="alert">{completion.error}</p>}</div> : undefined}>
+              footer={completion ? (
+                <div className="sb-complete">
+                  {progress.percent >= 100 && !completion.done && <p className="sb-hint">You've read everything: mark it complete when you're ready.</p>}
+                  {completeButton}{completion.error && <p role="alert">{completion.error}</p>}
+                </div>
+              ) : undefined}>
               {reading}
             </StudyBookShell>
           ) : reading}
