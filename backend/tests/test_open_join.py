@@ -1,5 +1,6 @@
 # Verify discovery and joining of open groups, offline with a fake connection and against PostgreSQL when available.
 import os
+from pathlib import Path
 from unittest import TestCase, skipUnless
 from unittest.mock import patch
 from uuid import uuid4
@@ -110,6 +111,50 @@ class LeaveRouteTests(RouteCase):
             self.assertEqual(self.deletes(conn), [])
 
 
+class OwnerRouteTests(RouteCase):
+    def call(self, conn, method, suffix="", **kwargs):
+        with patch("app.routes.groups.connect", return_value=conn):
+            return self.client.request(method, f"/api/groups/{uuid4()}{suffix}", **kwargs)
+
+    def writes(self, conn):
+        return [(sql, p) for sql, p in conn.calls if sql.startswith(("DELETE", "UPDATE"))]
+
+    def cases(self):
+        return (("DELETE", "", {}), ("PUT", "/open", {"json": {"open": True}}))
+
+    def test_owner_succeeds(self):
+        for method, suffix, kwargs in self.cases():
+            conn = FakeConn(group_row={"owner_sub": self.sub})
+            self.assertEqual(self.call(conn, method, suffix, **kwargs).status_code, 204)
+            self.assertIn("FOR UPDATE", conn.calls[0][0])
+            self.assertEqual(len(self.writes(conn)), 1)
+        conn = FakeConn(group_row={"owner_sub": self.sub})
+        self.call(conn, "PUT", "/open", json={"open": False})
+        self.assertEqual(self.writes(conn)[0][1][0], False)
+
+    def test_member_who_is_not_owner_gets_403_and_no_write(self):
+        for method, suffix, kwargs in self.cases():
+            conn = FakeConn(group_row={"owner_sub": str(uuid4())})
+            response = self.call(conn, method, suffix, **kwargs)
+            self.assertEqual(response.status_code, 403)
+            self.assertTrue(response.json()["detail"].startswith("Only the owner can"))
+            self.assertEqual(self.writes(conn), [])
+
+    def test_non_member_or_missing_group_gets_404_and_no_write(self):
+        for method, suffix, kwargs in self.cases():
+            for row in ({"owner_sub": str(uuid4())}, None):
+                conn = FakeConn(group_row=row, member=False)
+                if row is None:
+                    # a missing group has no row to lock; membership check answers 404 first
+                    conn.group_row = {"owner_sub": ""}
+                self.assertEqual(self.call(conn, method, suffix, **kwargs).status_code, 404)
+                self.assertEqual(self.writes(conn), [])
+
+    def test_open_requires_a_boolean_body(self):
+        conn = FakeConn(group_row={"owner_sub": self.sub})
+        self.assertEqual(self.call(conn, "PUT", "/open", json={}).status_code, 422)
+
+
 @skipUnless(os.getenv("TOBIISHI_TEST_DATABASE_URL"), "requires disposable PostgreSQL")
 class OpenJoinDatabaseTests(TestCase):
     @classmethod
@@ -182,3 +227,47 @@ class OpenJoinDatabaseTests(TestCase):
         self.assertEqual(left, 0)  # progress rows cascade with the membership row
         self.sub = owner
         self.assertEqual(self.client.get(f"/api/groups/{group_id}/configuration").json()["revision"], 2)
+
+
+    def test_owner_can_open_close_and_delete(self):
+        import psycopg
+        group_id = self.client.post("/api/groups", json={"name": "Owner synthetic group"}).json()["id"]
+        owner = self.sub
+        self.assertFalse(self.mine(group_id)["open_join"])
+        self.assertEqual(self.client.put(f"/api/groups/{group_id}/open", json={"open": True}).status_code, 204)
+        self.assertTrue(self.mine(group_id)["open_join"])
+        self.sub = str(uuid4())
+        self.assertIn(group_id, [g["id"] for g in self.client.get("/api/groups/public").json()])
+        self.assertEqual(self.client.put(f"/api/groups/{group_id}/open", json={"open": False}).status_code, 404)
+        self.assertEqual(self.client.post(f"/api/groups/{group_id}/join").status_code, 204)
+        self.assertEqual(self.client.put(f"/api/groups/{group_id}/open", json={"open": False}).status_code, 403)
+        self.assertEqual(self.client.delete(f"/api/groups/{group_id}").status_code, 403)
+        member = self.sub
+        self.sub = owner
+        self.assertEqual(self.client.put(f"/api/groups/{group_id}/open", json={"open": False}).status_code, 204)
+        self.assertNotIn(group_id, [g["id"] for g in self.client.get("/api/groups/public").json()])
+        self.sub = member
+        self.assertEqual(self.client.get(f"/api/groups/{group_id}/configuration").status_code, 200)  # members stay
+        self.sub = owner
+        self.assertEqual(self.client.post(f"/api/groups/{group_id}/courses", json={"name": "Course"}).status_code, 201)
+        self.assertEqual(self.client.delete(f"/api/groups/{group_id}").status_code, 204)
+        self.assertEqual(self.client.delete(f"/api/groups/{group_id}").status_code, 404)
+        with psycopg.connect(os.environ["DATABASE_URL"]) as conn:
+            for table in ("study_groups", "study_group_members", "courses"):
+                column = "id" if table == "study_groups" else "group_id"
+                self.assertEqual(conn.execute(f"SELECT count(*) FROM {table} WHERE {column} = %s", (group_id,)).fetchone()[0], 0)
+
+    def mine(self, group_id):
+        return next(g for g in self.client.get("/api/groups").json() if g["id"] == group_id)
+
+    def test_migration_opens_only_advanced_control(self):
+        import psycopg
+        with psycopg.connect(os.environ["DATABASE_URL"]) as conn:
+            owner = str(uuid4())
+            ids = {name: uuid4() for name in ("Advanced Control", "advanced control", "Advanced Control 2")}
+            for name, gid in ids.items():
+                conn.execute("INSERT INTO study_groups (id, name, owner_sub) VALUES (%s, %s, %s)", (gid, name, owner))
+            sql = (Path(__file__).parents[1] / "app/sql/012_open_advanced_control.sql").read_text()
+            conn.execute(sql.replace("INSERT INTO schema_revisions (revision) VALUES (12);", ""))
+            opened = {n: conn.execute("SELECT open_join FROM study_groups WHERE id = %s", (g,)).fetchone()[0] for n, g in ids.items()}
+        self.assertEqual(opened, {"Advanced Control": True, "advanced control": False, "Advanced Control 2": False})

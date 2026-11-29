@@ -19,6 +19,10 @@ class NameInput(BaseModel):
     name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
 
 
+class OpenInput(BaseModel):
+    open: bool
+
+
 class InviteInput(BaseModel):
     user_sub: UUID
 
@@ -43,7 +47,7 @@ def require_owner(conn, group_id: UUID, sub: str):
 def list_groups(claims: Identity):
     with connect() as conn:
         return conn.execute(
-            """SELECT g.id, g.name, g.owner_sub FROM study_groups g
+            """SELECT g.id, g.name, g.owner_sub, g.open_join FROM study_groups g
                JOIN study_group_members m ON g.id = m.group_id
                WHERE m.user_sub = %s ORDER BY g.name, g.id""",
             (claims["sub"],),
@@ -257,6 +261,31 @@ def leave(group_id: UUID, claims: Identity):
         if group["owner_sub"] == sub:
             raise HTTPException(status_code=409, detail="The owner cannot leave the study group.")
         conn.execute("DELETE FROM study_group_members WHERE group_id = %s AND user_sub = %s", (group_id, sub))
+    return Response(status_code=204)
+
+
+def lock_group_as_owner(conn, group_id: UUID, sub: str, action: str):
+    group = conn.execute("SELECT owner_sub FROM study_groups WHERE id = %s FOR UPDATE", (group_id,)).fetchone()
+    require_member(conn, group_id, sub)
+    if group["owner_sub"] != sub:
+        raise HTTPException(status_code=403, detail=f"Only the owner can {action}.")
+
+
+@router.delete("/{group_id}", status_code=204)
+def delete_group(group_id: UUID, claims: Identity):
+    with connect() as conn:
+        lock_group_as_owner(conn, group_id, claims["sub"], "delete the study group")
+        # Foreign keys cascade to members, progress, insights, courses, materials and graph rows.
+        # Uploaded S3 objects are not removed here.
+        conn.execute("DELETE FROM study_groups WHERE id = %s", (group_id,))
+    return Response(status_code=204)
+
+
+@router.put("/{group_id}/open", status_code=204)
+def set_open(group_id: UUID, body: OpenInput, claims: Identity):
+    with connect() as conn:
+        lock_group_as_owner(conn, group_id, claims["sub"], "open or close the study group")
+        conn.execute("UPDATE study_groups SET open_join = %s WHERE id = %s", (body.open, group_id))
     return Response(status_code=204)
 
 

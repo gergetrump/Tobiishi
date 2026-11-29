@@ -77,9 +77,17 @@ The hosting stack's ignored `backend.auto.tfvars` sets `testing_api_origin` to t
 
 ## Open-join groups
 
-Migration `011_open_join.sql` adds `study_groups.open_join` (default `false`, so existing groups stay private). `GET /api/groups/public` lists up to 50 open groups (id, name, description, member count, whether the caller already joined; never owner or member IDs) and `POST /api/groups/{group_id}/join` adds the caller as a member (204, idempotent; 404 for a missing or non-open group). `POST /api/groups/{group_id}/leave` (204) removes the caller's membership: 404 if the group is missing or the caller is not a member, 409 for the owner (owners cannot leave; there is no ownership transfer yet). The progress and lesson-insight tables reference the membership row with `ON DELETE CASCADE`, so leaving also deletes the caller's topic progress and saved lesson insights; rejoining starts fresh. Joining changes neither the owner nor the configuration revision. The app role has no UPDATE on `open_join`, and there is deliberately no API route to flip it: owners cannot publish groups.
+Migration `011_open_join.sql` adds `study_groups.open_join` (default `false`, so groups stay private). Migration `012_open_advanced_control.sql` sets it for the group named exactly `Advanced Control` (case-sensitive; re-running is harmless and touches only that column). Migration `013_group_delete_and_open.sql` grants the app role `DELETE` on `study_groups` and `UPDATE (open_join)`, and rebuilds every foreign key without a cascade that points at group-owned tables with `ON DELETE CASCADE`.
 
-Runbook to publish a group, run by an administrator with the migrate-style admin Lambda or an admin database session:
+- `GET /api/groups/public` lists up to 50 open groups: id, name, description, member count and whether the caller joined. An owner who opens a group publishes exactly its name, description and member count to every signed-in user; owner and member IDs are never returned.
+- `GET /api/groups` now includes `open_join` for each of the caller's groups.
+- `POST /api/groups/{group_id}/join` (204, idempotent; 404 for a missing or non-open group). Joining changes neither owner nor configuration revision.
+- `POST /api/groups/{group_id}/leave` (204): 404 for a missing group or non-member, 409 for the owner. The progress and lesson-insight tables reference the membership row with `ON DELETE CASCADE`, so leaving also deletes the caller's topic progress and lesson insights; rejoining starts fresh.
+- `PUT /api/groups/{group_id}/open` with `{"open": true|false}` (204): owner only. Members stay when a group is closed again.
+- `DELETE /api/groups/{group_id}` (204): owner only; foreign-key cascades remove members, invites, progress, insights, courses, materials, jobs and knowledge graph rows. Known limitation: uploaded S3 objects are not deleted and stay orphaned.
+- Both owner routes answer 404 to non-members and 403 (`Only the owner can ...`) to members who are not the owner.
+
+Fallback runbook, if the automatic flip in 012 did not match (for example the group was renamed), run as an administrator with the migrate-style admin Lambda or an admin database session:
 
 ```sql
 -- 1. Read-only: find the group by name and confirm the id.
@@ -91,6 +99,8 @@ UPDATE study_groups SET open_join = true WHERE id = '<uuid from step 1>';
 -- 3. Unpublish (members who already joined stay members).
 UPDATE study_groups SET open_join = false WHERE id = '<uuid from step 1>';
 ```
+
+The migration runner applies `app/sql/*.sql` in filename order and the production workflow only requires `schema_revision >= 8`; no test pins the latest revision.
 
 ## Shared course knowledge
 

@@ -42,7 +42,8 @@ interface MapInput { islands; members; selectedIslandId?; interactive?; seed? }
 | `requestGeneration`, `getGenerationJob` | No backend. Reject with `NotImplementedInBackend` (`feature`, `proposedEndpoint`); the UI shows "not available yet". |
 | `markComplete(islandId, topicId)` | `PUT /api/groups/{id}/topics/{topic}/completion` (204). |
 | `getProfile`, `putProfile` | `GET`/`PUT /api/me/documents/profile` with `revision`; `displayName` and `picture` (JPEG data URL, at most 120 000 characters to be shown to others) are read from and merged into the document, other fields (bio) are kept. Stale revision → 409. |
-| `listGroups`, `createGroup(name)` | `GET`/`POST /api/groups`. |
+| `listGroups`, `createGroup(name)` | `GET`/`POST /api/groups`. `GET` items carry `open_join: bool`. |
+| Open groups (backend) | `GET /api/groups/public` → `[{id, name, description, member_count, joined}]`; `POST /api/groups/{g}/join` and `/leave` (204; leave is 409 for the owner); owner only: `PUT /api/groups/{g}/open` `{open: bool}` and `DELETE /api/groups/{g}` (204; 403 `Only the owner can ...` for other members, 404 for non-members). Deleting does not remove S3 objects. |
 | `acceptInvite(token)` | `POST /api/invites/accept` with `{token}` and the Cognito **ID** token (email check). |
 
 Authentication stays client-side (Amplify). The real client takes an optional `request` function, defaulting to `api()` in `src/api/client.ts`, which attaches the session token.
