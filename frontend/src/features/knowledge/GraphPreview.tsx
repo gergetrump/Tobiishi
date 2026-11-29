@@ -152,6 +152,17 @@ export default function GraphPreview({ groupId }: { groupId: string }) {
     });
   }
 
+  function downloadBatch(batch: Batch) {
+    const url = URL.createObjectURL(new Blob([JSON.stringify(batch, null, 2)], { type: "application/json" }));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `knowledge-batch-${batch.id}.json`;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 0);
+  }
+
   return <section aria-label="Course knowledge preview">
     <h3>Course knowledge</h3>
     <p>Review generated items and their source pages before publishing. This preview is temporary.</p>
@@ -190,6 +201,8 @@ export default function GraphPreview({ groupId }: { groupId: string }) {
         return <article key={batch.id}>
           <p>Batch {batch.id}: {batch.status}</p>
           <p>{coveredPages} page classifications recorded. Review uncertain pages and every proposed item before publishing.</p>
+          <button type="button" onClick={() => downloadBatch(batch)}>Download batch JSON</button>
+          <details><summary>Show full batch JSON</summary><pre>{JSON.stringify(batch, null, 2)}</pre></details>
           <details><summary>Page classifications and processing notices ({draft.notices.length})</summary>
             <ul>{draft.notices.map((message, index) => <li key={index}>{message}</li>)}</ul>
           </details>
