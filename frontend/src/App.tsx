@@ -118,7 +118,7 @@ function Workspace({ subject, claims, inviteToken, clearInvite, busy, onSignOut 
           </div>
         </details>
       </header>
-      <div className="landing-layout">
+      <div className={visibleView === "map" ? "map-layout" : "landing-layout"}>
         <div className="workspace-panel" hidden={visibleView !== "profile"}>
           <AccountDetails claims={claims} />
           <Profile onLoad={(complete, photo) => {

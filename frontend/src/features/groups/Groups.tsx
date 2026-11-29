@@ -135,8 +135,7 @@ export default function Groups({ subject, inviteToken, clearInvite, showMap, ope
 
   if (showMap) {
     return (
-      <section className="map-water" aria-labelledby="map-title">
-        <h1 id="map-title">Study map</h1>
+      <section className="map-water" aria-label="Study map">
         {!groupsLoaded ? (
           <div className="map-message">
             {busy ? <p role="status">Loading study groups…</p> : (
