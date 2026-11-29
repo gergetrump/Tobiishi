@@ -21,6 +21,10 @@ const HEX_MARGIN = 6;
 /** The map border stays completely clear this far beyond the bounds, then thickens into mist over BORDER_WIDTH. */
 const CLEAR_BEYOND = 8;
 const BORDER_WIDTH = 14;
+/** Zone fog has a rolling top: the ground, trees and walls sink into it while roofs poke out above (world y). */
+const FOG_TOP = 3.0;
+const FOG_TOP_ROLL = 1.7;
+const FOG_TOP_SOFT = 1.3;
 
 /**
  * Soft mist over the borders of the map and over areas that are not generated yet. A small blurred density texture in
@@ -111,10 +115,15 @@ export class Mist {
     // stays partly see-through (houses and trees show as soft shapes) and rolls slowly instead of sitting flat.
     const n1 = texture(ctx.noises.perlin, worldXZ.mul(0.065).add(drift.mul(0.35))).r;
     const n2 = texture(ctx.noises.perlin, worldXZ.mul(0.15).sub(drift.mul(0.5))).r;
-    const puff = n1.mul(0.6).add(n2.mul(0.4));
-    const z = sample.g;
-    const raw = z.mul(float(0.12).add(puff.mul(1.15)));
-    const zone = tslSmoothstep(0.2, 0.98, raw).mul(0.9);
+    const puff = n1.mul(0.6).add(n2.mul(0.4)).toVar();
+    const z = sample.g.toVar();
+    const raw = z.mul(float(0.12).add(puff.mul(1.15))).toVar();
+    // height: a rolling top (puffs raise it, gaps lower it); fragments above it are not fogged, so rooftops stay visible
+    const top = float(FOG_TOP).add(puff.sub(0.5).mul(2 * FOG_TOP_ROLL)).toVar();
+    const below = float(1).sub(tslSmoothstep(top.sub(FOG_TOP_SOFT), top.add(FOG_TOP_SOFT), positionWorld.y));
+    // denser towards the ground: low fog is thicker and more opaque, thinning out towards the rolling top
+    const low = float(1).sub(tslSmoothstep(0.0, top, positionWorld.y)).toVar();
+    const zone = tslSmoothstep(0.2, 0.98, raw.add(z.mul(low).mul(0.35))).mul(float(0.88).add(low.mul(0.1))).mul(below);
     return { border: border.mul(this.strength), zone: zone.mul(this.strength), puff };
   }
 
