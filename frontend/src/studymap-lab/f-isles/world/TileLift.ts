@@ -7,6 +7,8 @@ import { HOVER_LIFT } from "../constants";
 /** What things standing on tiles need from the lift: the shader lookup, the hover switch and the current value. */
 export interface Lift {
   liftOf(indexNode: any): any;
+  /** TSL: growth of what stands on the tile (houses, trees, grass), 1 = full size, 0 = not grown. */
+  growOf(indexNode: any): any;
   set(index: number, raised: boolean): void;
   value(index: number): number;
 }
@@ -18,6 +20,10 @@ export interface Lift {
  *
  * The texture has more slots than tiles: every island takes a block of slots (`alloc`) and gives it back when it is
  * rebuilt (`free`), so the slots of the other islands never move.
+ *
+ * Two more per-slot values serve scene transitions: an `offset` added to the lift without a spring (islands sinking
+ * and rising) and a `grow` factor (second channel, stored as 1 - grow so a cleared slot means full size) that scales
+ * houses, trees and grass on the tile around their foot.
  */
 export class TileLift implements Lift {
   readonly texture: THREE.DataTexture;
@@ -25,6 +31,8 @@ export class TileLift implements Lift {
   private springs = new Map<number, Spring>();
   private raised = new Set<number>();
   private bias = new Map<number, number>();
+  private offsets: Float32Array;
+  private dirty = new Set<number>();
   private width: number;
   private blocks: { base: number; count: number }[] = [];
   private tick = () => this.update(this.ctx.ticker.delta);
@@ -33,8 +41,10 @@ export class TileLift implements Lift {
 
   constructor(private ctx: Ctx, count: number) {
     this.width = Math.max(1, Math.ceil(Math.sqrt(count + 1)));
-    this.data = new Float32Array(this.width * this.width);
-    this.texture = new THREE.DataTexture(this.data, this.width, this.width, THREE.RedFormat, THREE.FloatType);
+    // R = lift, G = 1 - grow
+    this.data = new Float32Array(this.width * this.width * 2);
+    this.offsets = new Float32Array(this.width * this.width);
+    this.texture = new THREE.DataTexture(this.data, this.width, this.width, THREE.RGFormat, THREE.FloatType);
     this.texture.minFilter = this.texture.magFilter = THREE.NearestFilter;
     this.texture.generateMipmaps = false;
     this.texture.needsUpdate = true;
@@ -48,7 +58,7 @@ export class TileLift implements Lift {
       if (b.base - base >= count) break;
       base = b.base + b.count;
     }
-    if (base + count > this.data.length) return -1;
+    if (base + count > this.offsets.length) return -1;
     this.blocks.push({ base, count });
     this.blocks.sort((a, b) => a.base - b.base);
     return base;
@@ -63,7 +73,10 @@ export class TileLift implements Lift {
       this.springs.delete(k);
       this.raised.delete(k);
       this.bias.delete(k);
-      this.data[k] = 0;
+      this.dirty.delete(k);
+      this.offsets[k] = 0;
+      this.data[k * 2] = 0;
+      this.data[k * 2 + 1] = 0;
     }
     this.texture.needsUpdate = true;
   }
@@ -72,6 +85,7 @@ export class TileLift implements Lift {
   block(base: number): Lift {
     return {
       liftOf: (indexNode: any) => this.liftOf(indexNode.add(base)),
+      growOf: (indexNode: any) => this.growOf(indexNode.add(base)),
       set: (index, raised) => { if (index >= 0) this.set(base + index, raised); },
       value: (index) => this.value(base + index),
     };
@@ -99,37 +113,77 @@ export class TileLift implements Lift {
     }
   }
 
+  /** Lift of a slot at rest (hover and bias, without the spring). */
+  private rest(index: number) {
+    return (this.raised.has(index) ? HOVER_LIFT : 0) + (this.bias.get(index) ?? 0);
+  }
+
   private retarget(index: number) {
-    const target = (this.raised.has(index) ? HOVER_LIFT : 0) + (this.bias.get(index) ?? 0);
+    const target = this.rest(index);
     let s = this.springs.get(index);
-    if (!s) { s = new Spring(this.data[index], 0, 140, 13); this.springs.set(index, s); }
+    if (!s) { s = new Spring(this.data[index * 2] - this.offsets[index], 0, 140, 13); this.springs.set(index, s); }
     s.target = target;
+  }
+
+  /** Extra lift of a slot that is applied as it is, without the spring (sinking and rising islands); 0 removes it. */
+  setOffset(index: number, amount: number) {
+    if (index < 0 || index >= this.offsets.length || this.offsets[index] === amount) return;
+    this.offsets[index] = amount;
+    this.dirty.add(index);
+  }
+
+  offset(index: number) {
+    return this.offsets[index] ?? 0;
+  }
+
+  /** Growth of what stands on a slot: 1 full size (default), 0 not grown, above 1 for an overshoot. */
+  setGrow(index: number, grow: number) {
+    if (index < 0 || index >= this.offsets.length) return;
+    const shrink = 1 - grow;
+    if (this.data[index * 2 + 1] === shrink) return;
+    this.data[index * 2 + 1] = shrink;
+    this.texture.needsUpdate = true;
+  }
+
+  grow(index: number) {
+    return 1 - (this.data[index * 2 + 1] ?? 0);
   }
 
   /** Current lift of a tile in world units (CPU side, for ships/labels). */
   value(index: number) {
-    return this.data[index] ?? 0;
+    return this.data[index * 2] ?? 0;
   }
 
   private update(dt: number) {
-    if (!this.springs.size) return;
+    if (!this.springs.size && !this.dirty.size) return;
     for (const [i, s] of this.springs) {
       if (this.instant) { s.value = s.target; s.velocity = 0; }
-      this.data[i] = this.instant ? s.target : s.update(dt);
+      this.data[i * 2] = (this.instant ? s.target : s.update(dt)) + this.offsets[i];
       if (Math.abs(s.value - s.target) < 0.001 && Math.abs(s.velocity) < 0.01) {
-        this.data[i] = s.target;
+        this.data[i * 2] = s.target + this.offsets[i];
         this.springs.delete(i);
       }
     }
+    for (const i of this.dirty) if (!this.springs.has(i)) this.data[i * 2] = this.rest(i) + this.offsets[i];
+    this.dirty.clear();
     this.texture.needsUpdate = true;
+  }
+
+  private sample(indexNode: any) {
+    const w: any = float(this.width);
+    const x = indexNode.mod(w).add(0.5);
+    const y = indexNode.div(w).floor().add(0.5);
+    return (texture(this.texture, vec2(x, y).div(w)) as any).level(0);
   }
 
   /** TSL: lift of the tile whose index is `indexNode` (a float node). Safe to use in vertex shaders. */
   liftOf(indexNode: any) {
-    const w: any = float(this.width);
-    const x = indexNode.mod(w).add(0.5);
-    const y = indexNode.div(w).floor().add(0.5);
-    return (texture(this.texture, vec2(x, y).div(w)) as any).level(0).r;
+    return this.sample(indexNode).r;
+  }
+
+  /** TSL: growth (see `setGrow`) of the tile whose index is `indexNode`. */
+  growOf(indexNode: any) {
+    return float(1).sub(this.sample(indexNode).g);
   }
 
   dispose() {

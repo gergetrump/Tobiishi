@@ -11,6 +11,8 @@ The signed-in app around the hex map. `App.tsx` composes `auth/AuthFlow` (Cognit
 | `../auth/authClient.ts` | `AuthClient` seam (Amplify by default; dev-only mock `mockAuthClient.ts` for `?mock=1&auth=1`) | forms lane |
 | `AppShell.tsx` | Onboarding gate, map, pages over the map, Escape and focus return | shell |
 | `MapScreen.tsx` | Mounts `mountMap` full-viewport, feeds it from `createMapApi()`, loading / error / empty states, renders the slots | shell |
+| `transitions.ts` | Animation hooks between screens (instant defaults) | shell |
+| `transitions.impl.ts`, `transitionCover.ts` | The installed transitions: landing scene to map, settings dip, unfog pop, `tobiishi:unfog` listener | transitions lane |
 | `useMapEvents.ts` | `useMapEvents(handle, cb, types?)`: the map's event bus for slots | shell |
 | `theme.css` | `--map-*` tokens (cream card look of the map UI) for everything drawn over the map | shared, add tokens only |
 | `shell.css` | Shell layout | shell |

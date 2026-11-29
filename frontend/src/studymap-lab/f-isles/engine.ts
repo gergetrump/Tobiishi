@@ -15,6 +15,11 @@ import { RainLines } from "./world/RainLines";
 import { WindLines } from "./world/WindLines";
 import { Leaves } from "./world/Leaves";
 import { Lightnings } from "./world/Lightnings";
+import { Choreo, SINK, backIn, backOut, elasticOut, power1InOut, power2In, tickerWait } from "./world/Choreo";
+import { tween } from "./core/tween";
+import type { MistZone } from "./core/Mist";
+import { DIRS, key } from "../core/hex";
+import { rng } from "../core/rng";
 
 export interface EngineOptions {
   /** Ambient sound, music and interface sounds (start on the first gesture). */
@@ -27,7 +32,16 @@ export interface EngineOptions {
   levelCard: boolean;
   /** No camera easing, springs or reveal animation. */
   reducedMotion: boolean;
+  /** First appearance: the loading ring and circular reveal ("reveal"), or the islands rising from the sea ("rise"). */
+  entrance?: "reveal" | "rise";
 }
+
+/** How far the islands dip while a page covers the map (world units), and for how long. */
+const DIP_DEPTH = -1.6;
+const DIP_DUR = 0.5;
+/** Mist over a topic that leaves the fog thins out over this long (seconds), redrawn this often. */
+const MIST_CLEAR = 1.1;
+const MIST_STEP = 0.1;
 
 const frame = () => new Promise<void>((r) => requestAnimationFrame(() => r()));
 
@@ -75,6 +89,20 @@ export class Engine {
   effects: Record<string, unknown> = {};
   /** Resolves when the reveal animation has finished. */
   revealed: Promise<void> = Promise.resolve();
+  /** Tile sinking, rising and growing (scene transitions). */
+  choreo!: Choreo;
+  /** The islands are dipped under a page (see `dip`). */
+  private dipped: { zoom: number } | null = null;
+  /** Zoom the camera is easing back to after a dip (so a quick second dip remembers the real one). */
+  private undipZoom: number | null = null;
+  private undipRun = 0;
+  /** Mist zones that are thinning out after their topic left the fog. */
+  private clearing: { zone: MistZone; t: number }[] = [];
+  private clearingTimer = 0;
+  /** Pending waits and frame callbacks, ended by `destroy`. */
+  private live = new Set<() => void>();
+  /** Bumped whenever the land field is rasterised again, so an older coast snapshot is not put back. */
+  private landVersion = 0;
   destroyed = false;
   private canvas!: HTMLCanvasElement;
   private restorePosition: string | null = null;
@@ -123,6 +151,9 @@ export class Engine {
     }
     this.world = world;
     world.liftStore.instant = options.reducedMotion;
+    this.choreo = new Choreo(ctx.ticker, world.liftStore);
+    this.choreo.instant = options.reducedMotion;
+    ctx.ticker.events.on("tick", this.stepMist, 13);
     mergePieces(pieces, map); // tiles learn their lift slot
 
     // decor is the slow part: one island per frame
@@ -159,6 +190,16 @@ export class Engine {
     intro.set(0.85);
     await frame();
 
+    // Rising entrance: every tile starts under the sea with nothing grown, and the sea shows no coast yet
+    const rise = options.entrance === "rise" && !options.reducedMotion;
+    let coast: Uint16Array | null = null;
+    if (rise) {
+      const slots = this.allSlots();
+      this.choreo.setNow(slots, "offset", SINK);
+      this.choreo.setNow(slots, "grow", 0);
+      coast = this.clearCoast();
+    }
+
     // Compile every shader in parallel (with a camera that sees the hidden layer), then show the scene
     await this.compile();
     for (const o of hidden) o.layers.set(0);
@@ -168,6 +209,8 @@ export class Engine {
     if (options.reducedMotion) {
       intro.skip();
       ui.show();
+    } else if (rise) {
+      this.revealed = this.rise(intro, coast!);
     } else {
       this.revealed = intro.reveal(view);
       const t = window.setTimeout(() => { if (!this.destroyed) ui.show(); }, 1800);
@@ -175,15 +218,213 @@ export class Engine {
     }
   }
 
+  /** Lift slots of every tile of every island. */
+  private allSlots(pieces: IslandPiece[] = this.pieces): number[] {
+    const out: number[] = [];
+    for (const p of pieces) if (p.liftBase >= 0) for (let i = 0; i < p.map.tiles.length; i++) out.push(p.liftBase + i);
+    return out;
+  }
+
+  /** Empty the coast (foam, shallows) from the sea; returns the field to put back with `restoreCoast`. */
+  private clearCoast(): Uint16Array {
+    const data = this.world.land.texture.image.data as Uint16Array;
+    const saved = data.slice();
+    data.fill(0);
+    this.world.land.texture.needsUpdate = true;
+    return saved;
+  }
+
+  private restoreCoast(saved: Uint16Array) {
+    const data = this.world.land.texture.image.data as Uint16Array;
+    if (data.length !== saved.length) return;
+    data.set(saved);
+    this.world.land.texture.needsUpdate = true;
+  }
+
+  /** Wait `secs` of scene time; resolves at once when the engine is destroyed meanwhile. */
+  private wait(secs: number) {
+    const w = tickerWait(this.ctx.ticker, secs);
+    this.live.add(w.cancel);
+    return w.done.then(() => { this.live.delete(w.cancel); });
+  }
+
+  /**
+   * Rising entrance (after the landing scene): the loading ring closes, the islands surface tile by tile from the
+   * middle of the view outwards, then trees, houses and grass grow in with a small overshoot while the camera eases
+   * in (timings after Bruno Simon's folio-2025 reveal: back.out surfacing, power1.inOut camera).
+   */
+  private async rise(intro: Intro, coast: Uint16Array) {
+    const { ctx, view, choreo } = this;
+    intro.close();
+    const focus = ctx.focus;
+    const rand = rng(17);
+    let far = 1;
+    for (const p of this.pieces) for (const t of p.map.tiles) far = Math.max(far, Math.hypot(t.x - focus.x, t.z - focus.z));
+    const items: Parameters<Choreo["run"]>[0] = [];
+    const delays: number[] = [];
+    for (const p of this.pieces) {
+      if (p.liftBase < 0) continue;
+      for (const t of p.map.tiles) {
+        const d = Math.hypot(t.x - focus.x, t.z - focus.z) / far;
+        const delay = 0.25 + d * 1.5 + rand() * 0.15;
+        delays.push(delay);
+        items.push({ slot: p.liftBase + t.index, channel: "offset", to: 0, delay, dur: 1.1, ease: backOut(1.2) });
+        items.push({ slot: p.liftBase + t.index, channel: "grow", to: 1, delay: delay + 0.55 + rand() * 0.2, dur: 0.9, ease: backOut(2) });
+      }
+    }
+    const done = choreo.run(items);
+    // the camera settles from a little further out
+    const end = view.zoomTarget;
+    view.zoom = view.zoomTarget = Math.min(1, end + 0.12);
+    tween(ctx.ticker, view, "zoomTarget", end, 2.2, power1InOut);
+    // the coast appears once about half the land has broken the surface
+    delays.sort((a, b) => a - b);
+    const version = this.landVersion;
+    void this.wait((delays[delays.length >> 1] ?? 0) + 0.6).then(() => { if (!this.destroyed && version === this.landVersion) this.restoreCoast(coast); });
+    void this.wait(1.6).then(() => { if (!this.destroyed) this.ui.show(); });
+    await done;
+  }
+
+  /**
+   * Dip every island a little under the sea while a page covers the map (true), or bring them back (false), with a
+   * small camera drift. Repeated calls take over from wherever the last one is. Resolves when the motion ends.
+   */
+  dip(down: boolean): Promise<void> {
+    // reduced motion: the page simply covers the map
+    if (this.destroyed || !this.world || this.options.reducedMotion) return Promise.resolve();
+    const { view, ctx } = this;
+    if (down && !this.dipped) this.dipped = { zoom: this.undipZoom ?? view.zoomTarget };
+    const back = this.dipped;
+    if (!down) this.dipped = null;
+    if (!down && !back) return Promise.resolve();
+    if (!down && back) {
+      this.undipZoom = back.zoom;
+      const run = ++this.undipRun;
+      void this.wait(DIP_DUR + 0.15).then(() => { if (run === this.undipRun && !this.dipped) this.undipZoom = null; });
+    }
+    const focus = ctx.focus;
+    const items: Parameters<Choreo["run"]>[0] = [];
+    for (const p of this.pieces) {
+      if (p.liftBase < 0) continue;
+      for (const t of p.map.tiles) {
+        // a ripple from the middle of the view: near tiles go first
+        const delay = Math.min(0.12, Math.hypot(t.x - focus.x, t.z - focus.z) * 0.002);
+        items.push({ slot: p.liftBase + t.index, channel: "offset", to: down ? DIP_DEPTH : 0, delay, dur: DIP_DUR, ease: down ? power2In : backOut(1.4) });
+      }
+    }
+    if (back) tween(ctx.ticker, view, "zoomTarget", down ? Math.min(1, back.zoom + 0.06) : back.zoom, DIP_DUR + 0.1, power1InOut);
+    return this.choreo.run(items);
+  }
+
+  /**
+   * A level's content was generated: its building ducks into the ground and pops out again with an elastic
+   * overshoot, the tile bounces, and the trees, bushes and grass on the tiles around it shrink away and grow back in
+   * a ripple (Bruno Simon's folio-2025 InteractivePoints pulse and ProjectsArea back.out(2) grow). Resolves when done.
+   */
+  async celebrate(levelId: string): Promise<void> {
+    if (this.destroyed || !this.world || this.options.reducedMotion) return;
+    const { map, choreo } = this;
+    const store = this.world.liftStore;
+    const centre = map.tiles[map.levelTile.get(levelId) ?? -1];
+    if (!centre || centre.liftIndex === undefined) return;
+    const rand = rng(Math.floor(centre.x * 13 + centre.z * 7));
+    // rings of neighbours, by hex distance
+    const rings: number[][] = [[centre.liftIndex]];
+    const seen = new Set([centre.index]);
+    let edge = [centre];
+    for (let r = 1; r <= 2; r++) {
+      const next: typeof edge = [];
+      for (const t of edge) for (const d of DIRS) {
+        const ni = map.byKey.get(key({ q: t.hex.q + d.q, r: t.hex.r + d.r }));
+        if (ni === undefined || seen.has(ni)) continue;
+        seen.add(ni);
+        const n = map.tiles[ni];
+        if (n.liftIndex !== undefined) next.push(n);
+      }
+      rings.push(next.map((t) => t.liftIndex!));
+      edge = next;
+    }
+    const slot = centre.liftIndex;
+    // duck away
+    const duck: Parameters<Choreo["run"]>[0] = [{ slot, channel: "grow", to: 0.15, dur: 0.22, ease: backIn(1.5) }];
+    rings.forEach((ring, r) => { if (r) for (const s of ring) duck.push({ slot: s, channel: "grow", to: 0, delay: r * 0.04, dur: 0.25, ease: power2In }); });
+    await choreo.run(duck);
+    if (this.destroyed) return;
+    // pop out, then the ripple
+    store.kick(slot, 6);
+    const grow: Parameters<Choreo["run"]>[0] = [{ slot, channel: "grow", to: 1, dur: 1.5, ease: elasticOut(1.3, 0.45) }];
+    rings.forEach((ring, r) => {
+      if (!r) return;
+      for (const s of ring) grow.push({ slot: s, channel: "grow", to: 1, delay: 0.1 + r * 0.13 + rand() * 0.12, dur: 0.9, ease: backOut(2) });
+      void this.wait(0.06 + r * 0.1).then(() => { if (!this.destroyed) for (const s of ring) store.kick(s, 3.2 / r); });
+    });
+    await choreo.run(grow);
+  }
+
+  /** The mist over these zones thins out and drifts apart instead of vanishing at once. */
+  clearMist(zones: MistZone[]) {
+    if (this.destroyed || this.options.reducedMotion || !zones.length) return;
+    for (const zone of zones) this.clearing.push({ zone, t: 0 });
+    this.clearingTimer = 0;
+  }
+
+  /** Redraw the thinning mist a few times a second (each redraw is a few milliseconds of CPU work). */
+  private stepMist = () => {
+    if (!this.clearing.length) return;
+    const dt = this.ctx.ticker.delta;
+    for (const c of this.clearing) c.t += dt;
+    this.clearing = this.clearing.filter((c) => c.t < MIST_CLEAR);
+    this.clearingTimer -= dt;
+    if (this.clearingTimer <= 0 || !this.clearing.length) {
+      this.clearingTimer = MIST_STEP;
+      this.setMist();
+    }
+  };
+
+  /** Run `cb` every frame with the frame time in seconds; returns the unsubscribe function. */
+  onFrame(cb: (dt: number) => void): () => void {
+    if (this.destroyed) return () => {};
+    const fn = () => cb(this.ctx.ticker.delta);
+    this.ctx.ticker.events.on("tick", fn, 16);
+    const off = () => { this.ctx.ticker.events.off("tick", fn); this.live.delete(off); };
+    this.live.add(off);
+    return off;
+  }
+
   private async compile() {
     const camera = this.ctx.camera.clone();
     camera.layers.enableAll();
-    await this.ctx.renderer.compileAsync(this.ctx.scene, camera);
+    // Hidden objects (level badges, labels, rings until the interface shows) are compiled too, on the hidden
+    // layer, so showing them later does not stall a frame
+    const shown: [THREE.Object3D, number][] = [];
+    const walk = (o: THREE.Object3D, hidden: boolean) => {
+      const h = hidden || !o.visible;
+      if (h) {
+        shown.push([o, o.layers.mask]);
+        o.layers.set(1);
+        if (!o.visible) { o.visible = true; o.userData.__compileHidden = true; }
+      }
+      for (const c of o.children) walk(c, h);
+    };
+    for (const c of this.ctx.scene.children) walk(c, false);
+    try {
+      await this.ctx.renderer.compileAsync(this.ctx.scene, camera);
+    } finally {
+      for (const [o, mask] of shown) {
+        o.layers.mask = mask;
+        if (o.userData.__compileHidden) { o.visible = false; delete o.userData.__compileHidden; }
+      }
+    }
   }
 
   private setMist() {
     const { map } = this;
-    this.ctx.mist.setHexRegion(map.tiles.length ? map.tiles : [{ x: 0, z: 0 }], map.fogZones);
+    const clearing = this.clearing.map(({ zone, t }) => {
+      const k = Math.min(1, t / MIST_CLEAR);
+      const e = 1 - Math.pow(1 - k, 3);
+      return { ...zone, peak: (zone.peak ?? 1) * (1 - e), radius: zone.radius * (1 + 0.35 * e) };
+    });
+    this.ctx.mist.setHexRegion(map.tiles.length ? map.tiles : [{ x: 0, z: 0 }], clearing.length ? [...map.fogZones, ...clearing] : map.fogZones);
   }
 
   /** Run `fn` when the engine is destroyed (for DOM a caller added around it). */
@@ -202,6 +443,7 @@ export class Engine {
    */
   async restructure(layout: Layout) {
     const { ctx, world, map } = this;
+    const animate = !this.options.reducedMotion;
     const fresh: IslandContent[] = [];
     const waiting: { mesh: THREE.Object3D; culled: boolean }[] = [];
     sharePieceState(map, layout.pieces);
@@ -223,17 +465,34 @@ export class Engine {
       if (this.destroyed) return;
     }
     if (layout.changed.length || layout.removed.length) {
-      // the land field is the one slow map-wide step; it gets a frame of its own
+      // the land field is the one slow map-wide step; it gets a frame of its own, before anything moves
       await frame();
       world.land.rebuild({ tiles: layout.pieces.flatMap((p) => p.map.tiles), bounds: unionBounds(layout.pieces) });
+      this.landVersion++;
       await frame();
       if (this.destroyed) return;
     }
-    for (const id of [...layout.changed, ...layout.removed]) {
-      world.islands.get(id)?.dispose();
-      world.islands.delete(id);
+    const old = [...layout.changed, ...layout.removed].map((id) => world.islands.get(id)).filter((i): i is IslandContent => !!i);
+    // while dipped under a page, new land comes up only as far as the rest
+    const rest = this.dipped ? DIP_DEPTH : 0;
+    const plan = animate ? this.swapPlan(old.map((i) => i.piece), fresh.map((i) => i.piece), rest) : null;
+    // land that goes away sinks first (and its trees shrink), then the islands are swapped
+    if (plan?.sink.length) {
+      await this.choreo.run(plan.sink);
+      if (this.destroyed) return;
+    }
+    for (const island of old) {
+      this.choreo.stop(this.allSlots([island.piece]));
+      island.dispose();
+      world.islands.delete(island.piece.id);
     }
     for (const island of fresh) world.islands.set(island.piece.id, island);
+    // new land starts under the sea in the same frame the meshes move into place
+    if (rest) this.choreo.setNow(this.allSlots(fresh.map((i) => i.piece)), "offset", rest);
+    if (plan) {
+      this.choreo.setNow(plan.risers, "offset", SINK);
+      this.choreo.setNow(plan.growers, "grow", 0);
+    }
     for (const { mesh, culled } of waiting) {
       mesh.position.y = 0;
       mesh.frustumCulled = culled;
@@ -243,6 +502,64 @@ export class Engine {
     mergePieces(this.pieces, map);
     this.view.setBounds(map.bounds);
     this.grass.refresh();
+    // the rise runs on its own; the map is usable meanwhile
+    if (plan?.rise.length) void this.choreo.run(plan.rise);
+  }
+
+  /**
+   * What moves when islands are swapped: tiles of the old islands that the new ones do not have sink (from the
+   * coast inwards); tiles the new ones add rise from the sea one after the other and their trees and houses grow
+   * in; a house of a new level on a tile that stays grows in place.
+   */
+  private swapPlan(before: IslandPiece[], after: IslandPiece[], rest: number) {
+    type Item = Parameters<Choreo["run"]>[0][number];
+    const rand = rng(29);
+    const keysOf = (pieces: IslandPiece[]) => new Set(pieces.flatMap((p) => p.map.tiles.map((t) => key(t.hex))));
+    const oldKeys = keysOf(before), newKeys = keysOf(after);
+    const oldLevels = new Set(before.flatMap((p) => p.levels.map((l) => l.id)));
+    const sink: Item[] = [], rise: Item[] = [], risers: number[] = [], growers: number[] = [];
+    const centre = (p: IslandPiece) => {
+      const b = p.map.bounds;
+      return { x: (b.minX + b.maxX) / 2, z: (b.minZ + b.maxZ) / 2, r: Math.max(1, Math.hypot(b.maxX - b.minX, b.maxZ - b.minZ) / 2) };
+    };
+    for (const p of before) {
+      if (p.liftBase < 0) continue;
+      const c = centre(p);
+      for (const t of p.map.tiles) {
+        if (newKeys.has(key(t.hex))) continue;
+        const slot = p.liftBase + t.index;
+        const edge = Math.min(1, Math.hypot(t.x - c.x, t.z - c.z) / c.r);
+        const delay = (1 - edge) * 0.3 + rand() * 0.1;
+        sink.push({ slot, channel: "offset", to: SINK, delay, dur: 0.6, ease: backIn(1.7) });
+        sink.push({ slot, channel: "grow", to: 0, delay, dur: 0.4, ease: power2In });
+      }
+    }
+    for (const p of after) {
+      if (p.liftBase < 0) continue;
+      // a rebuilt island grows from where its old land was; a new island from its middle
+      const prev = before.find((b) => b.id === p.id);
+      const c = centre(prev ?? p);
+      let far = 1;
+      const added = p.map.tiles.filter((t) => !oldKeys.has(key(t.hex)));
+      for (const t of added) far = Math.max(far, Math.hypot(t.x - c.x, t.z - c.z));
+      for (const t of added) {
+        const slot = p.liftBase + t.index;
+        const delay = 0.05 + (Math.hypot(t.x - c.x, t.z - c.z) / far) * (prev ? 0.5 : 0.9) + rand() * 0.1;
+        risers.push(slot);
+        growers.push(slot);
+        rise.push({ slot, channel: "offset", to: rest, delay, dur: 0.9, ease: backOut(1.3) });
+        rise.push({ slot, channel: "grow", to: 1, delay: delay + 0.45 + rand() * 0.15, dur: 0.9, ease: backOut(2) });
+      }
+      for (const l of p.levels) {
+        if (oldLevels.has(l.id)) continue;
+        const ti = p.map.levelTile.get(l.id);
+        if (ti === undefined || !oldKeys.has(key(p.map.tiles[ti].hex))) continue;
+        const slot = p.liftBase + ti;
+        growers.push(slot);
+        rise.push({ slot, channel: "grow", to: 1, delay: 0.2, dur: 1.4, ease: elasticOut(1.3, 0.45) });
+      }
+    }
+    return { sink, rise, risers, growers };
   }
 
   /** New progress and unlocks: rings, card, house tints, lit windows, flags and lanterns follow. */
@@ -264,6 +581,9 @@ export class Engine {
     this.destroyed = true;
     for (const fn of this.cleanups) fn();
     this.cleanups = [];
+    for (const fn of [...this.live]) fn();
+    this.live.clear();
+    this.choreo?.dispose();
     this.audio?.destroy();
     this.ui?.destroy();
     this.pins?.dispose();

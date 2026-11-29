@@ -166,7 +166,9 @@ export class Grass {
         .add(texture(ctx.noises.perlin, tuft.mul(0.31)).r.mul(0.35));
       const density = smoothstep(0.38, 0.62, nPatch);
       const keep = step(rand.mul(0.85).add(0.1), density);
-      const present = grassHere.mul(offRoad).mul(keep).mul(this.fade).mul(this.grow);
+      // growth of the tile (scene transitions): blades shrink into the ground and grow back
+      const tileGrow = float(lift.growOf(tile.r.max(float(0)))).clamp(0, 1.5);
+      const present = grassHere.mul(offRoad).mul(keep).mul(this.fade).mul(this.grow).mul(tileGrow);
 
       const heightVar = texture(ctx.noises.perlin, tuft.mul(0.0321)).r.add(0.5);
       const centreBias = float(1).sub(off.length().mul(0.35));

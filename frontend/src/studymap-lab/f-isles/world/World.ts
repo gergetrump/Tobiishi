@@ -78,6 +78,7 @@ export function* worldSteps(ctx: Ctx, map: MapData, pieces: IslandPiece[], view:
   const slot = (i: number) => map.tiles[i]?.liftIndex ?? -1;
   const lift: Lift = {
     liftOf: (node) => liftStore.liftOf(node),
+    growOf: (node) => liftStore.growOf(node),
     set: (i, raised) => liftStore.set(slot(i), raised),
     value: (i) => liftStore.value(slot(i)),
   };

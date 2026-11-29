@@ -7,6 +7,7 @@ import AvatarLayer from "./slots/AvatarLayer";
 import DropZoneLayer from "./slots/DropZoneLayer";
 import EdgeUi from "./slots/EdgeUi";
 import GenerationLayer from "./slots/GenerationLayer";
+import { transitions } from "./transitions";
 
 export interface MapScreenProps {
   api: MapApi;
@@ -55,16 +56,18 @@ export default function MapScreen({ api, active, reloadKey, onOpenSettings, onCr
     if (!canMount || !el) return;
     let disposed = false;
     let mounted: MapHandle | null = null;
+    let detach = () => {};
     const start = window.setTimeout(() => {
       const first = latestInput.current!;
       // The generation layer owns the topic card (generate / open lesson), so the engine's own card stays off.
-      mountMap(el, first, { levelCard: false })
+      mountMap(el, first, { levelCard: false, ...transitions.mapMountOptions() })
         .then(next => {
           if (disposed) { next.destroy(); return; }
           mounted = next;
           applied.current = first;
           setMountError("");
           setHandle(next);
+          detach = transitions.mapMounted(next);
         })
         .catch((failure: unknown) => {
           if (disposed) return;
@@ -75,6 +78,7 @@ export default function MapScreen({ api, active, reloadKey, onOpenSettings, onCr
     return () => {
       disposed = true;
       window.clearTimeout(start);
+      detach();
       mounted?.destroy();
       applied.current = undefined;
       setHandle(null);
@@ -86,6 +90,18 @@ export default function MapScreen({ api, active, reloadKey, onOpenSettings, onCr
     applied.current = input;
     handle.update(input);
   }, [handle, input]);
+
+  // Pages over the map: the islands dip while covered and come back afterwards (animation only, never awaited).
+  const shownActive = useRef(true);
+  useEffect(() => {
+    if (!handle || shownActive.current === active) return;
+    shownActive.current = active;
+    void (active ? transitions.settingsToMap(handle) : transitions.mapToSettings(handle));
+  }, [handle, active]);
+
+  // No map will show (error or empty state): a transition waiting for one stops waiting.
+  const noMap = data.state === "error" || Boolean(mountError) || input?.islands.length === 0;
+  useEffect(() => { if (noMap) transitions.mapMounted(null); }, [noMap]);
 
   let message: ReactNode = null;
   if (data.state === "error" || mountError) {

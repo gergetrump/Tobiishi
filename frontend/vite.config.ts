@@ -15,6 +15,8 @@ export default defineConfig({
         studymapMount: "studymap-mount.html",
         // Demo of the landing hero scene (mountHero) with a placeholder form card.
         hero: "hero.html",
+        // Demo of the screen transitions (landing scene -> map, settings dip, unfog, island changes).
+        transitions: "transitions.html",
       },
     },
   },
