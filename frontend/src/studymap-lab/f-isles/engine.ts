@@ -31,6 +31,20 @@ export interface EngineOptions {
 
 const frame = () => new Promise<void>((r) => requestAnimationFrame(() => r()));
 
+/** Where new island meshes are drawn while their shaders are prepared (far outside the camera's range). */
+const WARM_Y = -5000;
+const WARM_PER_FRAME = 2;
+
+function unionBounds(pieces: IslandPiece[]): MapData["bounds"] {
+  if (!pieces.length) return { minX: -20, maxX: 20, minZ: -20, maxZ: 20 };
+  const b = { minX: Infinity, maxX: -Infinity, minZ: Infinity, maxZ: -Infinity };
+  for (const p of pieces) {
+    b.minX = Math.min(b.minX, p.map.bounds.minX); b.maxX = Math.max(b.maxX, p.map.bounds.maxX);
+    b.minZ = Math.min(b.minZ, p.map.bounds.minZ); b.maxZ = Math.max(b.maxZ, p.map.bounds.maxZ);
+  }
+  return b;
+}
+
 /**
  * New meshes go to layer 1, which the camera does not see, until their shaders are compiled together in one
  * parallel `compileAsync` (the browser links programs on several threads) instead of one by one, synchronously,
@@ -178,38 +192,54 @@ export class Engine {
   }
 
   /**
-   * Apply a new layout: build the islands named in `layout.changed` (hidden until their shaders are compiled), then
-   * swap them in, drop the removed ones and update what spans the whole map (land field, grass lookup, camera
-   * limits). The other islands, the camera, the weather and the day cycle are not touched.
+   * Apply a new layout: build the islands named in `layout.changed`, then swap them in, drop the removed ones and
+   * update what spans the whole map (land field, grass lookup, camera limits). The other islands, the camera, the
+   * weather and the day cycle are not touched.
+   *
+   * A new mesh costs a few milliseconds of shader work the first time it is drawn (in the scene pass and in the
+   * shadow pass). To keep that out of a single frame the new meshes are first drawn far below the map, a few per
+   * frame, and only moved into place once all of them are ready; the old island stays visible until then.
    */
   async restructure(layout: Layout) {
     const { ctx, world, map } = this;
     const fresh: IslandContent[] = [];
+    const waiting: { mesh: THREE.Object3D; culled: boolean }[] = [];
     for (const id of layout.changed) {
       const piece = layout.pieces.find((p) => p.id === id)!;
       const island = new IslandContent(ctx, piece, world.liftStore, this.view);
       island.addDecor();
-      for (const m of island.meshes) m.layers.set(1);
+      for (const mesh of island.meshes) {
+        waiting.push({ mesh, culled: mesh.frustumCulled });
+        mesh.frustumCulled = false;
+        mesh.position.y = WARM_Y;
+        mesh.layers.set(1);
+      }
       fresh.push(island);
-      await frame();
+    }
+    for (let i = 0; i < waiting.length; i++) {
+      waiting[i].mesh.layers.set(0);
+      if (i % WARM_PER_FRAME === WARM_PER_FRAME - 1) await frame();
       if (this.destroyed) return;
     }
-    if (fresh.length) {
-      await this.compile();
+    if (layout.changed.length || layout.removed.length) {
+      // the land field is the one slow map-wide step; it gets a frame of its own
+      await frame();
+      world.land.rebuild({ tiles: layout.pieces.flatMap((p) => p.map.tiles), bounds: unionBounds(layout.pieces) });
+      await frame();
       if (this.destroyed) return;
     }
     for (const id of [...layout.changed, ...layout.removed]) {
       world.islands.get(id)?.dispose();
       world.islands.delete(id);
     }
-    for (const island of fresh) {
-      world.islands.set(island.piece.id, island);
-      for (const m of island.meshes) m.layers.set(0);
+    for (const island of fresh) world.islands.set(island.piece.id, island);
+    for (const { mesh, culled } of waiting) {
+      mesh.position.y = 0;
+      mesh.frustumCulled = culled;
     }
     this.pieces = layout.pieces;
     world.picking.reset();
     mergePieces(this.pieces, map);
-    world.land.rebuild(map);
     this.view.setBounds(map.bounds);
     this.grass.refresh();
   }

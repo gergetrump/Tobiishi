@@ -72,7 +72,7 @@ export class View {
     const aspect = this.ctx.camera.aspect;
     const portrait = aspect < 1 ? Math.pow(aspect, -0.5) : 1;
     const fit = Math.min(1, aspect) * Math.tan(THREE.MathUtils.degToRad(this.ctx.camera.fov / 2));
-    const distance = (radius / Math.max(fit, 0.05)) * 1.15;
+    const distance = (radius / Math.max(fit, 0.05)) * 0.8;
     return THREE.MathUtils.clamp(Math.log(distance / (this.minRadius * portrait)) / Math.log(this.maxRadius / this.minRadius), 0, 1);
   }
 

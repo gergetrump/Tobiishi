@@ -1,6 +1,6 @@
 import * as THREE from "three/webgpu";
 import { texture, uniform, vec2 } from "three/tsl";
-import { fromPixel, key } from "../../core/hex";
+import { fromPixel } from "../../core/hex";
 import { HEX_SIZE, MAX_STEP, STEP_HEIGHT } from "../constants";
 import type { MapData } from "../data/types";
 
@@ -37,7 +37,7 @@ export class LandField {
   }
 
   /** Rasterise `map` again (after islands were added, removed or reshaped). Shaders keep using the same texture. */
-  rebuild(map: MapData) {
+  rebuild(map: Pick<MapData, "tiles" | "bounds">) {
     const b = map.bounds;
     const pad = MAX_DIST;
     const extent = Math.max(b.maxX - b.minX, b.maxZ - b.minZ) + pad * 2;
@@ -54,18 +54,21 @@ export class LandField {
     const maxH = MAX_STEP * STEP_HEIGHT;
     const grass = new Float32Array(SIZE * SIZE);
 
-    for (let j = 0; j < SIZE; j++) {
-      for (let i = 0; i < SIZE; i++) {
-        const x = this.minX + (i + 0.5) * texel;
-        const z = this.minZ + (j + 0.5) * texel;
-        const h = fromPixel(x, z, HEX_SIZE);
-        const ti = map.byKey.get(key(h));
-        const o = j * SIZE + i;
-        if (ti === undefined) continue;
-        const t = map.tiles[ti];
-        this.land[o] = 1;
-        data[o * 4] = half(t.height / maxH);
-        grass[o] = t.biome === "bare" || t.biome === "rocky" || t.biome === "sand" || t.biome === "snow" ? 0 : 1;
+    // Rasterise tile by tile (the texels inside each hexagon) instead of asking every texel for its tile
+    const reach = Math.ceil(HEX_SIZE / texel) + 1;
+    for (const t of map.tiles) {
+      const ci = Math.floor((t.x - this.minX) / texel), cj = Math.floor((t.z - this.minZ) / texel);
+      const height = half(t.height / maxH);
+      const g = t.biome === "bare" || t.biome === "rocky" || t.biome === "sand" || t.biome === "snow" ? 0 : 1;
+      for (let j = Math.max(0, cj - reach); j <= Math.min(SIZE - 1, cj + reach); j++) {
+        for (let i = Math.max(0, ci - reach); i <= Math.min(SIZE - 1, ci + reach); i++) {
+          const h = fromPixel(this.minX + (i + 0.5) * texel, this.minZ + (j + 0.5) * texel, HEX_SIZE);
+          if (h.q !== t.hex.q || h.r !== t.hex.r) continue;
+          const o = j * SIZE + i;
+          this.land[o] = 1;
+          data[o * 4] = height;
+          grass[o] = g;
+        }
       }
     }
 
@@ -74,9 +77,9 @@ export class LandField {
     const smooth = smoothOnWater(this.dist, this.land, SIZE, Math.max(1, Math.round(0.35 / texel)));
     for (let o = 0; o < SIZE * SIZE; o++) {
       const onLand = this.land[o] === 1;
-      data[o * 4 + 1] = half(grass[o]);
-      data[o * 4 + 2] = half(onLand ? 1 : shoreRamp(smooth[o]));
-      data[o * 4 + 3] = half(onLand ? 1 : 0);
+      data[o * 4 + 1] = grass[o] ? ONE : 0;
+      data[o * 4 + 2] = onLand ? ONE : smooth[o] >= SHORE_END ? 0 : half(shoreRamp(smooth[o]));
+      data[o * 4 + 3] = onLand ? ONE : 0;
     }
 
     this.texture.needsUpdate = true;
@@ -109,6 +112,7 @@ export class LandField {
 }
 
 const half = (v: number) => THREE.DataUtils.toHalfFloat(v);
+const ONE = half(1);
 
 /**
  * Shore closeness by distance from the coast (world units): 1 at the coast, 0 from about 12 units out. The shape
@@ -116,6 +120,7 @@ const half = (v: number) => THREE.DataUtils.toHalfFloat(v);
  */
 const RAMP_D = [0, 0.75, 2.9, 5, 6, 6.8, 8.2, 9.8, 12];
 const RAMP_B = [1, 0.95, 0.8, 0.6, 0.4, 0.23, 0.13, 0.05, 0];
+const SHORE_END = RAMP_D[RAMP_D.length - 1];
 function shoreRamp(d: number): number {
   if (d >= RAMP_D[RAMP_D.length - 1]) return 0;
   let i = 1;
@@ -153,10 +158,15 @@ function distanceToLand(land: Uint8Array, n: number, texel: number): Float32Arra
   const INF = 1e12;
   const f = new Float64Array(n * n);
   for (let o = 0; o < n * n; o++) f[o] = land[o] ? 0 : INF;
-  const d = new Float64Array(Math.max(n, 1));
+  const d = new Float64Array(n);
+  const g = new Float64Array(n);
   const v = new Int32Array(n);
   const z = new Float64Array(n + 1);
-  const pass = (get: (k: number) => number, set: (k: number, val: number) => void) => {
+  /** 1D transform of the line starting at `start` with stride `stride`, in place. */
+  const pass = (start: number, stride: number) => {
+    let allFar = true;
+    for (let q = 0; q < n; q++) { g[q] = f[start + q * stride]; if (g[q] < INF) allFar = false; }
+    if (allFar) return;
     let k = 0;
     v[0] = 0;
     z[0] = -INF;
@@ -165,7 +175,7 @@ function distanceToLand(land: Uint8Array, n: number, texel: number): Float32Arra
       let s: number;
       for (;;) {
         const p = v[k];
-        s = (get(q) + q * q - (get(p) + p * p)) / (2 * q - 2 * p);
+        s = (g[q] + q * q - (g[p] + p * p)) / (2 * q - 2 * p);
         if (s <= z[k] && k > 0) k--;
         else break;
       }
@@ -178,12 +188,12 @@ function distanceToLand(land: Uint8Array, n: number, texel: number): Float32Arra
     for (let q = 0; q < n; q++) {
       while (z[k + 1] < q) k++;
       const p = v[k];
-      d[q] = (q - p) * (q - p) + get(p);
+      d[q] = (q - p) * (q - p) + g[p];
     }
-    for (let q = 0; q < n; q++) set(q, d[q]);
+    for (let q = 0; q < n; q++) f[start + q * stride] = d[q];
   };
-  for (let i = 0; i < n; i++) pass((k) => f[k * n + i], (k, val) => (f[k * n + i] = val));
-  for (let j = 0; j < n; j++) pass((k) => f[j * n + k], (k, val) => (f[j * n + k] = val));
+  for (let i = 0; i < n; i++) pass(i, n);
+  for (let j = 0; j < n; j++) pass(j * n, 1);
   const out = new Float32Array(n * n);
   for (let o = 0; o < n * n; o++) out[o] = f[o] >= INF ? 1e3 : Math.sqrt(f[o]) * texel;
   return out;

@@ -142,7 +142,7 @@ export async function mountWithEngine(el: HTMLElement, input: MapInput, opts: En
       members.forEach((m, i) => {
         // a fan of pins: the first one beside the house, the next ones around it
         const building = !!t.levelId;
-        const a = (i - (members.length - 1) / 2) * (building ? 0.5 : 0.9);
+        const a = (i - (members.length - 1) / 2) * 0.9;
         const rad = building ? 1.2 : members.length > 1 ? 0.55 : 0;
         const ox = (right.x * Math.cos(a) + toward.x * Math.sin(a)) * rad, oz = (right.z * Math.cos(a) + toward.z * Math.sin(a)) * rad;
         specs.push({ key: memberKey(m.islandId, m.id), x: t.x + ox, y: t.height, z: t.z + oz, tile, color: pinColor(m.id) });
@@ -332,6 +332,10 @@ export async function mountWithEngine(el: HTMLElement, input: MapInput, opts: En
       engine.destroy();
     },
   };
+
+  // debug only: nothing reads this
+  (window as any).__world = { engine, ctx: engine.ctx, ui: engine.ui, ...engine.world };
+  engine.onDestroy(() => { if ((window as any).__world?.engine === engine) delete (window as any).__world; });
 
   setPins();
   applyInteractive();

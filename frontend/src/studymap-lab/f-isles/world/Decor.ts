@@ -218,7 +218,8 @@ export class Decor {
   }
 
   private place(map: MapData, t: Tile, out: Record<Kind, Inst[]>) {
-    const rnd = rng(t.index * 7919 + 17);
+    // seeded by the hex, not the tile index: a tile keeps its trees when its island is rebuilt around it
+    const rnd = rng((Math.imul(t.hex.q, 73856093) ^ Math.imul(t.hex.r, 19349663)) >>> 0);
     const between = (a: number, b: number) => a + rnd() * (b - a);
     const count = (a: number, b: number) => Math.floor(between(a, b + 1));
     const segs = this.segmentsOf(map, t.index);

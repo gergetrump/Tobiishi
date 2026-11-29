@@ -107,7 +107,6 @@ async function main() {
     onFog: (pct) => { params.fogPct = pct; handle.update(demoInput(params)); },
   });
   engine.onDestroy(() => { hud.remove(); controls.remove(); });
-  (window as any).__world = { handle, engine, ctx: engine.ctx, ui: engine.ui, ...engine.world };
 }
 
 void main();
