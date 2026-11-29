@@ -775,3 +775,12 @@ Owner: Klaus (branch `feature/hexint-askfix`, from `feature/hexmap-integration`)
 - Narrow reader (<= 800 px): "Back to map" now sits in a solid sticky `.lesson-bar` (full width, own background and bottom rule, no top padding on `.level-view`) so text scrolls beneath the bar instead of behind a loose button; section anchors keep a scroll margin below it. At wider widths the layout is unchanged.
 - Checks: backend suite 90 tests OK with local PostgreSQL; `npm run build` green with no mock markers in `dist`; headless Chrome `?mock=1` at 390, 800 and 1280 px: bar solid and at the top while scrolling, outline chip scroll lands below the bar, Escape returns to the map.
 - Follow-up (Ask AI, `ValueError` 503): `structured()` raised plain `ValueError` for truncation, a missing or duplicated tool call, and pydantic schema failures (`ValidationError` is a `ValueError`). They are now `StructuredOutputError` with a content-free `reason` (`truncated`, `no_tool`, `schema`), logged as e.g. `StructuredOutputError (schema)`, and share the single bounded retry (temperature 0.3) with `ModelErrorException`. The insight route asks the model for an unbounded-length shape and trims it to the stored limits (heading 160, 6 paragraphs with overflow folded into the last, question 400) instead of failing; the prompt asks for at most 6 paragraphs and a short heading; `max_tokens` 1000 to 1400. Real Bedrock: 20 calls with the old settings all passed (one derivation reached the 6-paragraph limit); 12 calls with the new settings gave 11 ok and 1 `no_tool` after the retry, cause of that one not captured (call cap reached). Backend suite: 92 tests OK with PostgreSQL.
+
+## 2026-11-29 — Translucent UI and teardrop pins
+
+Owner: Klaus (branch `feature/hexint-graphics`, from `feature/hexmap-integration`)
+
+- New `frontend/src/shell/glass.css` (frosted translucent fill, light edge, backdrop blur) for the settings cog, jump menu, zoom buttons, edge panel, avatar tag cards, hero login card and settings page; the engine card, note and zoom buttons in `ui/Ui.ts` get the same look.
+- Loading text ("Loading your study map", hero notices) is a floating glass banner with a time-of-day glow (`shell/timeOfDay.ts` sets `data-tod` on the root); in the transition cover the banner floats above the ring.
+- Map pins are teardrops with a lilac rim, and the "You" tag floats above in a white label.
+- Checks: `vite build` green. Not yet checked visually in a browser.

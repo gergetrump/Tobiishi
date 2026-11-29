@@ -26,7 +26,7 @@ const STYLE_ID = "sm-ui-style";
 const CSS = `
 .sm-ui{position:absolute;inset:0;pointer-events:none;font:14px/1.45 system-ui,-apple-system,sans-serif;color:#2b2118;overflow:hidden}
 .sm-card{position:absolute;left:16px;bottom:68px;width:min(340px,calc(100vw - 32px));max-height:min(55vh,420px);overflow-y:auto;pointer-events:auto;padding:14px 16px;border-radius:14px;
-  background:#fbf4e6;box-shadow:0 8px 28px rgba(15,25,55,.35);overflow-wrap:anywhere}
+  background:rgba(255,250,242,.62);border:1px solid rgba(255,255,255,.62);-webkit-backdrop-filter:blur(14px) saturate(1.5);backdrop-filter:blur(14px) saturate(1.5);box-shadow:0 8px 30px rgba(20,24,60,.24),inset 0 1px 0 rgba(255,255,255,.7);overflow-wrap:anywhere}
 .sm-card[hidden]{display:none}
 .sm-card h2{margin:0 0 2px;font-size:17px;line-height:1.25}
 .sm-card .sm-meta{font-size:12px;color:#7a6a58;margin-bottom:8px}
@@ -37,9 +37,9 @@ const CSS = `
 .sm-btn:disabled{background:#bfb4a2;cursor:not-allowed}
 .sm-x{position:absolute;right:8px;top:6px;width:28px;height:28px;border-radius:8px;border:0;background:transparent;font-size:18px;cursor:pointer;color:#7a6a58;pointer-events:auto}
 .sm-ctl{position:absolute;right:16px;top:16px;display:grid;gap:8px;pointer-events:auto}
-.sm-ctl button{width:40px;height:40px;border-radius:12px;border:0;cursor:pointer;font-size:20px;font-weight:700;color:#2b2118;background:rgba(255,248,235,.92);box-shadow:0 2px 8px rgba(20,30,60,.3)}
-.sm-note{position:absolute;left:0;top:0;width:min(260px,calc(100vw - 32px));max-height:min(40vh,260px);overflow-y:auto;pointer-events:auto;padding:10px 12px;border-radius:12px;background:#fbf4e6;
-  box-shadow:0 6px 20px rgba(15,25,55,.35);overflow-wrap:anywhere;white-space:pre-wrap;transform:translate(-50%,-100%);margin-top:-14px}
+.sm-ctl button{width:40px;height:40px;border-radius:14px;cursor:pointer;font-size:20px;font-weight:700;color:#2a2030;background:rgba(255,250,242,.46);border:1px solid rgba(255,255,255,.62);-webkit-backdrop-filter:blur(14px) saturate(1.5);backdrop-filter:blur(14px) saturate(1.5);box-shadow:0 8px 30px rgba(20,24,60,.24),inset 0 1px 0 rgba(255,255,255,.7)}
+.sm-note{position:absolute;left:0;top:0;width:min(260px,calc(100vw - 32px));max-height:min(40vh,260px);overflow-y:auto;pointer-events:auto;padding:10px 12px;border-radius:12px;background:rgba(255,250,242,.62);border:1px solid rgba(255,255,255,.62);-webkit-backdrop-filter:blur(14px) saturate(1.5);backdrop-filter:blur(14px) saturate(1.5);
+  box-shadow:0 6px 24px rgba(20,24,60,.28);overflow-wrap:anywhere;white-space:pre-wrap;transform:translate(-50%,-100%);margin-top:-14px}
 .sm-note[hidden]{display:none}
 .sm-note b{display:block;font-size:12px;color:#7a6a58;margin-bottom:2px}
 `;
