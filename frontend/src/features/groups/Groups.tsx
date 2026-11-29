@@ -280,7 +280,7 @@ export default function Groups({ subject, inviteToken, clearInvite, mapActive, p
             </div>
           </div>
         ) : focusedIsland ? (
-          <IslandView key={focusedIsland.id} groupId={focusedIsland.id} name={focusedIsland.name}
+          <IslandView key={focusedIsland.id} groupId={focusedIsland.id} name={focusedIsland.name} subject={subject}
             configurationVersion={configurationVersion}
             onBack={() => {
               setIslandGroup("");

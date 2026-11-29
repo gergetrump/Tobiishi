@@ -387,3 +387,11 @@ Owner: Codex
 
 - Replaced the island silhouettes with layered placeholder hex tiles. The selected island shows one centered topic per numbered tile, with each tile connected to the next in the configured order.
 - Node 22 frontend build and Git whitespace checks passed. The final tile engine and signed-in visual checks remain open.
+
+## 2026-11-29 — Show island members and topic badges
+
+Owner: Codex
+
+- Added PostgreSQL migration 009 and group-scoped progress routes. Completion writes affect only the signed-in member and are idempotent. Removed topics are excluded from badges and map positions.
+- The map shows each member at their latest completed topic or in the arrival area. Selecting an avatar fetches current progress and shows a slot for every configured topic. The interim level screen supports manual completion until assessments are integrated.
+- Node 22 build and all 62 backend tests passed, including membership, idempotency, and topic removal checks. Testing infrastructure plans are reviewed separately before apply.

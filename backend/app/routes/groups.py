@@ -118,16 +118,62 @@ def list_members(group_id: UUID, claims: Identity, after: UUID | None = None):
                       left(profile.document ->> 'displayName', 120) AS display_name,
                       CASE WHEN profile.document ->> 'picture' LIKE 'data:image/jpeg;base64,%%'
                                 AND length(profile.document ->> 'picture') <= 120000
-                           THEN profile.document ->> 'picture' END AS picture
+                           THEN profile.document ->> 'picture' END AS picture,
+                      latest.topic_id AS last_topic_id
                FROM study_group_members target
                JOIN study_groups g ON g.id = target.group_id
                JOIN study_group_members viewer ON viewer.group_id = g.id
                LEFT JOIN user_documents profile ON profile.user_sub = target.user_sub AND profile.kind = 'profile'
+               LEFT JOIN LATERAL (
+                   SELECT progress.topic_id FROM study_group_topic_progress progress
+                   WHERE progress.group_id = target.group_id AND progress.user_sub = target.user_sub
+                     AND g.topics @> jsonb_build_array(jsonb_build_object('id', progress.topic_id::text))
+                   ORDER BY progress.completed_at DESC, progress.topic_id LIMIT 1
+               ) latest ON true
                WHERE target.group_id = %s AND viewer.user_sub = %s AND target.user_sub > %s
                ORDER BY target.user_sub LIMIT 21""",
             (group_id, claims["sub"], str(after) if after else ""),
         ).fetchall()
     return {"members": rows[:20], "next_cursor": rows[19]["id"] if len(rows) > 20 else None}
+
+
+@router.get("/{group_id}/members/{user_sub}/progress")
+def member_progress(group_id: UUID, user_sub: UUID, claims: Identity):
+    with connect() as conn:
+        progress = conn.execute(
+            """SELECT ARRAY(
+                   SELECT p.topic_id FROM study_group_topic_progress p
+                   WHERE p.group_id = target.group_id AND p.user_sub = target.user_sub
+                     AND g.topics @> jsonb_build_array(jsonb_build_object('id', p.topic_id::text))
+               ) AS completed_topic_ids
+               FROM study_group_members target
+               JOIN study_groups g ON g.id = target.group_id
+               JOIN study_group_members viewer ON viewer.group_id = g.id
+               WHERE target.group_id = %s AND target.user_sub = %s AND viewer.user_sub = %s""",
+            (group_id, str(user_sub), claims["sub"]),
+        ).fetchone()
+        if not progress:
+            raise HTTPException(status_code=404, detail="Study group member not found.")
+        return progress
+
+
+@router.put("/{group_id}/topics/{topic_id}/completion", status_code=204)
+def complete_topic(group_id: UUID, topic_id: UUID, claims: Identity):
+    sub = claims["sub"]
+    with connect() as conn:
+        # Serialize with configuration edits and membership removal.
+        group = conn.execute(
+            "SELECT topics FROM study_groups WHERE id = %s FOR SHARE", (group_id,),
+        ).fetchone()
+        require_member(conn, group_id, sub)
+        if not group or not any(topic["id"] == str(topic_id) for topic in group["topics"]):
+            raise HTTPException(status_code=404, detail="Topic not found.")
+        conn.execute(
+            """INSERT INTO study_group_topic_progress (group_id, user_sub, topic_id)
+               VALUES (%s, %s, %s) ON CONFLICT DO NOTHING""",
+            (group_id, sub, topic_id),
+        )
+    return Response(status_code=204)
 
 
 @router.post("/{group_id}/invites", status_code=204)

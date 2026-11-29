@@ -829,3 +829,81 @@ body {
   transform: translateX(-50%);
   content: "";
 }
+
+.island-arrivals {
+  display: grid;
+  justify-items: center;
+  gap: var(--s-2);
+  margin-block: var(--s-4);
+  color: var(--ink-2);
+  font-size: var(--fs-ui-l);
+}
+
+.member-markers {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--s-1);
+  max-width: 10rem;
+}
+
+.island-levels { align-items: start; }
+.island-levels li:not(:last-child)::after { top: clamp(3.25rem, 7vw, 4.25rem); }
+.island-levels .member-markers { margin-top: var(--s-3); }
+
+.landing .member-marker {
+  display: grid;
+  place-items: center;
+  width: 2.3rem;
+  min-height: 2.3rem;
+  padding: 2px;
+  border-radius: 50%;
+  box-shadow: var(--shadow);
+}
+
+.member-marker img {
+  width: 1.85rem;
+  height: 1.85rem;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.badge-dialog {
+  width: min(calc(100% - 2rem), 38rem);
+  max-height: calc(100dvh - 2rem);
+  padding: clamp(1rem, 4vw, 2rem);
+  border: 1px solid var(--rule);
+  border-radius: var(--r-card);
+  background: var(--paper-3);
+  color: var(--ink);
+  box-shadow: var(--shadow);
+}
+
+.badge-dialog::backdrop { background: var(--scrim); }
+
+.badge-slots {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
+  gap: var(--s-3);
+  padding: 0;
+  list-style: none;
+}
+
+.badge-slots li {
+  display: grid;
+  gap: var(--s-1);
+  padding: var(--s-3);
+  border: 1px dashed var(--rule);
+  border-radius: var(--r-card);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.badge-slots li.earned {
+  border-style: solid;
+  border-color: var(--ok);
+  background: var(--ok-soft);
+}
+
+.badge-slot-symbol { font-size: 1.45rem; }
+.earned .badge-slot-symbol { color: var(--ok); }
