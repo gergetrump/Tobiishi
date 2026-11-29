@@ -1,0 +1,242 @@
+/* Generation lane: card above a topic, one row of job chips, the default unfog highlight. Uses the --map-* tokens.
+ * Buttons use two-class selectors so `.landing button` (landing.css) does not override them. */
+
+.gen-card {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 3;
+  box-sizing: border-box;
+  width: min(300px, calc(100% - 24px));
+  max-height: min(60vh, 360px);
+  overflow-y: auto;
+  padding: 14px 16px 12px;
+  border: 1px solid var(--map-rule);
+  border-radius: var(--map-r-card);
+  background: var(--map-cream);
+  box-shadow: var(--map-shadow);
+  color: var(--map-ink);
+  font: 14px/1.4 var(--map-font-ui);
+  overflow-wrap: anywhere;
+  animation: gen-fade-in .16s ease-out;
+  will-change: transform;
+}
+
+.gen-card .gen-meta {
+  margin: 0 28px 2px 0;
+  color: var(--map-ink-2);
+  font-size: 12px;
+}
+
+.gen-card .gen-title {
+  margin: 0 28px 6px 0;
+  font: 600 17px/1.25 var(--map-font-text);
+}
+
+.gen-card .gen-status { margin: 0 0 10px; }
+.gen-card[data-view="failed"] .gen-status { color: var(--map-accent); }
+
+.gen-card .gen-note {
+  margin: 8px 0 0;
+  color: var(--map-ink-2);
+  font-size: 12px;
+}
+
+.gen-card .gen-track {
+  position: relative;
+  height: 6px;
+  margin: 0 0 12px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--map-track);
+}
+
+.gen-card .gen-track > i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 4%;
+  border-radius: 3px;
+  background: var(--map-ok);
+  transition: width .6s ease-out;
+}
+
+.gen-card .gen-track > i[data-indeterminate] {
+  width: 35%;
+  animation: gen-slide 1.6s ease-in-out infinite;
+}
+
+.gen-card .gen-primary {
+  display: block;
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 14px;
+  border: 0;
+  border-radius: var(--map-r-ctl);
+  background: var(--map-accent);
+  color: var(--map-on-accent);
+  font: 600 14px/1.3 var(--map-font-ui);
+  text-align: center;
+  cursor: pointer;
+}
+
+.gen-card .gen-primary:hover:not(:disabled) { background: color-mix(in srgb, var(--map-accent) 86%, black); }
+.gen-card .gen-primary:disabled { background: var(--map-disabled); color: var(--map-cream-2); cursor: default; opacity: 1; }
+
+.gen-card .gen-close {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--map-ink-2);
+  font: 400 20px/1 var(--map-font-ui);
+  cursor: pointer;
+}
+
+.gen-card .gen-close:hover:not(:disabled) { background: var(--map-track); color: var(--map-ink); }
+
+.gen-card :focus-visible,
+.gen-chips :focus-visible {
+  outline: 2px solid var(--map-accent);
+  outline-offset: 2px;
+}
+
+/* One row of chips between the settings cog (top left) and the zoom buttons (top right); scrolls sideways when full. */
+.gen-chips {
+  position: absolute;
+  top: var(--map-edge);
+  left: calc(var(--map-edge) + var(--map-ctl-size) + 12px);
+  right: calc(var(--map-edge) + var(--map-ctl-size) + 12px);
+  z-index: 3;
+  display: flex;
+  flex-wrap: nowrap;
+  justify-content: safe center;
+  gap: 6px;
+  margin: 0;
+  padding: 2px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  list-style: none;
+}
+
+.gen-chips .gen-chip {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  height: 32px;
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--map-cream-2) 94%, transparent);
+  box-shadow: var(--map-shadow-ctl);
+  color: var(--map-ink);
+  font: 500 12px/1 var(--map-font-ui);
+}
+
+.gen-chips .gen-chip-main {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  min-height: 0;
+  padding: 0 12px 0 10px;
+  border: 0;
+  border-radius: 16px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.gen-chips .gen-chip-main:hover:not(:disabled) { background: var(--map-cream); }
+.gen-chips .gen-chip-main:disabled { cursor: default; opacity: .7; }
+
+.gen-chips .gen-chip-title {
+  max-width: 140px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.gen-chips .gen-chip-state { color: var(--map-ink-2); font-variant-numeric: tabular-nums; }
+.gen-chips .gen-chip[data-phase="failed"] .gen-chip-state { color: var(--map-accent); }
+.gen-chips .gen-chip[data-phase="succeeded"] .gen-chip-state { color: var(--map-ok); }
+
+.gen-chips .gen-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--map-ok);
+  animation: gen-breathe 1.8s ease-in-out infinite;
+}
+
+.gen-chips .gen-chip:is([data-phase="succeeded"], [data-phase="failed"]) .gen-dot { animation: none; }
+.gen-chips .gen-chip[data-phase="failed"] .gen-dot { background: var(--map-accent); }
+
+.gen-chips .gen-chip-x {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  min-height: 0;
+  margin-right: 3px;
+  padding: 0;
+  border: 0;
+  border-radius: 13px;
+  background: transparent;
+  color: var(--map-ink-2);
+  font: 400 16px/1 var(--map-font-ui);
+  cursor: pointer;
+}
+
+.gen-chips .gen-chip-x:hover:not(:disabled) { background: var(--map-track); color: var(--map-ink); }
+
+/* Default unfog visual, until a transitions lane takes over via `tobiishi:unfog` (preventDefault skips this). */
+.gen-unfog-anchor {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 1;
+  width: 72px;
+  height: 72px;
+  pointer-events: none;
+}
+
+.gen-unfog {
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+  width: 72px;
+  height: 72px;
+  border: 3px solid var(--map-cream-2);
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--map-ok) 70%, transparent), 0 0 24px 6px color-mix(in srgb, var(--map-cream-2) 70%, transparent);
+  opacity: 0;
+  pointer-events: none;
+  animation: gen-ring 1.5s cubic-bezier(.2, .7, .3, 1) forwards;
+}
+
+@keyframes gen-ring {
+  0% { opacity: 0; scale: .35; }
+  20% { opacity: 1; }
+  100% { opacity: 0; scale: 1.9; }
+}
+
+@keyframes gen-fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes gen-slide { 0% { left: -35%; } 100% { left: 100%; } }
+@keyframes gen-breathe { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
+@keyframes gen-glow { 0% { opacity: 0; } 25%, 70% { opacity: 1; } 100% { opacity: 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .gen-card { animation: none; }
+  .gen-card .gen-track > i { transition: none; }
+  .gen-card .gen-track > i[data-indeterminate] { left: 0; width: 100%; opacity: .45; animation: none; }
+  .gen-chips .gen-dot { animation: none; }
+  .gen-unfog { animation: gen-glow 1.5s linear forwards; }
+}
