@@ -35,6 +35,9 @@ export default function AppShell({ subject, claims, inviteToken, clearInvite, bu
     setGroupsPanel("join");
   }, [hasInvite]);
 
+  const currentView = useRef(view);
+  currentView.current = view;
+
   const focusGroupInput = (panel: GroupsPanel) => {
     if (panel === "create" || panel === "join") {
       requestAnimationFrame(() => document.getElementById(`group-${panel}-input`)?.focus());
@@ -42,7 +45,7 @@ export default function AppShell({ subject, claims, inviteToken, clearInvite, bu
   };
 
   function navigate(next: View, panel?: GroupsPanel) {
-    if (view === "map" && next !== "map" && document.activeElement instanceof HTMLElement) {
+    if (currentView.current === "map" && next !== "map" && document.activeElement instanceof HTMLElement) {
       panelTrigger.current = document.activeElement;
     }
     if (next === "groups") {
@@ -50,24 +53,26 @@ export default function AppShell({ subject, claims, inviteToken, clearInvite, bu
       setGroupsPanel(panel);
       if (panel) focusGroupInput(panel);
     }
+    currentView.current = next;
     setView(next);
-    if (next === "settings") requestAnimationFrame(() => document.getElementById("settings-title")?.focus());
-    if (next === "profile") requestAnimationFrame(() => document.getElementById("landing-title")?.focus());
+    // A page closed again before this frame must not take the focus back.
+    if (next === "settings") requestAnimationFrame(() => { if (currentView.current === "settings") document.getElementById("settings-title")?.focus(); });
+    if (next === "profile") requestAnimationFrame(() => { if (currentView.current === "profile") document.getElementById("landing-title")?.focus(); });
   }
-
-  const currentView = useRef(view);
-  currentView.current = view;
 
   const closePanel = useCallback(() => {
     // Profiles and groups may have changed outside the map API; load the map again.
     if (currentView.current === "profile" || currentView.current === "groups") setReloadKey(key => key + 1);
+    currentView.current = "map";
     setView("map");
     setGroupsPanel(undefined);
     requestAnimationFrame(() => {
+      // Reopened before this frame: leave the focus to the page.
+      if (currentView.current !== "map") return;
       const trigger = panelTrigger.current;
-      if (trigger?.isConnected && trigger.getClientRects().length) trigger.focus();
-      else document.querySelector<HTMLElement>(".shell-map-host")?.focus();
-      panelTrigger.current = null;
+      const usable = (el: HTMLElement | null | undefined): el is HTMLElement => Boolean(el?.isConnected && el.getClientRects().length);
+      const target = [trigger, document.querySelector<HTMLElement>(".shell-cog"), document.querySelector<HTMLElement>(".shell-map-host")].find(usable);
+      target?.focus();
     });
   }, []);
 
@@ -93,14 +98,14 @@ export default function AppShell({ subject, claims, inviteToken, clearInvite, bu
   useEffect(() => {
     function onEscape(event: KeyboardEvent) {
       if (event.key !== "Escape" || event.defaultPrevented || event.isComposing) return;
-      if (profileComplete && view !== "map") {
+      if (profileComplete && currentView.current !== "map") {
         event.preventDefault();
         closePanel();
       }
     }
     window.addEventListener("keydown", onEscape);
     return () => window.removeEventListener("keydown", onEscape);
-  }, [closePanel, profileComplete, view]);
+  }, [closePanel, profileComplete]);
 
   if (!profileComplete) {
     return (
