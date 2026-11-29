@@ -2,7 +2,7 @@ import * as THREE from "three/webgpu";
 import { Fn, atan, color, cos, float, length, max, min, mix, select, sin, smoothstep, step, texture, uniform, uv, vec2, vec4 } from "three/tsl";
 import type { Ctx } from "../context";
 import { levelState, type LevelState, type MapData } from "../data/types";
-import type { TileLift } from "../world/TileLift";
+import type { Lift } from "../world/TileLift";
 import type { View } from "../view/View";
 
 /*
@@ -114,6 +114,8 @@ interface Marker {
   levelId: string;
   title: string;
   numberText: string;
+  /** Where it was built (tile centre and height). */
+  at: { x: number; z: number; h: number };
   group: THREE.Group;
   diamond: THREE.Mesh;
   label: THREE.Mesh;
@@ -147,10 +149,11 @@ export class LevelMarkers {
   private enabled = false;
   private map!: MapData;
   private shared: Shared;
+  private tick = () => this.update(this.ctx.ticker.delta);
   private toward = new THREE.Vector2();
   private right = new THREE.Vector2();
 
-  constructor(private ctx: Ctx, private world: { view: View; lift: TileLift }) {
+  constructor(private ctx: Ctx, private world: { view: View; lift: Lift }) {
     const label = new THREE.PlaneGeometry(1, 1);
     label.translate(0.5, 0, 0);
     const ring = new THREE.PlaneGeometry(RING_HALF * 2, RING_HALF * 2);
@@ -167,12 +170,18 @@ export class LevelMarkers {
     this.toward.set(Math.sin(az), Math.cos(az));
     this.right.set(Math.cos(az), -Math.sin(az));
 
-    ctx.ticker.events.on("tick", () => this.update(ctx.ticker.delta), 31);
+    ctx.ticker.events.on("tick", this.tick, 31);
   }
 
-  /** Replace all markers for `map` (disposes the old ones). */
+  /**
+   * Make the markers match `map`. A marker whose level, number, title and place did not change is kept (no new
+   * materials, no shader work); the others are created or disposed.
+   */
   build(map: MapData) {
-    this.dispose();
+    const old = new Map([...this.markers.values()].map((m) => [m.levelId, m]));
+    const fresh = new Set<Marker>();
+    this.markers.clear();
+    this.hovered = -1;
     this.map = map;
     // numbered per course: L1, L2 ... and E1, E2 ... restart on every island
     const counts = new Map<string, { topic: number; exercise: number }>();
@@ -183,9 +192,27 @@ export class LevelMarkers {
       const tile = map.levelTile.get(level.id);
       if (tile === undefined || map.fogged?.has(level.id)) continue; // not generated yet: hidden in mist
       const title = level.title.length > MAX_TITLE ? `${level.title.slice(0, MAX_TITLE - 1)}…` : level.title;
-      this.markers.set(tile, this.create(tile, level.id, title, `${level.kind === "topic" ? "L" : "E"}${n}`));
+      const numberText = `${level.kind === "topic" ? "L" : "E"}${n}`;
+      const t = map.tiles[tile];
+      const prev = old.get(level.id);
+      if (prev && prev.title === title && prev.numberText === numberText && prev.at.x === t.x && prev.at.z === t.z && prev.at.h === t.height) {
+        old.delete(level.id);
+        prev.tile = tile;
+        this.markers.set(tile, prev);
+      } else {
+        const m = this.create(tile, level.id, title, numberText);
+        fresh.add(m);
+        this.markers.set(tile, m);
+      }
     }
-    this.refresh(true);
+    for (const m of old.values()) this.remove(m);
+    this.refresh(false, fresh);
+  }
+
+  private remove(m: Marker) {
+    this.root.remove(m.group, m.ring);
+    m.materials.forEach((x) => x.dispose());
+    m.labelTexture.dispose();
   }
 
   private create(tile: number, levelId: string, title: string, numberText: string): Marker {
@@ -371,7 +398,7 @@ export class LevelMarkers {
     ring.position.copy(baseRing);
 
     return {
-      tile, levelId, title, numberText, group, diamond, label, num, keyIcon, ring, a, u, labelCanvas, labelTexture, labelText: "",
+      tile, levelId, title, numberText, at: { x: t.x, z: t.z, h: t.height }, group, diamond, label, num, keyIcon, ring, a, u, labelCanvas, labelTexture, labelText: "",
       materials, phase: "hidden", state: "available", basePos, baseRing,
     };
   }
@@ -379,8 +406,9 @@ export class LevelMarkers {
   /* ---------- state ---------- */
 
   /** Re-read progress and lock state from the map (animates the ring unless `instant`). */
-  refresh(instant = false) {
+  refresh(instant = false, alsoInstant?: Set<unknown>) {
     for (const m of this.markers.values()) {
+      const jump = instant || !!alsoInstant?.has(m);
       const f = levelFraction(this.map, m.levelId);
       const state = levelState(this.map, m.levelId);
       m.state = state;
@@ -392,7 +420,7 @@ export class LevelMarkers {
       m.u.banText.value.copy(c.banText);
       m.u.dim.value = state === "locked" ? 0.45 : 1;
       this.drawLabel(m, `${Math.round(f * 100)}% : ${m.title.toUpperCase()}`);
-      if (instant) { m.a.fill = f; m.u.fill.value = f; }
+      if (jump) { m.a.fill = f; m.u.fill.value = f; }
       else this.anim.to(m.a, "fill", f, 0.9, pow2out);
     }
   }
@@ -492,12 +520,14 @@ export class LevelMarkers {
     }
   }
 
+  /** World position of the badge above a level tile (for anchoring host UI), or null without a marker. */
+  positionOf(tile: number, out = new THREE.Vector3()) {
+    const m = this.markers.get(tile);
+    return m ? out.copy(m.basePos) : null;
+  }
+
   dispose() {
-    for (const m of this.markers.values()) {
-      this.root.remove(m.group, m.ring);
-      m.materials.forEach((x) => x.dispose());
-      m.labelTexture.dispose();
-    }
+    for (const m of this.markers.values()) this.remove(m);
     this.markers.clear();
     this.hovered = -1;
     for (const t of this.shared.numbers.values()) t.dispose();

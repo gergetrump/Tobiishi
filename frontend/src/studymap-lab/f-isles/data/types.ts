@@ -52,6 +52,8 @@ export interface Tile {
   levelId?: string;
   /** Hex steps to the nearest water (0 = coast tile). */
   shore?: number;
+  /** Slot of this tile in the hover-lift texture when it differs from `index` (tiles of the merged map). */
+  liftIndex?: number;
 }
 
 /** A road is an ordered list of tile indices; the road simply sits on top of each tile. */
@@ -74,7 +76,7 @@ export interface MapData {
   byKey: Map<string, number>;
   island: Island;
   /** One entry per course island, in landmass order. */
-  courses?: { id: string; title: string; levelIds: string[] }[];
+  courses?: { id: string; title: string; levelIds: string[]; /** Banner anchor: middle of the island's levels. */ at?: { x: number; z: number; top: number } }[];
   progress: ProgressByLevel;
   /** Levels that can be opened now. */
   available: Set<string>;

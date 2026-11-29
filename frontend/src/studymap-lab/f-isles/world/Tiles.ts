@@ -4,7 +4,7 @@ import type { Ctx } from "../context";
 import type { MapData } from "../data/types";
 import { DefaultMaterial } from "../material/DefaultMaterial";
 import { hexPrismGeometry } from "./geometry/tileGeometry";
-import type { TileLift } from "./TileLift";
+import type { Lift } from "./TileLift";
 
 /** Top-face colour ranges per biome (sRGB); each tile picks a shade inside its range. */
 const PALETTE: Record<string, string[]> = {
@@ -55,7 +55,7 @@ function tileColor(t: MapData["tiles"][number]): [number, number, number] {
 export class Tiles {
   readonly mesh: THREE.InstancedMesh;
 
-  constructor(ctx: Ctx, map: MapData, lift: TileLift) {
+  constructor(private ctx: Ctx, map: MapData, lift: Lift) {
     const n = map.tiles.length;
     const geometry = hexPrismGeometry();
     const data = new Float32Array(n * 4); // x, height, z, index
@@ -86,6 +86,13 @@ export class Tiles {
     this.mesh.castShadow = true;
     this.mesh.receiveShadow = true;
     ctx.scene.add(this.mesh);
+  }
+
+  dispose() {
+    this.ctx.scene.remove(this.mesh);
+    this.mesh.geometry.dispose();
+    (this.mesh.material as THREE.Material).dispose();
+    this.mesh.dispose();
   }
 }
 

@@ -84,4 +84,10 @@ export class Rendering {
   render() {
     this.pipeline.render();
   }
+
+  dispose() {
+    this.bloomPass?.dispose?.();
+    this.cheapDOFPass?.dispose?.();
+    (this.pipeline as any).dispose?.();
+  }
 }

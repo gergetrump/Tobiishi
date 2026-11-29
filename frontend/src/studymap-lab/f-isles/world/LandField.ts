@@ -1,5 +1,5 @@
 import * as THREE from "three/webgpu";
-import { texture, vec2 } from "three/tsl";
+import { texture, uniform, vec2 } from "three/tsl";
 import { fromPixel, key } from "../../core/hex";
 import { HEX_SIZE, MAX_STEP, STEP_HEIGHT } from "../constants";
 import type { MapData } from "../data/types";
@@ -14,24 +14,42 @@ export const MAX_DIST = 14;
 
 export class LandField {
   readonly texture: THREE.DataTexture;
-  /** World-space square covered by the texture. */
-  readonly minX: number;
-  readonly minZ: number;
-  readonly extent: number;
+  /** World-space square covered by the texture (it follows the map when `rebuild` is called). */
+  minX = 0;
+  minZ = 0;
+  extent = 1;
+  /** The same square for shaders. */
+  readonly origin = uniform(vec2(0, 0));
+  readonly extentUniform = uniform(1);
   /** Distance to the nearest land in world units (0 on land). Same layout as the texture. */
-  readonly dist: Float32Array;
-  readonly land: Uint8Array;
+  dist: Float32Array = new Float32Array(0);
+  land: Uint8Array = new Uint8Array(0);
+  private data = new Uint16Array(SIZE * SIZE * 4);
 
   constructor(map: MapData) {
+    // Half floats: the shore channel keeps ~0.01 world units of precision, so thin isolines stay smooth
+    this.texture = new THREE.DataTexture(this.data, SIZE, SIZE, THREE.RGBAFormat, THREE.HalfFloatType);
+    this.texture.magFilter = THREE.LinearFilter;
+    this.texture.minFilter = THREE.LinearFilter;
+    this.texture.wrapS = this.texture.wrapT = THREE.ClampToEdgeWrapping;
+    this.texture.generateMipmaps = false;
+    this.rebuild(map);
+  }
+
+  /** Rasterise `map` again (after islands were added, removed or reshaped). Shaders keep using the same texture. */
+  rebuild(map: MapData) {
     const b = map.bounds;
     const pad = MAX_DIST;
     const extent = Math.max(b.maxX - b.minX, b.maxZ - b.minZ) + pad * 2;
     this.extent = extent;
     this.minX = (b.minX + b.maxX) / 2 - extent / 2;
     this.minZ = (b.minZ + b.maxZ) / 2 - extent / 2;
+    this.origin.value.set(this.minX, this.minZ);
+    this.extentUniform.value = extent;
 
     const texel = extent / SIZE;
-    const data = new Uint16Array(SIZE * SIZE * 4);
+    const data = this.data;
+    data.fill(0);
     this.land = new Uint8Array(SIZE * SIZE);
     const maxH = MAX_STEP * STEP_HEIGHT;
     const grass = new Float32Array(SIZE * SIZE);
@@ -61,18 +79,16 @@ export class LandField {
       data[o * 4 + 3] = half(onLand ? 1 : 0);
     }
 
-    // Half floats: the shore channel keeps ~0.01 world units of precision, so thin isolines stay smooth
-    this.texture = new THREE.DataTexture(data, SIZE, SIZE, THREE.RGBAFormat, THREE.HalfFloatType);
-    this.texture.magFilter = THREE.LinearFilter;
-    this.texture.minFilter = THREE.LinearFilter;
-    this.texture.wrapS = this.texture.wrapT = THREE.ClampToEdgeWrapping;
-    this.texture.generateMipmaps = false;
     this.texture.needsUpdate = true;
+  }
+
+  dispose() {
+    this.texture.dispose();
   }
 
   /** TSL: sample the field at a world x/z vec2 node. Returns a vec4 node (R height, G grass, B shore, A land). */
   node(worldXZ: any) {
-    return texture(this.texture, worldXZ.sub(vec2(this.minX, this.minZ)).div(this.extent));
+    return texture(this.texture, worldXZ.sub(this.origin).div(this.extentUniform));
   }
 
   private idx(x: number, z: number) {

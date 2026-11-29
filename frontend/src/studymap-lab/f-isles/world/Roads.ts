@@ -5,7 +5,7 @@ import type { Ctx } from "../context";
 import type { MapData } from "../data/types";
 import { DefaultMaterial } from "../material/DefaultMaterial";
 import { bridgeGeometry, buildRoadMeshData } from "./geometry/roads";
-import type { TileLift } from "./TileLift";
+import type { Lift } from "./TileLift";
 
 /**
  * Roads sit on top of each tile at that tile's own height; plank bridges span the height steps. Everything is built
@@ -14,7 +14,7 @@ import type { TileLift } from "./TileLift";
 export class Roads {
   readonly meshes: THREE.Mesh[] = [];
 
-  constructor(ctx: Ctx, map: MapData, lift: TileLift) {
+  constructor(private ctx: Ctx, map: MapData, lift: Lift) {
     const data = buildRoadMeshData(map);
 
     // ribbons: one tile index per vertex
@@ -68,5 +68,14 @@ export class Roads {
     };
     make(ribbons);
     make(bridges);
+  }
+
+  dispose() {
+    for (const m of this.meshes) {
+      this.ctx.scene.remove(m);
+      m.geometry.dispose();
+      (m.material as THREE.Material).dispose();
+    }
+    this.meshes.length = 0;
   }
 }

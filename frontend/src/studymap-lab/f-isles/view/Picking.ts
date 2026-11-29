@@ -20,19 +20,33 @@ export class Picking {
   shipHovered = -1;
   /** Optional ships layer: tested before tiles. */
   ships: { hitTest(x: number, y: number): number; setHover(i: number): void } | null = null;
+  /** Optional pins layer (people on the map): tested first. Events: pinHover(pin), pinTap(pin, e). */
+  pins: { hitTest(x: number, y: number): number; setHover(i: number): void } | null = null;
+  pinHovered = -1;
+  /** Off for a non-interactive map: nothing is hovered or tapped. */
+  enabled = true;
+  private kinds = new Map<string, "topic" | "exercise">();
+  private kindsOf: unknown = null;
   private tmp = new Vector3();
   private pointer = { x: 0, y: 0, inside: false };
 
   constructor(private ctx: Ctx, private map: MapData, private view: View) {
     const el = ctx.canvas;
     el.addEventListener("pointermove", (e) => {
+      if (!this.enabled) return;
       this.pointer = { x: e.clientX, y: e.clientY, inside: true };
       if (e.pointerType === "mouse") this.refresh();
     });
-    el.addEventListener("pointerleave", () => { this.pointer.inside = false; this.set(-1); this.setShip(-1); });
+    el.addEventListener("pointerleave", () => { this.pointer.inside = false; this.set(-1); this.setShip(-1); this.setPin(-1); });
     view.events.on("pointerup", (e: PointerEvent) => {
-      if (view.moved) return;
+      if (view.moved || !this.enabled) return;
       this.pointer = { x: e.clientX, y: e.clientY, inside: true };
+      const pin = this.pins?.hitTest(e.clientX, e.clientY) ?? -1;
+      if (pin >= 0) {
+        this.set(-1);
+        this.events.trigger("pinTap", [pin, e]);
+        return;
+      }
       const ship = this.ships?.hitTest(e.clientX, e.clientY) ?? -1;
       if (ship >= 0) {
         this.set(-1);
@@ -45,14 +59,29 @@ export class Picking {
       this.events.trigger("tap", [i, e]);
     });
     // while the camera moves under a still pointer the hovered tile changes
-    ctx.ticker.events.on("tick", () => { if (view.dragging) { this.set(-1); this.setShip(-1); } else if (this.pointer.inside) this.refresh(); }, 12);
+    ctx.ticker.events.on("tick", () => { if (view.dragging || !this.enabled) { this.set(-1); this.setShip(-1); this.setPin(-1); } else if (this.pointer.inside) this.refresh(); }, 12);
   }
 
   private refresh() {
     if (this.view.dragging) return;
-    const ship = this.ships?.hitTest(this.pointer.x, this.pointer.y) ?? -1;
+    const pin = this.pins?.hitTest(this.pointer.x, this.pointer.y) ?? -1;
+    this.setPin(pin);
+    const ship = pin >= 0 ? -1 : this.ships?.hitTest(this.pointer.x, this.pointer.y) ?? -1;
     this.setShip(ship);
-    this.set(ship >= 0 ? -1 : this.pick(this.pointer.x, this.pointer.y));
+    this.set(ship >= 0 || pin >= 0 ? -1 : this.pick(this.pointer.x, this.pointer.y));
+  }
+
+  private setPin(i: number) {
+    if (i === this.pinHovered) return;
+    this.pinHovered = i;
+    this.pins?.setHover(i);
+    this.events.trigger("pinHover", [i]);
+  }
+
+  /** The map was rebuilt: tile and pin indices are no longer valid, forget what was hovered. */
+  reset() {
+    this.set(-1);
+    this.setPin(-1);
   }
 
   private setShip(i: number) {
@@ -78,9 +107,18 @@ export class Picking {
       const ti = this.map.byKey.get(key(h));
       if (ti === undefined) continue;
       const t = this.map.tiles[ti];
-      const extra = t.levelId ? BUILDING_PICK[this.map.island.levels.find((l) => l.id === t.levelId)!.kind] : 0;
+      const extra = t.levelId ? BUILDING_PICK[this.kindOf(t.levelId)] : 0;
       if (t.height + extra >= y) return ti;
     }
     return -1;
+  }
+
+  private kindOf(levelId: string) {
+    const levels = this.map.island.levels;
+    if (this.kindsOf !== levels) {
+      this.kindsOf = levels;
+      this.kinds = new Map(levels.map((l) => [l.id, l.kind]));
+    }
+    return this.kinds.get(levelId) ?? "topic";
   }
 }

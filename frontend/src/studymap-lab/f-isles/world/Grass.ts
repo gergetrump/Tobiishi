@@ -54,18 +54,20 @@ export class Grass {
   private widthScale = uniform(1);
   private center = uniform(new THREE.Vector2());
   private level = 0;
-  private levels: number[];
-  private mapCenter: THREE.Vector2;
+  private levels: number[] = [FIELD_SIZES[0]];
+  private mapCenter = new THREE.Vector2();
+  /** Per-tile lookup texture: its hex origin and size, and the node that samples it (the texture is swapped on refresh). */
+  private tableOrigin = uniform(new THREE.Vector2());
+  private tableSize = uniform(new THREE.Vector2(1, 1));
+  private tableNode: any = null;
+  private tableTex: THREE.DataTexture | null = null;
+  private roadTex: THREE.DataTexture;
+  private tick = () => this.update();
   private growValue = 1;
   private lastNow = performance.now();
 
   constructor(private ctx: Ctx, private world: Pick<World, "map" | "lift" | "land" | "view">) {
-    const { map, lift, land } = world;
-    const b = map.bounds;
-    const mapSize = Math.max(b.maxX - b.minX, b.maxZ - b.minZ) + 8;
-    this.levels = [...FIELD_SIZES.filter((s) => s < mapSize * 0.85), mapSize];
-    this.mapCenter = new THREE.Vector2((b.minX + b.maxX) / 2, (b.minZ + b.maxZ) / 2);
-    this.size.value = this.levels[0];
+    const { lift, land } = world;
 
     // ----- blade buffer: each blade is 3 vertices that share the tuft centre, the blade offset and a random -----
     const blades = TUFTS * BLADES_PER_TUFT;
@@ -97,26 +99,12 @@ export class Grass {
     this.geometry.setAttribute("offset", new THREE.Float32BufferAttribute(offset, 2));
     this.geometry.setAttribute("heightRandomness", new THREE.Float32BufferAttribute(randomness, 1));
 
-    // ----- per-tile lookup: R = tile index (-1 none), G = tile height, B = grass allowed (0 on building tiles) -----
-    let qMin = Infinity, qMax = -Infinity, rMin = Infinity, rMax = -Infinity;
-    for (const t of map.tiles) {
-      qMin = Math.min(qMin, t.hex.q); qMax = Math.max(qMax, t.hex.q);
-      rMin = Math.min(rMin, t.hex.r); rMax = Math.max(rMax, t.hex.r);
-    }
-    qMin -= 1; rMin -= 1;
-    const w = qMax - qMin + 2, h = rMax - rMin + 2;
-    const table = new Float32Array(w * h * 4);
-    for (let i = 0; i < w * h; i++) table[i * 4] = -1;
-    for (const t of map.tiles) {
-      const o = ((t.hex.r - rMin) * w + (t.hex.q - qMin)) * 4;
-      table.set([t.index, t.height, t.levelId ? 0 : 1, 0], o);
-    }
-    const tableTex = new THREE.DataTexture(table, w, h, THREE.RGBAFormat, THREE.FloatType);
-    tableTex.minFilter = tableTex.magFilter = THREE.NearestFilter;
-    tableTex.generateMipmaps = false;
-    tableTex.needsUpdate = true;
-
-    const roadTex = buildRoadMask(map, land);
+    const roadTex = this.roadTex = new THREE.DataTexture(new Uint8Array(ROAD_MASK_SIZE * ROAD_MASK_SIZE * 4), ROAD_MASK_SIZE, ROAD_MASK_SIZE, THREE.RGBAFormat, THREE.UnsignedByteType);
+    roadTex.magFilter = roadTex.minFilter = THREE.LinearFilter;
+    roadTex.wrapS = roadTex.wrapT = THREE.ClampToEdgeWrapping;
+    roadTex.generateMipmaps = false;
+    this.refresh();
+    const tableTex = this.tableTex!;
 
     /** TSL: table entry (index, height, grass) of the hex under a world xz. Same rounding as core/hex. */
     const tileAt = (xz: any) => {
@@ -129,7 +117,9 @@ export class Grass {
       const useR = useQ.not().and(dr.greaterThan(ds));
       const fq = select(useQ, rr.add(rs).negate(), rq);
       const fr = select(useR, rq.add(rs).negate(), rr);
-      return texture(tableTex, vec2(fq.sub(qMin).add(0.5), fr.sub(rMin).add(0.5)).div(vec2(w, h))).level(float(0));
+      const node = texture(tableTex, vec2(fq, fr).sub(this.tableOrigin).add(0.5).div(this.tableSize));
+      this.tableNode = node;
+      return node.level(float(0));
     };
 
     // ----- shader -----
@@ -166,7 +156,7 @@ export class Grass {
       const grassHere = step(0.99, lf.g).mul(step(0.99, lf.a)).mul(tile.b);
 
       // roads: clear band around the ribbons, wider for bigger blades
-      const roadDist = texture(roadTex, xz.sub(vec2(land.minX, land.minZ)).div(land.extent)).level(float(0)).r.mul(ROAD_MASK_RANGE);
+      const roadDist = texture(roadTex, xz.sub(land.origin).div(land.extentUniform)).level(float(0)).r.mul(ROAD_MASK_RANGE);
       const bladeW = float(BLADE_WIDTH).mul(this.widthScale);
       const edge = bladeW.mul(1.2).add(ROAD_WIDTH / 2 + 0.04);
       const offRoad = smoothstep(edge, edge.add(0.18), roadDist);
@@ -205,7 +195,56 @@ export class Grass {
     this.mesh.receiveShadow = true;
     ctx.scene.add(this.mesh);
 
-    ctx.ticker.events.on("tick", () => this.update(), 10);
+    ctx.ticker.events.on("tick", this.tick, 10);
+  }
+
+  /**
+   * Re-read the map (after islands changed): the per-tile lookup (R = lift slot or -1, G = tile height, B = grass
+   * allowed, 0 on building tiles), the road mask and the field sizes. The material and its shader stay as they are.
+   */
+  refresh() {
+    const { map, land } = this.world;
+    const b = map.bounds;
+    const mapSize = Math.max(b.maxX - b.minX, b.maxZ - b.minZ) + 8;
+    this.levels = [...FIELD_SIZES.filter((s) => s < mapSize * 0.85), mapSize];
+    this.level = Math.min(this.level, this.levels.length - 1);
+    this.mapCenter.set((b.minX + b.maxX) / 2, (b.minZ + b.maxZ) / 2);
+    this.size.value = this.levels[this.level];
+
+    let qMin = 0, qMax = 0, rMin = 0, rMax = 0;
+    map.tiles.forEach((t, i) => {
+      qMin = i ? Math.min(qMin, t.hex.q) : t.hex.q; qMax = i ? Math.max(qMax, t.hex.q) : t.hex.q;
+      rMin = i ? Math.min(rMin, t.hex.r) : t.hex.r; rMax = i ? Math.max(rMax, t.hex.r) : t.hex.r;
+    });
+    qMin -= 1; rMin -= 1;
+    const w = qMax - qMin + 2, h = rMax - rMin + 2;
+    const table = new Float32Array(w * h * 4);
+    for (let i = 0; i < w * h; i++) table[i * 4] = -1;
+    for (const t of map.tiles) {
+      const o = ((t.hex.r - rMin) * w + (t.hex.q - qMin)) * 4;
+      table.set([t.liftIndex ?? t.index, t.height, t.levelId ? 0 : 1, 0], o);
+    }
+    const tableTex = new THREE.DataTexture(table, w, h, THREE.RGBAFormat, THREE.FloatType);
+    tableTex.minFilter = tableTex.magFilter = THREE.NearestFilter;
+    tableTex.generateMipmaps = false;
+    tableTex.needsUpdate = true;
+    this.tableOrigin.value.set(qMin, rMin);
+    this.tableSize.value.set(w, h);
+    const old = this.tableTex;
+    this.tableTex = tableTex;
+    if (this.tableNode) this.tableNode.value = tableTex;
+    old?.dispose();
+
+    fillRoadMask(this.roadTex, map, land);
+  }
+
+  dispose() {
+    this.ctx.ticker.events.off("tick", this.tick);
+    this.ctx.scene.remove(this.mesh);
+    this.geometry.dispose();
+    (this.mesh.material as THREE.Material).dispose();
+    this.tableTex?.dispose();
+    this.roadTex.dispose();
   }
 
   private update() {
@@ -251,7 +290,7 @@ export class Grass {
  * Distance to the nearest road ribbon / bridge deck (world units / ROAD_MASK_RANGE, 0..1) over the land field's
  * square, rasterised from the same geometry the road meshes are built from.
  */
-function buildRoadMask(map: MapData, land: Pick<World["land"], "minX" | "minZ" | "extent">) {
+function fillRoadMask(tex: THREE.DataTexture, map: MapData, land: Pick<World["land"], "minX" | "minZ" | "extent">) {
   const n = ROAD_MASK_SIZE;
   const texel = land.extent / n;
   const dist = new Float32Array(n * n).fill(ROAD_MASK_RANGE);
@@ -285,17 +324,12 @@ function buildRoadMask(map: MapData, land: Pick<World["land"], "minX" | "minZ" |
     stamp(Math.min(s.x, e.x), Math.max(s.x, e.x), Math.min(s.z, e.z), Math.max(s.z, e.z), (x, z) => Math.max(0, distToSegment(x, z, s.x, s.z, e.x, e.z) - halfDeck));
   }
 
-  const bytes = new Uint8Array(n * n * 4);
+  const bytes = tex.image.data as Uint8Array;
   for (let o = 0; o < n * n; o++) {
     const v = Math.round((dist[o] / ROAD_MASK_RANGE) * 255);
     bytes[o * 4] = v; bytes[o * 4 + 1] = v; bytes[o * 4 + 2] = v; bytes[o * 4 + 3] = 255;
   }
-  const tex = new THREE.DataTexture(bytes, n, n, THREE.RGBAFormat, THREE.UnsignedByteType);
-  tex.magFilter = tex.minFilter = THREE.LinearFilter;
-  tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
-  tex.generateMipmaps = false;
   tex.needsUpdate = true;
-  return tex;
 }
 
 function distToSegment(px: number, pz: number, ax: number, az: number, bx: number, bz: number) {

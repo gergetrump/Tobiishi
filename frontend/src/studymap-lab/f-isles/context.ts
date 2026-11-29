@@ -50,6 +50,9 @@ export class Ctx {
     intensity: uniform(5.5),
   };
 
+  /** Resources shared by several modules of this renderer (textures); disposed with it. */
+  cache = new Map<string, { dispose(): void }>();
+
   /** 0 by day, 1 in deep night (smooth); drives lit windows, lanterns, glow. */
   night = uniform(0);
 
@@ -70,8 +73,9 @@ export class Ctx {
 
   private constructor(public canvas: HTMLCanvasElement, public renderer: THREE.WebGPURenderer) {}
 
-  static async create(canvas: HTMLCanvasElement) {
-    const viewport = new Viewport(canvas);
+  /** `host` is the element the canvas fills; sizes are read from it. */
+  static async create(canvas: HTMLCanvasElement, host: HTMLElement = canvas.parentElement ?? canvas) {
+    const viewport = new Viewport(host);
     const renderer = await createRenderer(canvas, viewport.width, viewport.height, viewport.pixelRatio);
     const ctx = new Ctx(canvas, renderer);
 
@@ -109,5 +113,30 @@ export class Ctx {
     // The renderer's animation loop drives the ticker
     renderer.setAnimationLoop((time) => ctx.ticker.update(time));
     return ctx;
+  }
+
+  /** Stop the frame loop and free every GPU resource. The context cannot be used afterwards. */
+  destroy() {
+    const { renderer, scene } = this;
+    renderer.setAnimationLoop(null);
+    this.viewport.dispose();
+    const materials = new Set<THREE.Material>();
+    scene.traverse((o) => {
+      const m = o as THREE.Mesh;
+      m.geometry?.dispose();
+      for (const mat of Array.isArray(m.material) ? m.material : m.material ? [m.material] : []) materials.add(mat);
+      if ((o as THREE.InstancedMesh).isInstancedMesh) (o as THREE.InstancedMesh).dispose();
+    });
+    for (const mat of materials) {
+      (mat as any).map?.dispose?.();
+      mat.dispose();
+    }
+    for (const r of this.cache.values()) r.dispose();
+    this.cache.clear();
+    this.mist.texture.dispose();
+    this.noises.perlin.dispose();
+    this.rendering.dispose();
+    scene.clear();
+    try { renderer.dispose(); } catch (e) { console.warn("studymap: renderer dispose failed", e); }
   }
 }

@@ -46,6 +46,21 @@ export class AudioSystem {
   private playlist: Track[] = [];
   private musicIndex = 0;
   private timers = new Set<number>();
+  private musicEl: HTMLAudioElement | null = null;
+  private destroyed = false;
+
+  /** Stop everything and release the audio context and the window listeners. */
+  destroy() {
+    this.destroyed = true;
+    this.removeListeners();
+    for (const id of this.timers) clearTimeout(id);
+    this.timers.clear();
+    this.musicEl?.pause();
+    this.musicEl = null;
+    void this.ac?.close().catch(() => {});
+    this.ac = null;
+    this.master = null;
+  }
 
   constructor(ctx: Ctx) {
     try { this.muted = localStorage.getItem(STORAGE_KEY) === "1"; } catch { /* storage unavailable */ }
@@ -129,6 +144,7 @@ export class AudioSystem {
 
   private unlock = (e: Event) => {
     // A wheel is not a real user activation: it only helps resume an existing context
+    if (this.destroyed) return;
     if (!this.ac && e.type !== "wheel") this.start();
     if (!this.ac) return;
     this.ac.resume().catch(() => {});
@@ -252,9 +268,9 @@ export class AudioSystem {
   }
 
   private playTrack() {
-    if (!this.ac || !this.master || !this.playlist.length) return;
+    if (this.destroyed || !this.ac || !this.master || !this.playlist.length) return;
     const track = this.playlist[this.musicIndex];
-    const el = new Audio(MUSIC_DIR + track.file);
+    const el = this.musicEl = new Audio(MUSIC_DIR + track.file);
     el.volume = MUSIC_VOLUME;
     this.ac.createMediaElementSource(el).connect(this.master);
     el.addEventListener("ended", () => {

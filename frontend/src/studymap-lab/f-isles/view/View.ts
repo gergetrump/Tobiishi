@@ -23,6 +23,10 @@ export class View {
   private focusTarget = new THREE.Vector3();
   private velocity = new THREE.Vector3();
   private bounds: MapData["bounds"];
+  /** Pointer and wheel input moves the camera (off for a non-interactive map). */
+  enabled = true;
+  /** Camera moves jump instead of easing (reduced motion). */
+  instant = false;
 
   dragging = false;
   /** Pointer travelled further than a tap while down. */
@@ -58,6 +62,29 @@ export class View {
     this.place();
   }
 
+  /** The map changed size: new limits for the focus point. The camera stays where it is. */
+  setBounds(bounds: MapData["bounds"]) {
+    this.bounds = bounds;
+  }
+
+  /** Zoom ratio at which a ground circle of `radius` world units fills most of the view. */
+  zoomForRadius(radius: number) {
+    const aspect = this.ctx.camera.aspect;
+    const portrait = aspect < 1 ? Math.pow(aspect, -0.5) : 1;
+    const fit = Math.min(1, aspect) * Math.tan(THREE.MathUtils.degToRad(this.ctx.camera.fov / 2));
+    const distance = (radius / Math.max(fit, 0.05)) * 1.15;
+    return THREE.MathUtils.clamp(Math.log(distance / (this.minRadius * portrait)) / Math.log(this.maxRadius / this.minRadius), 0, 1);
+  }
+
+  dispose() {
+    const el = this.ctx.canvas;
+    el.removeEventListener("pointerdown", this.onDown);
+    el.removeEventListener("pointermove", this.onMove);
+    el.removeEventListener("pointerup", this.onUp);
+    el.removeEventListener("pointercancel", this.onUp);
+    el.removeEventListener("wheel", this.onWheel);
+  }
+
   /** Camera distance for the current zoom: exponential, so each wheel step feels the same everywhere. */
   get radius() {
     const aspect = this.ctx.camera.aspect;
@@ -74,6 +101,11 @@ export class View {
     this.focusTarget.set(x, 0, z);
     this.velocity.set(0, 0, 0);
     if (zoom !== undefined) this.zoomTarget = THREE.MathUtils.clamp(zoom, 0, 1);
+    if (this.instant) {
+      this.ctx.focus.copy(this.focusTarget);
+      this.zoom = this.zoomTarget;
+      this.place();
+    }
   }
 
   /** Point on the plane y = `y` under a pointer position, or null. */
@@ -87,6 +119,7 @@ export class View {
 
 
   private onDown = (e: PointerEvent) => {
+    if (!this.enabled) return;
     this.ctx.canvas.setPointerCapture(e.pointerId);
     this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     this.velocity.set(0, 0, 0);
@@ -132,7 +165,7 @@ export class View {
   };
 
   private onUp = (e: PointerEvent) => {
-    this.pointers.delete(e.pointerId);
+    if (!this.pointers.delete(e.pointerId)) return;
     if (this.pointers.size === 0) {
       this.dragging = false;
       if (!this.moved) this.velocity.set(0, 0, 0);
@@ -148,6 +181,7 @@ export class View {
   };
 
   private onWheel = (e: WheelEvent) => {
+    if (!this.enabled) return;
     e.preventDefault();
     // pinch gestures on a trackpad arrive as ctrl+wheel with small deltas
     const k = e.ctrlKey ? 0.01 : 0.0012;

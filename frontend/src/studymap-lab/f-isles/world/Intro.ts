@@ -43,6 +43,15 @@ export class Intro {
     this.target = Math.min(1, Math.max(0, p));
   }
 
+  /** Finish without any animation (reduced motion): the map is simply there. */
+  skip() {
+    const ring = this.ring;
+    this.ctx.reveal.distance.value = 99999;
+    this.ctx.scene.remove(ring);
+    ring.geometry.dispose();
+    (ring.material as THREE.Material).dispose();
+  }
+
   /** Finish: fill the ring, shrink it, reveal the map and ease the camera in. Resolves when done. */
   async reveal(view: View) {
     const { ctx } = this;
