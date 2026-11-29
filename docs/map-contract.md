@@ -70,6 +70,16 @@ Authentication stays client-side (Amplify). The real client takes an optional `r
 
 The map client uses the direct-S3 group path because it is what the current app ships, needs no course or origin labels at drop time, and is already live-tested up to 50 MiB (ROADMAP). Moving drops onto the course-scoped path (or assigning them afterwards) is a decision for the generation phase.
 
+
+## Lesson shape ("lesson/2", additive)
+
+The reader (`LessonReader`, `LessonQuiz`, `LessonRich`) renders every field below when present and works unchanged with lessons that only use the original fields. Types: `TopicLesson` in `frontend/src/features/groups/GroupConfiguration.tsx`.
+
+- Lesson: `summary`, `sourceMaterialId?`, `sourcePage?`, `sections[]`, `check?{question, answer}`, `questions?[]`, new optional `goalMinutes` (int, shown as "Reading goal: ~N min"), `keyFormulas` (string[] of TeX, shown as a strip above the sections), `glossary` (`{term: {text}}`; whole-word, case-insensitive occurrences in section text and callouts become buttons with a popover, Escape closes it; text inside math is skipped).
+- Section: `title` (unique; Ask AI notes match on it), `pages?`, `body` (plain text, `\( \)` inline TeX), `takeaway?`, `equation?` (TeX), `sourcePage?`, new optional `gist` (lead line, at most 400), `why` ("Why it matters", at most 1200), `callouts[] {kind: example | trap | deeper | steps, title?, body}`. `example` is a boxed worked example, `trap` a warning "Common trap", `deeper` a collapsible "Go deeper", `steps` an ordered list (each body line is a step; leading numbers or bullets are stripped). Other body types use blank lines as paragraph breaks.
+- Question: `id`, `prompt`, `explanation?`, new `kind` (`mcq` default, or `num`), new optional `hints` (up to three, revealed one at a time). `mcq`: `options[2..6]`, `correctIndex`, optional `wrong[] {index, msg}` (feedback for that wrong option after checking). `num`: `answer` (number), `tol` (absolute, default 0.01), `unit?`.
+- The mock's "Sorting" lesson (Introduction to Algorithms) uses every field; the Analysis lessons use only the original fields.
+
 ## Proposed backend extensions
 
 Proposals only; none of these exist.
