@@ -134,3 +134,7 @@
 .shell-settings h1[tabindex="-1"]:focus { outline: none; }
 /* The study-group pages sit on the old landing sea colour; use the map's parchment instead. */
 .shell-page .map-layout { background: var(--map-track); }
+/* The engine's zoom buttons are plain <button>s inside .landing: keep landing.css padding and hover colour off them. */
+.shell-map .sm-ctl button { padding: 0; min-height: 0; border: 0; }
+.shell-map .sm-ctl button:hover:not(:disabled) { background: var(--map-cream); }
+.shell-map .sm-ctl button:focus-visible { outline: 2px solid var(--map-accent); outline-offset: 2px; }
