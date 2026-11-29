@@ -6,39 +6,49 @@ import { DefaultMaterial } from "../material/DefaultMaterial";
 import { hexPrismGeometry } from "./geometry/tileGeometry";
 import type { TileLift } from "./TileLift";
 
-const TINT: Record<string, [number, number, number]> = {
-  meadow: [1.0, 1.04, 0.9],
-  forest: [0.93, 1.0, 0.86],
-  pines: [0.92, 0.98, 0.9],
-  rocky: [0.88, 0.9, 0.95],
-  bare: [1.04, 1.0, 0.94],
-  sand: [1.16, 1.04, 0.78],
-  snow: [1.12, 1.15, 1.22],
+/** Top-face colour ranges per biome (sRGB); each tile picks a shade inside its range. */
+const PALETTE: Record<string, string[]> = {
+  meadow: ["#98d533", "#78c437", "#b4de45"],
+  forest: ["#44a838", "#5cb83e", "#35963a"],
+  pines: ["#3f9250", "#4f9f4a", "#5ba856"],
+  rocky: ["#a7a9a8", "#96999c", "#b6b5b0"],
+  bare: ["#c9b872", "#bfae6a", "#d3c27c"],
+  sand: ["#ead59c", "#e0c98e", "#f0dda8"],
+  snow: ["#eef2f6", "#e2e8ee", "#f7f9fb"],
+};
+const SAND_TOP = new THREE.Color("#e6cf94");
+const GRASS_EDGE = new THREE.Color("#c9b565");
+/** The top-face vertex colour of the tile geometry; instance colours are relative to it. */
+const TOP_BASE = new THREE.Color("#b98a5e");
+
+const pal = new Map<string, THREE.Color[]>();
+const shades = (biome: string) => {
+  let l = pal.get(biome);
+  if (!l) pal.set(biome, (l = (PALETTE[biome] ?? PALETTE.meadow).map((h) => new THREE.Color(h))));
+  return l;
 };
 
-const SAND: [number, number, number] = [1.14, 1.04, 0.82];
-
 /**
- * Tile tint: the biome colour, pulled towards sand on the shore and a little deeper and greener inland, lighter on
- * higher ground, plus a random per-tile wobble and slow patches so neighbouring tiles drift together.
+ * Top colour of a tile: a shade picked inside the biome's range (random per tile, nudged by slow patches so
+ * neighbours drift together), sandy beach tiles on the shore with some grass-to-dry edge, a touch lighter on
+ * higher ground. Returned relative to the geometry's top colour so the shader multiply gives the target.
  */
 function tileColor(t: MapData["tiles"][number]): [number, number, number] {
-  const base = TINT[t.biome] ?? TINT.meadow;
+  const list = shades(t.biome);
+  const patch = 0.5 + 0.5 * Math.sin(t.x * 0.23 + 1.3) * Math.sin(t.z * 0.19 + 0.4);
+  const pick = Math.min(0.999, Math.max(0, hash(t.index) * 0.65 + patch * 0.35)) * (list.length - 1);
+  const i = Math.floor(pick);
+  const c = list[i].clone().lerp(list[Math.min(list.length - 1, i + 1)], pick - i);
   const shore = t.shore ?? 3;
-  const near = Math.exp(-shore * 0.9);
-  const inland = Math.min(1, shore / 5);
-  let [r, g, b] = base;
-  if (t.biome !== "snow" && t.biome !== "sand") {
-    const k = 0.34 * near;
-    r += (SAND[0] - r) * k; g += (SAND[1] - g) * k; b += (SAND[2] - b) * k;
-    r *= 1 - 0.05 * inland; g *= 1 + 0.06 * inland; b *= 1 - 0.02 * inland;
-  }
-  const patch = Math.sin(t.x * 0.21 + 1.3) * Math.sin(t.z * 0.17 + 0.4);
-  const lift = 1 + (t.step - 1) * 0.04;
-  r *= (1 + (hash(t.index) - 0.5) * 0.16 + patch * 0.05) * lift;
-  g *= (1 + (hash(t.index + 91.7) - 0.5) * 0.13 - patch * 0.02) * lift;
-  b *= (1 + (hash(t.index + 17.3) - 0.5) * 0.17 - patch * 0.05) * lift;
-  return [r, g, b];
+  if (t.biome !== "snow" && t.biome !== "sand" && t.biome !== "rocky") {
+    // beaches: most tiles touching the water turn sand, the next ring is dried-out grass
+    const beach = shore <= 0 ? (hash(t.index + 33.1) < 0.7 ? 1 : 0.3) : shore === 1 ? (hash(t.index + 33.1) < 0.25 ? 0.8 : 0) : 0;
+    const dry = shore === 2 ? (hash(t.index + 8.4) < 0.45 ? 0.55 : 0) : 0;
+    c.lerp(GRASS_EDGE, dry);
+    c.lerp(SAND_TOP, beach);
+  } else if (t.biome === "rocky" && shore <= 1) c.lerp(SAND_TOP, 0.25);
+  c.multiplyScalar(1.12 + (t.step - 1) * 0.035);
+  return [c.r / TOP_BASE.r, c.g / TOP_BASE.g, c.b / TOP_BASE.b];
 }
 
 /** All tiles as one instanced hex-prism mesh; heights and hover lift are applied in the vertex shader. */
@@ -66,7 +76,7 @@ export class Tiles {
       return p;
     })();
 
-    const material = new DefaultMaterial(ctx, { vertexColors: true, instanceColors: true });
+    const material = new DefaultMaterial(ctx, { vertexColors: true, instanceColors: true, instanceColorsTopOnly: true });
     material.positionNode = position;
     material.castShadowPositionNode = position;
 

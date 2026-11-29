@@ -2,6 +2,7 @@ import * as THREE from "three/webgpu";
 import type { Ctx } from "../context";
 import { levelState, type Level, type LevelState, type MapData, type ProgressByLevel, type ShipNote } from "../data/types";
 import type { World } from "../world/World";
+import { CourseBanners } from "./CourseBanners";
 import { LevelMarkers, MARKER_CSS, levelFraction } from "./LevelMarkers";
 
 type UiWorld = Pick<World, "map" | "view" | "picking" | "lift">;
@@ -42,6 +43,7 @@ export class Ui {
 
   private root = document.createElement("div");
   private markers: LevelMarkers;
+  private banners: CourseBanners;
   private world: UiWorld;
   private hoveredTile = -1;
   private card = document.createElement("div");
@@ -61,6 +63,8 @@ export class Ui {
 
     this.markers = new LevelMarkers(ctx, world);
     this.markers.build(world.map);
+    this.banners = new CourseBanners(ctx, world);
+    this.banners.build(world.map);
 
     this.card.className = "sm-card";
     this.card.hidden = true;
@@ -105,6 +109,7 @@ export class Ui {
     this.card.hidden = true;
     this.hideNote();
     this.markers.build(world.map);
+    this.banners.build(world.map);
     this.listen(world);
   }
 

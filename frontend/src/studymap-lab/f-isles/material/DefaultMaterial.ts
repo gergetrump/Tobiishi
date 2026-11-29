@@ -1,6 +1,6 @@
 import * as THREE from "three/webgpu";
 import {
-  Fn, color, float, frontFacing, If, max, mix, normalWorld, positionWorld, step, uniform, vec4, vertexColor, instanceColor,
+  Fn, attribute, vec3, color, float, frontFacing, If, max, mix, normalWorld, positionWorld, step, uniform, vec4, vertexColor, instanceColor,
 } from "three/tsl";
 import type { Ctx } from "../context";
 import { WATER_Y } from "../constants";
@@ -26,6 +26,8 @@ export interface DefaultMaterialOptions {
   vertexColors?: boolean;
   /** Multiply the base colour by the InstancedMesh per-instance colour. */
   instanceColors?: boolean;
+  /** Apply the instance colour to the top face only (geometry attribute `kind` = 0); walls keep their own colour. */
+  instanceColorsTopOnly?: boolean;
   normalNode?: any;
   alphaNode?: any;
   /** Extra shadow amount (0..1 node) mixed with the other shadows. */
@@ -88,7 +90,11 @@ export class DefaultMaterial extends THREE.MeshLambertNodeMaterial {
 
     let baseNode = options.colorNode ?? color(0xffffff);
     if (options.vertexColors) baseNode = baseNode.mul(vertexColor().rgb);
-    if (options.instanceColors) baseNode = baseNode.mul(instanceColor);
+    if (options.instanceColors) {
+      baseNode = options.instanceColorsTopOnly
+        ? baseNode.mul(mix(vec3(1, 1, 1), instanceColor, float(1).sub(attribute("kind", "float"))))
+        : baseNode.mul(instanceColor);
+    }
 
     const normalNode = options.normalNode ?? normalWorld;
     const alphaNode = options.alphaNode ?? float(1);
