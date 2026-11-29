@@ -21,6 +21,8 @@ export interface AvatarLayerProps {
 const CLUSTER_PX = 34;
 const LEAVE_MS = 140;
 const EDGE = 8;
+/** Camera zoom (0 close .. 1 whole map) above which pins fade out; the engine hides its own badges at 0.9. */
+const FAR_ZOOM = 0.9;
 
 function useCurrentUserId(): string | null {
   const [me, setMe] = useState<string | null>(null);
@@ -78,6 +80,10 @@ export default function AvatarLayer({ handle, input }: AvatarLayerProps) {
     let signature = "";
     const tick = () => {
       frame = requestAnimationFrame(tick);
+      // Zoomed out far, a wall of faces helps nobody (the engine hides its own badges at the same level).
+      const far = handle.getZoom() > FAR_ZOOM ? "1" : "";
+      const root = layer.current;
+      if (root && root.dataset.far !== far) root.dataset.far = far;
       const placed: { key: string; x: number; y: number }[] = [];
       for (const pin of pinsRef.current) {
         const at = handle.projectToScreen("member", pin.member.id, pin.member.islandId);

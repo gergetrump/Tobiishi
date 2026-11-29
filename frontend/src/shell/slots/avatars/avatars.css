@@ -107,3 +107,10 @@
 .av-layer .av-row.av-you-ring .av-face-img, .av-layer .av-row.av-you-ring .av-face-init { border-color: var(--map-accent); }
 .av-layer .av-row-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .av-layer .av-row-n { flex: none; color: var(--map-ink-2); font-size: 12px; font-variant-numeric: tabular-nums; }
+
+/* Zoomed far out the pins fade away; a pin with an open tag card stays. */
+.av-layer .av-anchor { transition: opacity .25s ease; }
+.av-layer[data-far="1"] .av-anchor:not(.av-open) { opacity: 0; visibility: hidden; transition: opacity .25s ease, visibility 0s linear .25s; }
+@media (prefers-reduced-motion: reduce) {
+  .av-layer .av-anchor, .av-layer[data-far="1"] .av-anchor:not(.av-open) { transition: none; }
+}
