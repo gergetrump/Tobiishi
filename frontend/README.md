@@ -46,6 +46,6 @@ To test invitations with two accounts:
 
 The topic screen uses placeholder content and records manual completion. The map and badges use real study group data. Press **Esc** to dismiss an overlay.
 
-## Study prototype
+## Lessons and study groups on the map
 
-`/prototype.html` and `/prototype-lesson.html` are standalone pages with dummy data behind an API adapter, for designing the course map and lesson view independently of the backend. See [src/prototype/README.md](src/prototype/README.md).
+Ready topics (those whose configuration topic has a `lesson`) open the lesson reader over the map; "Mark complete" updates the map at once. "Discover study groups" (jump menu, settings, or the empty state) lists public groups to join. With `npm run dev`, add `?mock=1` to the URL to run the whole app offline against `src/map/mockApi.ts`; `?mockPublic=unavailable|error|none` simulates the public-group states. See [docs/map-contract.md](../docs/map-contract.md).
