@@ -373,3 +373,10 @@ Owner: Codex
 
 - Added labeled cog, chest, and plus controls to the focused island. They open configuration, file storage, and PDF upload overlays respectively. Existing file permissions and upload validation remain in use.
 - Node 22 frontend build and Git whitespace checks passed. Signed-in visual verification remains open.
+
+## 2026-11-29 — Close map overlays with Escape
+
+Owner: Codex
+
+- Escape closes the active workspace overlay and restores focus to its opener when available. The avatar menu closes first if open, and Escape inside a level restores the island. Required profile onboarding stays open until completion.
+- Node 22 frontend build and Git whitespace checks passed. Signed-in keyboard verification remains open.
