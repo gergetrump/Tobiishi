@@ -37,7 +37,7 @@ class Budget:
 @lru_cache(maxsize=32)
 def client(service, timeout):
     # No hidden SDK retries outside the worker's durable retry policy/time budget.
-    return boto3.client(service, config=Config(connect_timeout=1, read_timeout=timeout,
+    return boto3.client(service, config=Config(connect_timeout=min(5, timeout), read_timeout=timeout,
                                                retries={'total_max_attempts': 1}))
 
 

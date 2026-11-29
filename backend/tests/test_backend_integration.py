@@ -6,6 +6,7 @@ from unittest.mock import Mock, patch
 from uuid import uuid4
 
 import psycopg
+from psycopg.types.json import Jsonb
 from fastapi.testclient import TestClient
 
 from app.auth import access_claims, identity_claims
@@ -139,6 +140,56 @@ class BackendIntegrationTests(TestCase):
         self.assertEqual(self.client.put(path + "/configuration", json=updated.json()).status_code, 404)
         self.sub = str(uuid4())
         self.assertEqual(self.client.get(path + "/configuration").status_code, 404)
+
+    def test_configuration_edit_preserves_seeded_lesson_by_topic_id(self):
+        group = self.client.post("/api/groups", json={"name": "Seeded lesson"}).json()
+        path = f"/api/groups/{group['id']}/configuration"
+        topic_id = str(uuid4())
+        lesson = {"summary": "Seeded reading"}
+        with psycopg.connect(os.environ["DATABASE_URL"]) as conn:
+            conn.execute("UPDATE study_groups SET topics = %s WHERE id = %s",
+                         (Jsonb([{"id": topic_id, "name": "Before", "lesson": lesson}]), group["id"]))
+        payload = {"name": group["name"], "description": "", "revision": 1,
+                   "topics": [{"id": topic_id, "name": "After"}]}
+        response = self.client.put(path, json=payload)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["topics"], [{"id": topic_id, "name": "After", "lesson": lesson}])
+        self.sub = str(uuid4())
+        self.assertEqual(self.client.get(path).status_code, 404)
+
+    def test_tutor_saves_notes_privately_on_the_selected_lesson(self):
+        from app.routes.lesson_insights import InsightAnswer
+
+        group = self.client.post("/api/groups", json={"name": "Tutor test"}).json()
+        root = f"/api/groups/{group['id']}"
+        topic = str(uuid4())
+        lesson = {"summary": "Linear dynamics", "sections": [{"title": "Stability", "body": "A mode decays."}]}
+        with psycopg.connect(os.environ["DATABASE_URL"]) as conn:
+            conn.execute("UPDATE study_groups SET topics = %s WHERE id = %s",
+                         (Jsonb([{"id": topic, "name": "Control", "lesson": lesson}]), group["id"]))
+        url = f"{root}/topics/{topic}/insights"
+        member = str(uuid4())
+        self.assertEqual(self.client.post(root + "/invites", json={"user_sub": member}).status_code, 204)
+
+        payload = {"section": "Stability", "quote": "A mode decays.", "mode": "derive", "question": "Why does it dcay?"}
+        self.assertEqual(self.client.get(url).json(), [])
+        with patch("app.routes.lesson_insights.structured",
+                   return_value=InsightAnswer(heading="Decay", paragraphs=["Start with the mode equation."],
+                                              corrected_question="Why does it decay?")) as model:
+            result = self.client.post(url, json=payload)
+            self.assertEqual(result.status_code, 201)
+            self.assertEqual(result.json()["answer"]["corrected_question"], "Why does it decay?")
+            self.assertEqual(result.json()["question"], payload["question"])
+            self.assertEqual(model.call_args.args[2]["section"]["body"], "A mode decays.")
+            self.assertEqual(self.client.get(url).json(), [result.json()])
+            self.assertEqual(self.client.post(url, json={**payload, "section": "Missing"}).status_code, 404)
+            model.assert_called_once()
+        self.sub = member
+        self.assertEqual(self.client.post(root + "/invites/accept").status_code, 204)
+        self.assertEqual(self.client.get(url).json(), [])
+        self.sub = str(uuid4())
+        self.assertEqual(self.client.get(url).status_code, 404)
+        self.assertEqual(self.client.post(url, json=payload).status_code, 404)
 
     def test_island_progress_is_member_scoped_and_idempotent(self):
         owner, member = self.sub, str(uuid4())

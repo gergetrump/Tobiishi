@@ -1,7 +1,23 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { api } from "../../api/client";
 
-type Topic = { id: string; name: string };
+export type QuizQuestion = {
+  id: string;
+  prompt: string;
+  options: string[];
+  correctIndex: number;
+  explanation: string;
+};
+
+export type TopicLesson = {
+  summary: string;
+  sourceMaterialId?: string;
+  sourcePage?: number;
+  sections: { title: string; pages: string; body: string; takeaway: string; equation?: string; sourcePage?: number }[];
+  check: { question: string; answer: string };
+  questions?: QuizQuestion[];
+};
+export type Topic = { id: string; name: string; lesson?: TopicLesson };
 export type Configuration = { name: string; description: string; topics: Topic[]; revision: number };
 
 export default function GroupConfiguration({ groupId, canEdit, onSave }: {
@@ -45,7 +61,7 @@ export default function GroupConfiguration({ groupId, canEdit, onSave }: {
       const configuration = await api<Configuration>(path, "PUT", {
         ...draft,
         name: draft.name.trim(),
-        topics: draft.topics.map(topic => ({ ...topic, name: topic.name.trim() })),
+        topics: draft.topics.map(topic => ({ id: topic.id, name: topic.name.trim() })),
       });
       setDraft(configuration);
       onSave(configuration.name);

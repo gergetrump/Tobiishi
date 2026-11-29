@@ -95,12 +95,22 @@ def get_configuration(group_id: UUID, claims: Identity):
 def update_configuration(group_id: UUID, body: GroupConfigurationInput, claims: Identity):
     with connect() as conn:
         require_owner(conn, group_id, claims["sub"])
+        saved_topics = conn.execute(
+            "SELECT topics FROM study_groups WHERE id = %s", (group_id,),
+        ).fetchone()["topics"]
+        lessons = {topic["id"]: topic["lesson"] for topic in saved_topics if "lesson" in topic}
+        topics = []
+        for topic in body.topics:
+            item = topic.model_dump(mode="json")
+            if item["id"] in lessons:
+                item["lesson"] = lessons[item["id"]]
+            topics.append(item)
         configuration = conn.execute(
             """UPDATE study_groups
                SET name = %s, description = %s, topics = %s, configuration_revision = configuration_revision + 1
                WHERE id = %s AND configuration_revision = %s
                RETURNING name, description, topics, configuration_revision AS revision""",
-            (body.name, body.description.strip(), Jsonb([topic.model_dump(mode="json") for topic in body.topics]),
+            (body.name, body.description.strip(), Jsonb(topics),
              group_id, body.revision),
         ).fetchone()
         if configuration is None:

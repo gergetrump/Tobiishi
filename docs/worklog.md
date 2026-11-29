@@ -655,3 +655,38 @@ Owner: Klaus (orchestration)
 - Not merged: the backend branch `feature/study-material-generation` (lesson schema and validator only; no endpoint or per-topic status yet). Merge it once an endpoint shape exists; keep both worklog entries.
 - Unverified: everything against the real Cognito user pool and the real backend (login, uploads, invites, group and progress calls); real GPU and cold WebGL2 timings; Safari and Firefox; touch devices; screen readers; a real sign-out and sign-in as two real users; a 35 s cold WebGL2 mount on a weak GPU.
 - Open: the real generation endpoint and per-topic status (see `docs/map-contract.md`, proposed backend extensions, and `docs/generation-flow.md` for the lesson schema mismatches); other members' running jobs only show after a reload; chapter-level percentages need a backend field; the banner and pin float over empty sea for about a second at the start of the map's rise; the zoom-in button targets the nearest visible land, not the user's own island; queued onboarding PDFs are lost on reload (browsers cannot persist file handles); question of whether course-scoped batches should replace the direct-S3 upload.
+
+## 2026-11-29 — Build the Advanced Control demo island
+
+Owner: Codex
+
+- Seeded a private testing group owned by the requested account. The six chapter levels contain 24 page-referenced study sections and six self-checks. The source PDF and private seed payload were kept out of Git and the static site.
+- Added a prototype-style reading view with an outline, takeaway callouts, and revealable answers. The configuration API preserves seeded readings by topic ID across topic edits. The disposable testing seed function was removed after verifying the group and membership.
+- Node 22 build, all 63 backend tests, and Git whitespace checks passed.
+- Applied a reviewed API-only Terraform update in testing. The health endpoint reported backend revision `d384fae`, and database readiness passed.
+
+## 2026-11-29 — Add math, scored quizzes, and PDF citations to Advanced Control
+
+Owner: Codex
+
+- Added KaTeX display and inline rendering, three-question scored attempts drawn from four curated questions per chapter, and answer explanations. Retrying rotates the questions. Scores are shown for the current attempt. Badge completion remains manual.
+- Added a PDF.js pane that opens from chapter and section headings and uses the existing membership-checked material API. Saved the PDF privately in the testing materials bucket and linked all six chapter starts and 24 sections. The source and quiz data stay out of Git.
+- Applied the reviewed testing S3 CORS update for browser GET access to signed files. Verified exact PDF bytes, the testing origin response, anonymous denial, the Node 22 build, the chapter page anchors, and 59 LaTeX expressions. Removed both disposable seed functions and their logs. Signed-in visual review remains open.
+
+## 2026-11-29 — Add the lesson tutor and multi-page source preview
+
+Owner: Codex
+
+- Added section-scoped Ask AI and text selection via right-click. Bedrock receives the current lesson and section, returns an explanation or derivation, and private notes remain attached to their section with the selected quote.
+- The source pane opens all cited pages in order. It renders pages on demand as the reader scrolls.
+- Node 22 frontend build and 64 backend tests passed, including private note persistence and member access checks. Testing deployment verification is tracked below.
+- Added a dedicated equation derivation panel that saves the result beside the selected equation. Verified citation parsing against the demo's ranges and gaps.
+- Applied testing migration 010, the two JWT-protected insight routes, and the existing Bedrock IAM policy and private runtime endpoint. The role-level inference smoke passed after allowing up to five seconds to connect. No production resources were changed.
+
+## 2026-11-29 — Move AI annotations into the lesson margin
+
+Owner: Codex
+
+- Moved AI answers and derivations to the right margin. Selection opens a contextual Ask AI button or right-click flow. Saved notes retain numbered, color-matched highlights or section references.
+- Expanded KaTeX handling to common inline, display, fenced, and standalone equation forms. Bedrock now returns a cleaned-up question for display, with the original still stored.
+- Verified six delimited LaTeX formats, the Node 22 build, and all 64 backend tests. A signed-in visual check remains open.
