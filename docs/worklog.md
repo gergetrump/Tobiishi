@@ -420,3 +420,4 @@ Owner: Codex
 - Seeded a private testing group owned by the requested account. The six chapter levels contain 24 page-referenced study sections and six self-checks. The source PDF and private seed payload were kept out of Git and the static site.
 - Added a prototype-style reading view with an outline, takeaway callouts, and revealable answers. The configuration API preserves seeded readings by topic ID across topic edits. The disposable testing seed function was removed after verifying the group and membership.
 - Node 22 build, all 63 backend tests, and Git whitespace checks passed.
+- Applied a reviewed API-only Terraform update in testing. The health endpoint reported backend revision `d384fae`, and database readiness passed.
